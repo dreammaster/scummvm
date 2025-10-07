@@ -22,17 +22,17 @@
 #ifndef SPYCRAFT_GAME_MADE_H
 #define SPYCRAFT_GAME_MADE_H
 
-#include "spycraft/adv/advlib.h"
-#include "spycraft/adv/advres.h"
-#include "spycraft/adv/advcompat.h"
-#include "spycraft/adv/adverror.h"
-#include "spycraft/adv/advmem.h"
-#include "spycraft/adv/advdebug.h"
-#include "spycraft/adv/advmain.h"
-#include "spycraft/adv/advtext.h"
-#include "spycraft/adv/advsprite.h"
-#include "spycraft/adv/mcimovie.h"
-#include "spycraft/adv/advcursor.h"
-#include "spycraft/adv/aviread.h"
+#include "spycraft/dmade/advlib.h"
+#include "spycraft/dmade/advres.h"
+#include "spycraft/dmade/advcompat.h"
+#include "spycraft/dmade/adverror.h"
+#include "spycraft/dmade/advmem.h"
+#include "spycraft/dmade/advdebug.h"
+#include "spycraft/dmade/advmain.h"
+#include "spycraft/dmade/advtext.h"
+#include "spycraft/dmade/advsprite.h"
+#include "spycraft/dmade/mcimovie.h"
+#include "spycraft/dmade/advcursor.h"
+#include "spycraft/dmade/aviread.h"
 
 #endif
