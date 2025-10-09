@@ -32,11 +32,14 @@ struct ArrayList {
 	void **elements;
 };
 
+typedef void (*FreeFnPtr)(void *obj);
+typedef bool (*SortFnPtr)(void *obj1, void *obj2);
+
 extern ArrayList *ArrayList_Alloc(void);
 extern ArrayList *ArrayList_Calloc(int theLimit);
-extern void ArrayList_Free(ArrayList *list, void (*freeFn)(void *obj));
-extern void ArrayList_Add(ArrayList *list, void *obj, bool (*sort)(void *obj1, void *obj2));
-extern int ArrayList_Del(ArrayList *list, void *obj, void (*freeFn)(void *obj));
+extern void ArrayList_Free(ArrayList *list, FreeFnPtr freeFn);
+extern void ArrayList_Add(ArrayList *list, void *obj, SortFnPtr sort);
+extern int ArrayList_Del(ArrayList *list, void *obj, FreeFnPtr freeFn);
 extern int ArrayList_Unlink(ArrayList *list, void *obj);
 extern void ArrayList_Release(ArrayList *list);
 
