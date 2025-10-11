@@ -51,8 +51,7 @@ namespace Spycraft {
 #define USER_MOUSE_UP		0x0015
 #define USER_MOUSE_DOWN		0x002a
 
-class User : public Object
-{
+class User : public Object {
 public:
 	int message;
 	int input;
