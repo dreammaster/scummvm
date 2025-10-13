@@ -22,7 +22,7 @@
 #ifndef SPYCRAFT_GAME_DUMP_H
 #define SPYCRAFT_GAME_DUMP_H
 
-#include "common/stream.h"
+#include "common/file.h"
 
 namespace Spycraft {
 
@@ -31,9 +31,9 @@ namespace Spycraft {
 #define ERRORFILE	"ERROR"
 
 class DebugFile {
-	Common::WriteStream *file;
-	Common::WriteStream *table_file;
-	Common::WriteStream *error_file;
+	Common::DumpFile _file;
+	Common::DumpFile _tableFile;
+	Common::DumpFile _errorFile;
 
 public:
 	DebugFile();
@@ -41,7 +41,7 @@ public:
 
 	void write(const char *, ...);
 	void writeObj(const void *);
-	void deleteObj(void *);
+	void deleteObj(const void *);
 	void stat(const char *, int, const char *);
 	void log_error(int, int, int, const char *);
 };
