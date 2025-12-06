@@ -39,7 +39,7 @@ public:
 	int width = 0;
 	int x = 0;
 	int y = 0;
-	char *myString = nullptr;
+	const char *myString = nullptr;
 	int priority = 0;
 	rsrcID textNum = 0;
 	bufferNum textBuffer = 0;
