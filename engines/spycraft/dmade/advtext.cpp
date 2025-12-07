@@ -422,7 +422,7 @@ int32 sfxGetTextOutlineColor(void) {
 	return(outlinetextcolor);
 }
 
-int32 sfxGetTextColor() {
+long sfxGetTextColor() {
 	return textcolor;
 }
 
