@@ -1,13 +1,10 @@
 MODULE := engines/yendor
 
 MODULE_OBJS = \
-	yendor.o \
 	console.o \
-	events.o \
 	messages.o \
-	metaengine.o \
-	view.o \
-	view1.o
+	yendor23/yendor.o \
+	yendor23/views/view1.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_YENDOR), DYNAMIC_PLUGIN)

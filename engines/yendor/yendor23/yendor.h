@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef YENDOR_H
-#define YENDOR_H
+#ifndef YENDOR23_H
+#define YENDOR23_H
 
 #include "common/scummsys.h"
 #include "common/system.h"
@@ -38,6 +38,7 @@
 #include "yendor/detection.h"
 
 namespace Yendor {
+namespace Yendor23 {
 
 struct YendorGameDescription;
 
@@ -69,9 +70,9 @@ public:
 
 	bool hasFeature(EngineFeature f) const override {
 		return
-		    (f == kSupportsLoadingDuringRuntime) ||
-		    (f == kSupportsSavingDuringRuntime) ||
-		    (f == kSupportsReturnToLauncher);
+			(f == kSupportsLoadingDuringRuntime) ||
+			(f == kSupportsSavingDuringRuntime) ||
+			(f == kSupportsReturnToLauncher);
 	};
 
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override {
@@ -100,6 +101,7 @@ public:
 extern YendorEngine *g_engine;
 #define SHOULD_QUIT ::Yendor::g_engine->shouldQuit()
 
-} // End of namespace Yendor
+} // namespace Yendor23
+} // namespace Yendor
 
-#endif // YENDOR_H
+#endif

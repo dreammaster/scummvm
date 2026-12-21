@@ -19,10 +19,6 @@
  *
  */
 
-#include "yendor/yendor.h"
-#include "yendor/detection.h"
-#include "yendor/console.h"
-#include "yendor/views.h"
 #include "common/scummsys.h"
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
@@ -30,13 +26,18 @@
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/paletteman.h"
+#include "yendor/detection.h"
+#include "yendor/console.h"
+#include "yendor/yendor23/yendor.h"
+#include "yendor/yendor23/views/views.h"
 
 namespace Yendor {
+namespace Yendor23 {
 
 YendorEngine *g_engine;
 
 YendorEngine::YendorEngine(OSystem *syst, const ADGameDescription *gameDesc) :
-		Engine(syst), Events("Yendor"), _gameDescription(gameDesc) {
+	Engine(syst), Events("Yendor"), _gameDescription(gameDesc) {
 	g_engine = this;
 }
 
@@ -78,4 +79,5 @@ Common::Error YendorEngine::syncGame(Common::Serializer &s) {
 	return Common::kNoError;
 }
 
-} // End of namespace Yendor
+} // namespace Yendor23
+} // namespace Yendor

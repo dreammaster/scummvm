@@ -19,17 +19,34 @@
  *
  */
 
-#ifndef YENDOR_VIEWS_H
-#define YENDOR_VIEWS_H
+#ifndef YENDOR_VIEW1_H
+#define YENDOR_VIEW1_H
 
-#include "yendor/view1.h"
+#include "graphics/views/view.h"
 
 namespace Yendor {
+namespace Yendor23 {
 
-struct Views {
-	View1 _view1;
+using namespace Graphics::Views;
+
+class View1 : public Graphics::Views::View {
+private:
+	byte _pal[256 * 3] = { 0 };
+	int _offset = 0;
+
+public:
+	View1() : View("View1") {
+	}
+	virtual ~View1() {
+	}
+
+	bool msgFocus(const FocusMessage &msg) override;
+	bool msgKeypress(const KeypressMessage &msg) override;
+	void draw() override;
+	bool tick() override;
 };
 
+} // namespace Yendor23
 } // namespace Yendor
 
 #endif
