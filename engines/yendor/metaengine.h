@@ -23,12 +23,13 @@
 #define YENDOR_METAENGINE_H
 
 #include "engines/advancedDetector.h"
+#include "yendor/detection.h"
 
-class YendorMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
+class YendorMetaEngine : public AdvancedMetaEngine<Yendor::YendorGameDescription> {
 public:
 	const char *getName() const override;
 
-	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
+	Common::Error createInstance(OSystem *syst, Engine **engine, const Yendor::YendorGameDescription *desc) const override;
 
 	/**
 	 * Determine whether the engine supports the specified MetaEngine feature.

@@ -2,8 +2,9 @@ MODULE := engines/yendor
 
 MODULE_OBJS = \
 	console.o \
-	messages.o \
+	metaengine.o \
 	yendor23/yendor.o \
+	yendor23/gfx/pictures.o \
 	yendor23/views/view1.o
 
 # This module can be built as a plugin

@@ -42,7 +42,7 @@ static const ADExtraGuiOptionsMap optionsList[] = {
 	AD_EXTRA_GUI_OPTIONS_TERMINATOR
 };
 
-} // End of namespace Yendor
+} // namespace Yendor
 
 const char *YendorMetaEngine::getName() const {
 	return "yendor";
@@ -52,7 +52,7 @@ const ADExtraGuiOptionsMap *YendorMetaEngine::getAdvancedExtraGuiOptions() const
 	return Yendor::optionsList;
 }
 
-Common::Error YendorMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
+Common::Error YendorMetaEngine::createInstance(OSystem *syst, Engine **engine, const Yendor::YendorGameDescription *desc) const {
 	*engine = new Yendor::Yendor23::YendorEngine(syst, desc);
 	return Common::kNoError;
 }

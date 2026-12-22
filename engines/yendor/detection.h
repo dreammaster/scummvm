@@ -34,15 +34,27 @@ enum YendorDebugChannels {
 	kDebugScript,
 };
 
+enum GameKind {
+	GameYendor2 = 2,
+	GameYendor3 = 3
+};
+
+struct YendorGameDescription {
+	AD_GAME_DESCRIPTION_HELPERS(desc);
+
+	ADGameDescription desc;
+
+	int gameType;
+};
 extern const PlainGameDescriptor yendorGames[];
 
-extern const ADGameDescription gameDescriptions[];
+extern const YendorGameDescription gameDescriptions[];
 
 #define GAMEOPTION_ORIGINAL_SAVELOAD GUIO_GAMEOPTIONS1
 
-} // End of namespace Yendor
+} // namespace Yendor
 
-class YendorMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
+class YendorMetaEngineDetection : public AdvancedMetaEngineDetection<Yendor::YendorGameDescription> {
 	static const DebugChannelDef debugFlagList[];
 
 public:
@@ -66,4 +78,4 @@ public:
 	}
 };
 
-#endif // YENDOR_DETECTION_H
+#endif

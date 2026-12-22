@@ -34,17 +34,17 @@
 #include "engines/savestate.h"
 #include "graphics/screen.h"
 #include "graphics/views/view.h"
-
 #include "yendor/detection.h"
+#include "yendor/yendor23/gfx/pictures.h"
 
 namespace Yendor {
 namespace Yendor23 {
 
-struct YendorGameDescription;
-
 class YendorEngine : public Engine, public Graphics::Views::Events {
 private:
-	const ADGameDescription *_gameDescription;
+	const YendorGameDescription *_gameDescription;
+
+	void initialize();
 
 protected:
 	// Engine APIs
@@ -58,7 +58,11 @@ protected:
 	}
 
 public:
-	YendorEngine(OSystem *syst, const ADGameDescription *gameDesc);
+	Common::Array<byte> _worldDat;
+	Gfx::PictureFile *_picturesFile = nullptr;
+
+public:
+	YendorEngine(OSystem *syst, const YendorGameDescription *gameDesc);
 	~YendorEngine() override;
 
 	uint32 getFeatures() const;

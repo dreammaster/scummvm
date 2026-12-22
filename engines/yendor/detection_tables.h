@@ -27,27 +27,33 @@ const PlainGameDescriptor yendorGames[] = {
 	{ 0, 0 }
 };
 
-const ADGameDescription gameDescriptions[] = {
+const YendorGameDescription gameDescriptions[] = {
 	{
-		"yendor2",
-		nullptr,
-		AD_ENTRY1s("world.dat", "9ad9b61e17974206cd51b0edd4daff5b", 1761397),
-		Common::EN_ANY,
-		Common::kPlatformDOS,
-		ADGF_UNSTABLE,
-		GUIO1(GUIO_NONE)
+		{
+			"yendor2",
+			nullptr,
+			AD_ENTRY1s("world.dat", "9ad9b61e17974206cd51b0edd4daff5b", 1761397),
+			Common::EN_ANY,
+			Common::kPlatformDOS,
+			ADGF_UNSTABLE,
+			GUIO1(GUIO_NONE)
+		},
+		GameYendor2
 	},
 	{
-		"yendor3",
-		nullptr,
-		AD_ENTRY1s("world.dat", "9ad9b61e17974206cd51b0edd4daff5b", 4350901),
-		Common::EN_ANY,
-		Common::kPlatformDOS,
-		ADGF_UNSTABLE,
-		GUIO1(GUIO_NONE)
+		{
+			"yendor3",
+			nullptr,
+			AD_ENTRY1s("world.dat", "9ad9b61e17974206cd51b0edd4daff5b", 4350901),
+			Common::EN_ANY,
+			Common::kPlatformDOS,
+			ADGF_UNSTABLE,
+			GUIO1(GUIO_NONE)
+		},
+		GameYendor3
 	},
 
-	AD_TABLE_END_MARKER
+	{ AD_TABLE_END_MARKER, (GameKind)0 }
 };
 
 } // End of namespace Yendor

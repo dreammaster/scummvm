@@ -23,6 +23,7 @@
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
 #include "common/events.h"
+#include "common/file.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/paletteman.h"
@@ -36,28 +37,29 @@ namespace Yendor23 {
 
 YendorEngine *g_engine;
 
-YendorEngine::YendorEngine(OSystem *syst, const ADGameDescription *gameDesc) :
+YendorEngine::YendorEngine(OSystem *syst, const YendorGameDescription *gameDesc) :
 	Engine(syst), Events("Yendor"), _gameDescription(gameDesc) {
 	g_engine = this;
 }
 
 YendorEngine::~YendorEngine() {
+	Gfx::pictureFileClose(_picturesFile);
+	_picturesFile = nullptr;
 }
 
 uint32 YendorEngine::getFeatures() const {
-	return _gameDescription->flags;
+	return _gameDescription->desc.flags;
 }
 
 Common::String YendorEngine::getGameId() const {
-	return _gameDescription->gameId;
+	return _gameDescription->desc.gameId;
 }
 
 Common::Error YendorEngine::run() {
 	// Initialize 320x200 paletted graphics mode
 	initGraphics(320, 200);
 
-	// Set the engine's debugger console
-	setDebugger(new Console());
+	initialize();
 
 	// Set up the view list and run the game
 	Views views;
@@ -66,6 +68,23 @@ Common::Error YendorEngine::run() {
 	(void)views;		// Suppress any warnings of unused local
 
 	return Common::kNoError;
+}
+
+void YendorEngine::initialize() {
+	// Set the engine's debugger console
+	setDebugger(new Console());
+
+	{
+		Common::File f;
+		if (!f.open("world.dat"))
+			error("Could not open world.dat");
+		_worldDat.resize(f.size());
+		f.read(&_worldDat[0], f.size());
+	}
+
+	_picturesFile = Gfx::pictureFileOpen("pictures.vga", _gameDescription->gameType);
+	if (!_picturesFile)
+		error("Could not open pictures.vga");
 }
 
 Common::Error YendorEngine::syncGame(Common::Serializer &s) {
