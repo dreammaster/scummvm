@@ -29,6 +29,7 @@
 #include "krondor/krondor.h"
 #include "krondor/detection.h"
 #include "krondor/console.h"
+#include "krondor/vars.h"
 #include "krondor/views/views.h"
 
 namespace Krondor {
@@ -52,6 +53,8 @@ Common::String KrondorEngine::getGameId() const {
 }
 
 Common::Error KrondorEngine::run() {
+	vars_init();
+
 	// Initialize 320x200 paletted graphics mode
 	initGraphics(320, 200);
 

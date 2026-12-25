@@ -4,6 +4,7 @@ MODULE_OBJS = \
 	krondor.o \
 	console.o \
 	metaengine.o \
+	vars.o \
 	views/view1.o
 
 # This module can be built as a plugin
