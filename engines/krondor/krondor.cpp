@@ -53,7 +53,7 @@ Common::String KrondorEngine::getGameId() const {
 }
 
 Common::Error KrondorEngine::run() {
-	vars_init();
+	//vars_init();
 
 	// Initialize 320x200 paletted graphics mode
 	initGraphics(320, 200);

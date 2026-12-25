@@ -1,0 +1,257 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "krondor/src/include/structs.h"
+#include "krondor/src/gen/gfxctx.h"
+#include "krondor/src/input/timer.h"
+#include "krondor/src/screens/bookview.h"
+#include <stdlib.h>
+#include "krondor/src/stream/resload/fontload.h"
+#include "krondor/src/sys/ems.h"
+#include "krondor/src/io/resource.h"
+#include "krondor/src/io/resfar.h"
+#include "krondor/src/stream/codec/stream.h"
+#include "krondor/src/sys/boot.h"
+#include "krondor/src/gfx/driver/vthunks.h"
+#include "krondor/src/gfx/sprite/blitchnk.h"
+#include "krondor/src/stream/resload/imgload.h"
+#include "krondor/src/gfx/driver/paldrv.h"
+#include "krondor/src/sys/dosmem.h"
+#include "krondor/src/screens/booktext.h"
+#include "krondor/src/gfx/palette/palette.h"
+#include "krondor/src/input/keyboard.h"
+#include "krondor/src/gfx/raster/present.h"
+#include "krondor/src/gfx/screen/screen.h"
+#include "krondor/src/audio/engine/audio.h"
+#include "krondor/src/input/mouse.h"
+#include "krondor/src/input/joystick.h"
+
+namespace Krondor {
+namespace Src {
+
+BookViewerState *g_pBookViewer;
+
+unsigned short g_wTextWrapXAccum = 0x0000;
+unsigned short g_wTextWrapLinesDrawn = 0x0000;
+unsigned short g_wTextWrapLinesRemaining = 0x0000;
+
+void bookview_init(void) {
+	ResFile *file;
+	int stream;
+	unsigned char far *p;
+	int row;
+	int stride;
+
+	g_pBookViewer = (BookViewerState *)calloc(1, 100);
+	g_pBookViewer->pFontSlots[1] = font_load("BOOK.FNT");
+	g_pBookViewer->nEmsPage0 = ems_alloc_pages(0xffffL);
+	g_pBookViewer->nEmsPage1 = ems_alloc_pages(0xffffL);
+	if ((file = res_fopen("BOOK.SCX", "rb")) != 0) {
+		if ((stream = stream_open(-1, file, "r", 0xcd2dL)) != -1) {
+			p = ems_map_resource_pages(g_pBookViewer->nEmsPage0);
+			stream_read(stream, p, 56000U);
+			p = ems_map_resource_pages(g_pBookViewer->nEmsPage1);
+			stream_read(stream, p, 56000U);
+			stream_close(stream);
+		}
+		res_fclose(file);
+	}
+	boot_video_init_for_mode(1);
+	g_graphics_context.wGfxBlitSrcPage = g_graphics_context.wGfxBlitDstPage =
+		g_graphics_context.wVgaPage2Base;
+
+	p = ems_map_resource_pages(g_pBookViewer->nEmsPage0);
+	row = 0;
+	do {
+		blit_chunky(p, 0, row, 0x280, 1);
+		row++;
+		p += 0x140;
+	} while (row < 0xaf);
+
+	p = ems_map_resource_pages(g_pBookViewer->nEmsPage1);
+	row = 0xaf;
+	while (row < 0x15e) {
+		blit_chunky(p, 0, row, 0x280, 1);
+		row++;
+		p += 0x140;
+	}
+
+	stride = (int)rect_byte_size(0x280, 1) + 8;
+
+	p = ems_map_resource_pages(g_pBookViewer->nEmsPage0);
+	row = 0;
+	do {
+		cga_save_rect_to_buffer(p, 0, row, 0x27f, 1);
+		row++;
+		p += stride;
+	} while (row < 0xaf);
+
+	p = ems_map_resource_pages(g_pBookViewer->nEmsPage1);
+	row = 0xaf;
+	while (row < 0x15e) {
+		cga_save_rect_to_buffer(p, 0, row, 0x27f, 1);
+		row++;
+		p += stride;
+	}
+
+	g_pBookViewer->pImageRecord = (ImageRecord **)bak_load_image_record_chunked("BOOK.BMX");
+	g_pBookViewer->pPalette = chunk_load_into_slot("BOOK.PAL");
+}
+
+void bookview_shutdown(void) {
+	cache_release(g_pBookViewer->pPalette);
+	free_image_record(g_pBookViewer->pImageRecord);
+	boot_video_init_for_mode(0);
+	ems_free_pages(g_pBookViewer->nEmsPage1);
+	ems_free_pages(g_pBookViewer->nEmsPage0);
+	font_unload(g_pBookViewer->pFontSlots[1]);
+	free(g_pBookViewer);
+	g_pBookViewer = (BookViewerState *)0x0;
+	return;
+}
+
+static PageDirectory far *bookview_load_page_directory(char *filename) {
+	PageDirectory far *dir;
+	unsigned long size;
+	ResFile *file;
+	int i;
+
+	file = res_fopen(filename, "rb");
+	if (!file) {
+		return (PageDirectory far *)0;
+	}
+	res_fread(&size, 1, 4, file);
+	dir = (PageDirectory far *)alloc_far(size, 0L);
+	res_fread_far(dir, 1L, (long)size, file);
+	res_fclose(file);
+	for (i = 0; i < dir->nCount; i++) {
+		dir->pPages[i] = (BookPage far *)((char huge *)dir + (unsigned long)dir->pPages[i]);
+	}
+	return dir;
+}
+
+static void bookview_freemem_if_not_null(unsigned char far *ptr) {
+	if ((unsigned long)ptr != 0) {
+		_freemem(ptr);
+	}
+	return;
+}
+
+BookPage far *bookview_find_page_by_number(PageDirectory far *page_directory, int page_number) {
+	int i;
+
+	for (i = 0; page_directory->nCount > i; i++) {
+		if (page_directory->pPages[i]->wPageNumber == page_number)
+			return page_directory->pPages[i];
+	}
+	return (BookPage far *)0L;
+}
+
+int bookview_show(char *filename, int page_number) {
+	int firstPage;
+	int needRender;
+	PageDirectory far *dir;
+	BookPage far *page;
+	BookPage far *next;
+	register int i;
+	register int rc;
+
+	firstPage = 1;
+	needRender = 1;
+	rc = 0;
+	if ((dir = bookview_load_page_directory(filename)) != 0) {
+		if (page_number <= 0) {
+			page = dir->pPages[0];
+		} else {
+			page = bookview_find_page_by_number(dir, page_number);
+		}
+		if (page == 0) {
+		set_rc_terminate:
+			rc = 1;
+		}
+		while (rc == 0) {
+			if (needRender) {
+				needRender = 0;
+				g_graphics_context.wGfxBlitDstPage = g_graphics_context.wVgaPage2Base;
+				booktext_render_page(dir, page, page->w_pad12 == 0);
+				palette_set(g_pBookViewer->pPalette);
+				if (firstPage) {
+					firstPage = 0;
+					palette_set_scaled(0, 0x10, 0, 0);
+					vsync_hook(1);
+					for (i = 2; i < 0x40; i += 2) {
+						palette_set_scaled(0, 0x10, 0, i);
+					}
+					g_nFrameTickCountdown = 5;
+					while (g_nFrameTickCountdown != 0) {
+						if (kbhit_read() >> 8 != 0) {
+							g_nFrameTickCountdown = 5;
+						}
+					}
+				} else {
+					vsync_hook(1);
+				}
+				g_graphics_context.wGfxBlitSrcPage = g_graphics_context.wVgaFrontPageBase;
+				g_graphics_context.wGfxBlitDstPage = g_graphics_context.wVgaPage2Base;
+				gfx_present_dispatch(0, 0, 0x280, 0x15e);
+				screen_cursor_hide();
+
+				if (page->wDisplayNumber == 0x1d5) {
+					audio_music_play(0x425);
+				} else if (page->wDisplayNumber == 0x1dc) {
+					audio_music_play(0x411);
+				}
+			}
+			do {
+				if (kbhit_read() >> 8 != 0 ||
+					(g_mouse_installed != 0 &&
+					 (mouse_button_pressed(0) != 0 || mouse_button_pressed(1) != 0))) {
+					break;
+				}
+			} while (g_bJoystick0Installed == 0 ||
+					 (joystick_button_pressed(0) == 0 && joystick_button_pressed(1) == 0));
+			while ((g_mouse_installed != 0 &&
+					(mouse_button_pressed(0) != 0 || mouse_button_pressed(1) != 0)) ||
+				   (g_bJoystick0Installed != 0 &&
+					(joystick_button_pressed(0) != 0 || joystick_button_pressed(1) != 0))) {
+			}
+			if ((short)page->wNextPageNumber == -2 ||
+				(page->wNextPageNumber == page->wPagePointer && g_pBookViewer->nTerminate != 0)) {
+				goto set_rc_terminate;
+			}
+			if ((next = bookview_find_page_by_number(dir, page->wNextPageNumber)) != 0) {
+				page = next;
+				needRender = 1;
+			}
+		}
+	}
+	if (dir != 0) {
+		for (i = 0x3e; i >= 0; i -= 2) {
+			palette_set_scaled(0, 0x10, 0, i);
+		}
+		bookview_freemem_if_not_null((unsigned char far *)dir);
+		return rc;
+	}
+	return 0;
+}
+
+} // namespace Src
+} // namespace Krondor

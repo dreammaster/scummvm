@@ -26,10 +26,12 @@
 
 namespace Krondor {
 
+#ifdef TODO
 extern void vars_init();
 
 extern bool g_cfgKnockKnock;
 extern bool g_cfgBookmarkVerify;
+#endif
 
 } // namespace Krondor
 

@@ -23,7 +23,7 @@
 #include "krondor/vars.h"
 
 namespace Krondor {
-
+#ifdef TODO
 bool g_cfgKnockKnock = false;
 bool g_cfgBookmarkVerify = true;
 
@@ -31,5 +31,5 @@ void vars_init() {
 	g_cfgKnockKnock = ConfMan.hasKey("knockknock") ? ConfMan.getBool("knockknock") : false;
 	g_cfgBookmarkVerify = ConfMan.getBool("bookmarkverify") ? ConfMan.getBool("bookmarkverify") : true;
 }
-
+#endif
 } // namespace Krondor
