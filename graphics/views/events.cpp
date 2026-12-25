@@ -152,14 +152,17 @@ void Events::processEvent(Common::Event &ev) {
 	case Common::EVENT_LBUTTONDOWN:
 	case Common::EVENT_RBUTTONDOWN:
 	case Common::EVENT_MBUTTONDOWN:
+		_mousePos = ev.mouse;
 		msgMouseDown(MouseDownMessage(ev.type, ev.mouse));
 		break;
 	case Common::EVENT_LBUTTONUP:
 	case Common::EVENT_RBUTTONUP:
 	case Common::EVENT_MBUTTONUP:
+		_mousePos = ev.mouse;
 		msgMouseUp(MouseUpMessage(ev.type, ev.mouse));
 		break;
 	case Common::EVENT_MOUSEMOVE:
+		_mousePos = ev.mouse;
 		msgMouseMove(MouseMoveMessage(ev.type, ev.mouse));
 		break;
 	default:

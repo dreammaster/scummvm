@@ -328,6 +328,7 @@ private:
 	Common::Stack<UIElement *> _views;
 	uint _frameRate;
 	uint _nextFrameTime = 0;
+	Common::Point _mousePos;
 
 	void nextFrame();
 
@@ -452,6 +453,13 @@ public:
 	 */
 	Graphics::Screen *getScreen() const {
 		return _screen;
+	}
+
+	/**
+	 * Get the current mouse position
+	 */
+	Common::Point getMousePos() const {
+		return _mousePos;
 	}
 
 	/**
