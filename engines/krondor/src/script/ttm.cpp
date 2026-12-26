@@ -258,41 +258,42 @@ static int far ttmscript_opcode_dispatch_main(unsigned short param_1, unsigned s
 
 		unsigned short saved_page_id;
 		unsigned char far *ems_ptr;
+		ImageRecord *image;
 
 		g_wTtmBlitTint = (g_nScriptCurOpcode & 0xf0) >> 4;
 
 		if (g_pCurScriptObject->pAhPagedImage[param_4] &&
-			(param_3 = ((unsigned short *)g_pCurScriptObject->pAhPagedImage[param_4])[(unsigned short)param_3])) {
+			(image = g_pCurScriptObject->pAhPagedImage[param_4][(unsigned short)param_3])) {
 
-			saved_page_id = ((ImageRecord *)param_3)->wImageData;
+			saved_page_id = image->wImageData;
 
 			if (saved_page_id < 300) {
 				ems_ptr = ems_map_resource_pages(saved_page_id);
 
-				((ImageRecord *)param_3)->wImageData = ((unsigned short *)&ems_ptr)[1];
+				image->wImageData = ((unsigned short *)&ems_ptr)[1];
 			}
 
 			if ((g_nScriptCurOpcode & 0x0f) == 7) {
-				jmp_via_2f48((unsigned char *)param_3, param_1, param_2, param_7, param_5, param_6,
-							 ((ImageRecord *)param_3)->nWidth >> 1,
-							 ((ImageRecord *)param_3)->nHeight >> 1);
+				jmp_via_2f48((unsigned char *)image, param_1, param_2, param_7, param_5, param_6,
+							 image->nWidth >> 1,
+							 image->nHeight >> 1);
 			} else if ((g_nScriptCurOpcode & 0x0f) == 6) {
-				if (((ImageRecord *)param_3)->wUnk4 & 0x20) {
-					emsimg_sprite_blit_scaled_paged((ImageRecord *)param_3, param_1, param_2,
+				if (image->wUnk4 & 0x20) {
+					emsimg_sprite_blit_scaled_paged(image, param_1, param_2,
 													g_wTtmBlitTint, param_5, param_6);
 				} else {
-					blit_image_stretched((ImageRecord *)param_3, param_1, param_2, g_wTtmBlitTint,
+					blit_image_stretched(image, param_1, param_2, g_wTtmBlitTint,
 										 param_5, param_6);
 				}
 			} else if ((g_nScriptCurOpcode & 0x0f) != 5) {
-				if (((ImageRecord *)param_3)->wUnk4 & 0x20) {
-					resblit_sprite_frame((ImageRecord *)param_3, param_1, param_2, g_wTtmBlitTint);
+				if (image->wUnk4 & 0x20) {
+					resblit_sprite_frame(image, param_1, param_2, g_wTtmBlitTint);
 				} else {
-					blit_sprite_indirect((unsigned short)param_3, param_1, param_2, g_wTtmBlitTint);
+					blit_sprite_indirect(image, param_1, param_2, g_wTtmBlitTint);
 				}
 			}
 
-			((ImageRecord *)param_3)->wImageData = saved_page_id;
+			image->wImageData = saved_page_id;
 		}
 		break;
 	}
@@ -457,23 +458,23 @@ int ttmscript_interpret_loop(int block_index) {
 
 			case 0xf02f:
 				if (g_wScriptOpCursorCache == 0) {
-					unsigned short h;
+					ImageRecord **h;
 					si = g_pCurScriptAnimNode->wFld_14;
 					h = g_pCurScriptObject->pAhPagedImage[si];
 					if (h != 0)
-						emsimg_free_paged((void *)h);
+						emsimg_free_paged(h);
 					g_pCurScriptObject->pAhPagedImage[si] =
-						(unsigned short)resblit_load_asset_table(scratchStr, 2);
+						resblit_load_asset_table(scratchStr, 2);
 				}
 				break;
 
 			case 0x80:
 				if (g_wScriptOpCursorCache == 0) {
-					unsigned short h;
+					ImageRecord **h;
 					si = g_pCurScriptAnimNode->wFld_14;
 					h = g_pCurScriptObject->pAhPagedImage[si];
 					if (h != 0)
-						emsimg_free_paged((void *)h);
+						emsimg_free_paged(h);
 					g_pCurScriptObject->pAhPagedImage[si] = 0;
 				}
 				break;
@@ -789,9 +790,10 @@ int ttmscript_interpret_loop(int block_index) {
 			case 0xa534:
 			case 0xa535:
 			case 0xa536: {
+				ImageRecord *image;
 
 				if (g_pCurScriptObject->pAhPagedImage[p3] == 0 ||
-					(si = ((unsigned short *)g_pCurScriptObject->pAhPagedImage[p3])[p2]) == 0)
+					(image = g_pCurScriptObject->pAhPagedImage[p3][p2]) == 0)
 					continue;
 				if ((g_nScriptCurOpcode & 0xf) == 6) {
 
@@ -801,10 +803,10 @@ int ttmscript_interpret_loop(int block_index) {
 					adscript_op_noop(p0, p1, p4, p5);
 				} else {
 					register int d;
-					if ((t = ((((ImageRecord *)si)->nWidth >= 0) ? ((ImageRecord *)si)->nWidth
-																 : -((ImageRecord *)si)->nWidth)) !=
+					if ((t = ((image->nWidth >= 0) ? image->nWidth
+												   : -image->nWidth)) !=
 						0) {
-						d = ((ImageRecord *)si)->nHeight + 2;
+						d = image->nHeight + 2;
 						adscript_op_noop(p0, p1, t, d);
 					}
 				}

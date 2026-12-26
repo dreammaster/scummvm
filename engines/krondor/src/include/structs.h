@@ -1247,7 +1247,7 @@ struct ScriptObject {
 	short nBlockCount;
 	unsigned char *pTt3_data;
 	unsigned char *pTt3_end;
-	unsigned short pAhPagedImage[6];
+	ImageRecord **pAhPagedImage[6];
 	unsigned short pAhFont[6];
 	unsigned char *pCachedResource[6];
 	unsigned char *pFreemem[12];

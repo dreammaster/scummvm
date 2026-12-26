@@ -71,7 +71,7 @@ static void uiwidget_tile_sprite_fill_rect(int x, int y, int w, int h, int sprit
 			iy = 0;
 			if (iy < g_graphics_context.clip.ymax) {
 				do {
-					blit_sprite_indirect((unsigned short)g_tile_sprite[sprite_index], x + ix, y + iy, 0);
+					blit_sprite_indirect(g_tile_sprite[sprite_index], x + ix, y + iy, 0);
 					iy += step_y;
 				} while (iy < g_graphics_context.clip.ymax);
 			}

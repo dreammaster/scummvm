@@ -44,15 +44,15 @@ unsigned short g_nScriptEnhancedOpcodeDispatchEnabled = 0x0000;
 unsigned short g_aTtmFadeStepTable[7] = {0x0000, 0x0050, 0x0014, 0x000a, 0x0005, 0x0002, 0x0001};
 
 int far ttmscript_show_dialog_action(int arg, unsigned int mode) {
-	register unsigned int img;
+	ImageRecord **img;
 
 	img = g_pCurScriptObject->pAhPagedImage[0];
 
 	if (arg == -1) {
 		if (img = g_pCurScriptObject->pAhPagedImage[1])
-			blit_sprite_aa_edges((ImageRecord *)(*(unsigned int *)img),
-								 0xa0 - ((ImageRecord *)*(unsigned int *)img)->nWidth / 2,
-								 0x70 - ((ImageRecord *)*(unsigned int *)img)->nHeight,
+			blit_sprite_aa_edges(img[0],
+								 0xa0 - img[0]->nWidth / 2,
+								 0x70 - img[0]->nHeight,
 								 g_pCurScriptObject->pCachedResource[0]);
 		return;
 	}
@@ -93,7 +93,7 @@ int far ttmscript_show_dialog_action(int arg, unsigned int mode) {
 			xs[0] = xs[3] = xs[1];
 			xs[1] = xs[2] = tmp;
 		}
-		emsimg_gouraud_blit_paged((unsigned int *)*(unsigned int *)img, xs, ys);
+		emsimg_gouraud_blit_paged((unsigned int *)img[0], xs, ys);
 		return;
 	}
 

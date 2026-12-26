@@ -189,7 +189,7 @@ void emsimg_map_then_call_180c(unsigned int *p_id_or_ptr, int x, int y, unsigned
 		mapped = ems_map_resource_pages(page_id);
 		*p_id_or_ptr = FP_SEG(mapped);
 	}
-	blit_sprite_indirect((int)p_id_or_ptr, x, y, flip_flags);
+	blit_sprite_indirect(p_id_or_ptr, x, y, flip_flags);
 	*p_id_or_ptr = page_id;
 }
 

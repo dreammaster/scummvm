@@ -5,6 +5,14 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	vars.o \
+	src/audio/chan/audcmd07.o \
+	src/audio/chan/sfxevent.o \
+	src/audio/sfx/sfxstpal.o \
+	src/audio/snd/sndbuffr.o \
+	src/audio/snd/sfxterm.o \
+	src/audio/snd/sndinit.o \
+	src/audio/snd/sndstop.o \
+	src/ui/menulbl.o \
 	views/view1.o
 
 # This module can be built as a plugin

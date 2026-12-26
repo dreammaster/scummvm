@@ -1000,8 +1000,8 @@ int far dialog_play_record(unsigned long record_key, int modal_flag) {
 						townscene_anim_channel_play_sync(g_dialog_anim_channel);
 						if ((record->wSpeaker_id <= CHARACTER_POOL_SIZE) &&
 							(g_pCurScriptObject->pAhPagedImage[5] != 0)) {
-							unsigned int *p = (unsigned int *)g_pCurScriptObject->pAhPagedImage[5];
-							if (p != (unsigned int *)0) {
+							ImageRecord **p = g_pCurScriptObject->pAhPagedImage[5];
+							if (p != NULL) {
 								emsimg_map_then_call_180c((unsigned int *)*p, 0xf, 0xb, 0);
 							}
 							askabout_actor_spr_blit_pal_swap(

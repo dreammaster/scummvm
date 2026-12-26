@@ -39,7 +39,7 @@ void menulbl_calc_max_label_width(void) {
 
 	g_nCreditsMaxLabelHeight = 0;
 	g_nCreditsScrollYOffset = 0;
-	table = (ImageRecord **)g_pCurScriptObject->pAhPagedImage[g_pCurScriptAnimNode->wFld_14];
+	table = g_pCurScriptObject->pAhPagedImage[g_pCurScriptAnimNode->wFld_14];
 	for (i = 0; i < null_terminated_count(table); i++) {
 		g_nCreditsMaxLabelHeight = table[i]->nWidth < g_nCreditsMaxLabelHeight
 									   ? g_nCreditsMaxLabelHeight
@@ -57,7 +57,7 @@ void menulbl_scroll_step_and_draw(int a, int b, int c) {
 	int i;
 	unsigned flag;
 
-	table = (ImageRecord **)g_pCurScriptObject->pAhPagedImage[g_pCurScriptAnimNode->wFld_14];
+	table = g_pCurScriptObject->pAhPagedImage[g_pCurScriptAnimNode->wFld_14];
 	if (table != 0) {
 		count = null_terminated_count(table);
 		if (count != 0) {
@@ -70,7 +70,7 @@ void menulbl_scroll_step_and_draw(int a, int b, int c) {
 				h = table[i]->nWidth;
 				adv = table[i]->nHeight;
 				if (-g_nCreditsMaxLabelHeight < dst_y) {
-					blit_sprite_indirect((unsigned short)table[i], c, dst_y, 0);
+					blit_sprite_indirect(table[i], c, dst_y, 0);
 					adscript_op_noop(c, dst_y, h, adv);
 					flag = 0;
 				}
