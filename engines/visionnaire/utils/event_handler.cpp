@@ -19,10 +19,10 @@
  *
  */
 
-#include "visionnaire/utils/event_handler.h"
+#include "common/scummsys.h"
+#include "common/std/vector.h"
 
-#include <utility>
-#include <vector>
+#include "visionnaire/utils/event_handler.h"
 
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/utils/event.h"
@@ -31,7 +31,11 @@ namespace Visionnaire {
 
 namespace {
 wxCriticalSection eventSection;
-std::vector<std::pair<Event *, EventHandler *>> vec;
+struct PendingEvent {
+	Event *event;
+	EventHandler *handler;
+};
+Std::vector<PendingEvent> vec;
 }  // namespace
 
 void EventHandler::HandleEvent(Event */*event*/) {
@@ -40,15 +44,15 @@ void EventHandler::HandleEvent(Event */*event*/) {
 void EventHandler::ProcessPendingEvents() {
 	wxCriticalSectionLocker locker(eventSection);
 	for (auto &entry : vec) {
-		entry.second->HandleEvent(entry.first);
-		delete entry.first;
+		entry.handler->HandleEvent(entry.event);
+		delete entry.event;
 	}
 	vec.clear();
 }
 
 void EventHandler::AddPendingEvent(Event *event) {
 	wxCriticalSectionLocker locker(eventSection);
-	vec.push_back({event->Clone(), this});
+	vec.push_back(PendingEvent{event->Clone(), this});
 }
 
 } // End of namespace Visionnaire

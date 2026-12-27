@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/scummsys.h"
+
 #include "visionnaire/baselib/mem_file.h"
 
 #include "visionnaire/stubs/wx_stub.h"
@@ -33,7 +35,7 @@ TMemoryFile::~TMemoryFile() {
 unsigned char *TMemoryFile::GetBuffer() {
 	x_assert(_data != nullptr, "m_pData", "src/baselib/memfile.cpp", 0x52);
 	if (_data == nullptr && wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"A");
+		wxLog::logexpanded("A");
 	return _data;
 }
 

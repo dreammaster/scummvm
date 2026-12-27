@@ -24,6 +24,7 @@
 #include "visionnaire/detection.h"
 #include "visionnaire/console.h"
 #include "visionnaire/stubs/wx_stub.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
 #include "common/scummsys.h"
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
@@ -33,17 +34,8 @@
 #include "graphics/paletteman.h"
 
 // Temporary: headers that no compiled file includes yet
-#include "visionnaire/baselib/build_progress_event.h"
-#include "visionnaire/baselib/composed_file.h"
-#include "visionnaire/baselib/file.h"
 #include "visionnaire/baselib/matroska.h"
-#include "visionnaire/baselib/mem_file.h"
-#include "visionnaire/baselib/t_char_holder.h"
-#include "visionnaire/baselib/t_composed_file_manager.h"
 #include "visionnaire/baselib/t_field_value.h"
-#include "visionnaire/baselib/t_memory_buffer.h"
-#include "visionnaire/baselib/t_standard_paths.h"
-#include "visionnaire/baselib/t_temp_file.h"
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/baselib/xml_common.h"
@@ -93,8 +85,6 @@
 #include "visionnaire/soundengine/t_sound_stream.h"
 #include "visionnaire/stubs/glm_stub.h"
 #include "visionnaire/stubs/sdl_stub.h"
-#include "visionnaire/utils/event.h"
-#include "visionnaire/utils/event_handler.h"
 #include "visionnaire/utils/t_signal_data.h"
 #include "visionnaire/utils/t_signal_slot.h"
 #include "visionnaire/utils/tween.h"
@@ -147,7 +137,6 @@
 #include "visionnaire/vsplayer/handlers/th_text.h"
 #include "visionnaire/vsplayer/main/app_config.h"
 #include "visionnaire/vsplayer/main/app_functions.h"
-#include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/managed/t_animation_owner.h"
 #include "visionnaire/vsplayer/managed/t_managed_object.h"
 #include "visionnaire/vsplayer/managed/tm_button.h"
@@ -192,10 +181,12 @@
 namespace Visionnaire {
 
 VisionnaireEngine *g_engine;
+EngineVersion g_engineVersion = EngineVersion::k501d2019;
 
 VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescription *gameDesc) : Engine(syst),
 	_gameDescription(gameDesc), _randomSource("Visionnaire") {
 	g_engine = this;
+	g_engineVersion = gameDesc->engineVersion;
 }
 
 VisionnaireEngine::~VisionnaireEngine() {

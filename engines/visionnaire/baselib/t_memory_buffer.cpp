@@ -19,14 +19,13 @@
  *
  */
 
+#include "common/compression/deflate.h"
+#include "common/endian.h"
+#include "common/md5.h"
+#include "common/memstream.h"
+
 #include "visionnaire/baselib/t_memory_buffer.h"
 
-#include <cstdlib>
-#include <cstring>
-#include <string>
-
-#include "visionnaire/baselib/MD5.h"
-#include "visionnaire/baselib/zlibShim.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 
 namespace Visionnaire {
@@ -59,7 +58,7 @@ void TMemoryBuffer::EnsureBufferSize(unsigned long size) {
 	if (_capacity < size) {
 		unsigned char *newData = new unsigned char[size];
 		if (_data && _len != 0)
-			std::memcpy(newData, _data, _len);
+			memcpy(newData, _data, _len);
 		delete[] _data;
 		_data = newData;
 		_capacity = size;
@@ -85,7 +84,7 @@ void TMemoryBuffer::growForAppend(unsigned long extraBytes) {
 		unsigned long newCapacity = newLen + 0x400000;
 		unsigned char *newData = new unsigned char[newCapacity];
 		if (_data && _len != 0)
-			std::memcpy(newData, _data, _len);
+			memcpy(newData, _data, _len);
 		delete[] _data;
 		_data = newData;
 		_capacity = newCapacity;
@@ -95,7 +94,7 @@ void TMemoryBuffer::growForAppend(unsigned long extraBytes) {
 void TMemoryBuffer::AppendData(const void *data, unsigned long size) {
 	growForAppend(size);
 	if (size != 0)
-		std::memcpy(_data + _len, data, size);
+		memcpy(_data + _len, data, size);
 	_len += size;
 }
 
@@ -111,7 +110,7 @@ TMemoryBuffer &TMemoryBuffer::operator<<(char value) {
 }
 
 TMemoryBuffer &TMemoryBuffer::operator<<(const char *value) {
-	AppendData(value, static_cast<unsigned long>(std::strlen(value)));
+	AppendData(value, static_cast<unsigned long>(strlen(value)));
 	return *this;
 }
 
@@ -142,21 +141,58 @@ TMemoryBuffer &TMemoryBuffer::operator<<(unsigned long value) {
 }
 
 TMemoryBuffer &TMemoryBuffer::operator<<(const wxFileName &value) {
-	std::string narrow(static_cast<const char *>(value.GetFullPath().mb_str()));
-	AppendData(narrow.data(), static_cast<unsigned long>(narrow.size()));
+	Common::String narrow(static_cast<const char *>(value.GetFullPath().mb_str()));
+	AppendData(narrow.c_str(), static_cast<unsigned long>(narrow.size()));
 	return *this;
 }
 
 TMemoryBuffer &TMemoryBuffer::operator<<(const wxString &value) {
-	std::string narrow(static_cast<const char *>(value.mb_str()));
-	AppendData(narrow.data(), static_cast<unsigned long>(narrow.size()));
+	Common::String narrow(static_cast<const char *>(value.mb_str()));
+	AppendData(narrow.c_str(), static_cast<unsigned long>(narrow.size()));
 	return *this;
 }
 
 void TMemoryBuffer::AppendStringWithLen(const wxString &value) {
-	std::string narrow(static_cast<const char *>(value.mb_str()));
+	Common::String narrow(static_cast<const char *>(value.mb_str()));
 	*this << static_cast<short>(narrow.size());
-	AppendData(narrow.data(), static_cast<unsigned long>(narrow.size()));
+	AppendData(narrow.c_str(), static_cast<unsigned long>(narrow.size()));
+}
+
+// ScummVM has no compressor for the zlib format, so this makes a valid stream of blocks that are not compressed.
+static bool storeAsZlib(unsigned char *dest, unsigned long &destLen, const unsigned char *source, unsigned long sourceLen) {
+	const unsigned long kMaxBlock = 65535;
+	const unsigned long blocks = sourceLen == 0 ? 1 : (sourceLen + kMaxBlock - 1) / kMaxBlock;
+
+	if (2 + blocks * 5 + sourceLen + 4 > destLen)
+		return false;
+
+	unsigned char *out = dest;
+	uint32 a = 1, b = 0;
+
+	*out++ = 0x78;
+	*out++ = 0x01;
+
+	for (unsigned long i = 0; i < blocks; i++) {
+		const unsigned long size = MIN(sourceLen, kMaxBlock);
+
+		*out++ = i + 1 == blocks;
+		WRITE_LE_UINT16(out, size);
+		WRITE_LE_UINT16(out + 2, ~size);
+		out += 4;
+
+		for (unsigned long k = 0; k < size; k++) {
+			a = (a + source[k]) % 65521;
+			b = (b + a) % 65521;
+			*out++ = source[k];
+		}
+
+		source += size;
+		sourceLen -= size;
+	}
+
+	WRITE_BE_UINT32(out, (b << 16) | a);
+	destLen = out + 4 - dest;
+	return true;
 }
 
 // Decompresses this buffer's contents into `dest`, whose buffer is first replaced by a fresh `expectedSize`-byte
@@ -171,11 +207,11 @@ bool TMemoryBuffer::Uncompress(TMemoryBuffer &dest, long expectedSize) {
 	}
 
 	unsigned long outLength = wanted;
-	if (zlibUncompress(dest._data, &outLength, _data, _len) == 0)
+	if (Common::inflateZlib(dest._data, &outLength, _data, _len))
 		return true;
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"T");
+		wxLog::logexpanded("Could not uncompress the data");
 	return false;
 }
 
@@ -183,7 +219,7 @@ bool TMemoryBuffer::Uncompress(TMemoryBuffer &dest, long expectedSize) {
 bool TMemoryBuffer::Uncompress(long expectedSize) {
 	unsigned long outLength = static_cast<unsigned long>(expectedSize);
 	unsigned char *out = new unsigned char[outLength];
-	if (zlibUncompress(out, &outLength, _data, _len) == 0) {
+	if (Common::inflateZlib(out, &outLength, _data, _len)) {
 		delete[] _data;
 		_data = out;
 		_len = outLength;
@@ -192,17 +228,17 @@ bool TMemoryBuffer::Uncompress(long expectedSize) {
 	}
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"T");
+		wxLog::logexpanded("Could not uncompress the data");
 	delete[] out;
 	return false;
 }
 
-// zlib's compress() into a buffer of zlib's own worst-case size (len * 1.001 + 12); the compressed bytes replace
+// Into a buffer of zlib's own worst-case size (len * 1.001 + 12); the compressed bytes replace
 // this buffer's contents.
 bool TMemoryBuffer::Compress() {
 	unsigned long outLength = static_cast<unsigned long>(static_cast<int>(static_cast<double>(_len) * 1.001)) + 12;
 	unsigned char *out = new unsigned char[outLength];
-	if (zlibCompress(out, &outLength, _data, _len) == 0) {
+	if (storeAsZlib(out, outLength, _data, _len)) {
 		delete[] _data;
 		_data = out;
 		_len = outLength;
@@ -211,37 +247,42 @@ bool TMemoryBuffer::Compress() {
 	}
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"T");
+		wxLog::logexpanded("Could not compress the data");
 	delete[] out;
 	return false;
 }
 
-// The bytes are XORed with the first 16 characters of the text of the MD5 of the key (the hexadecimal digits,
-// see MD5String()), over and over.
+// The bytes are XORed with the first 16 characters of the text of the MD5 of the key, over and over.
 bool TMemoryBuffer::Decrypt(const wxString &key, unsigned long *cursor, unsigned long offset) {
 	if (key.IsEmpty())
 		return true;
 
-	// The key is hashed as the engine holds it: narrow in the builds of 2017 and 2019, as UTF-16 in the build of 2009 (the password of its data
-	// VSADV3PL is the MD5 of its 16 bytes).
-	std::string narrowKey;
+	// The build of 2009 hashes the key as UTF-16, the later ones as narrow text
+	Common::String narrowKey = key.mb_str().c_str();
+	Common::Array<byte> wideKey;
+	const byte *keyData = reinterpret_cast<const byte *>(narrowKey.c_str());
+	uint32 keySize = narrowKey.size();
+
 	if (g_engineVersion == EngineVersion::k2009) {
-		for (wchar_t c : key.ToStdWstring()) {
-			narrowKey.push_back(static_cast<char>(c & 0xFF));
-			narrowKey.push_back(static_cast<char>((c >> 8) & 0xFF));
+		for (uint32 c : key.ToU32String()) {
+			wideKey.push_back(c & 0xFF);
+			wideKey.push_back((c >> 8) & 0xFF);
 		}
-	} else {
-		narrowKey = static_cast<const char *>(key.mb_str());
+
+		keyData = wideKey.data();
+		keySize = wideKey.size();
 	}
-	const unsigned char *digest = reinterpret_cast<const unsigned char *>(MD5String(narrowKey.c_str(), static_cast<unsigned long>(narrowKey.size())));
+
+	Common::MemoryReadStream keyStream(keyData, keySize);
+	const Common::String digest = Common::computeStreamMD5AsString(keyStream);
 
 	unsigned char *target = _data + offset;
 	unsigned long count = cursor ? *cursor : 0;
-	const unsigned char *next = digest;
+	const char *next = digest.c_str();
 
 	for (unsigned long i = 0; i < _len; i++) {
 		if (count == 16) {
-			next = digest;
+			next = digest.c_str();
 			count = 1;
 		} else {
 			count++;
@@ -251,7 +292,6 @@ bool TMemoryBuffer::Decrypt(const wxString &key, unsigned long *cursor, unsigned
 	if (cursor)
 		*cursor = count;
 
-	std::free(const_cast<unsigned char *>(digest));
 	return true;
 }
 

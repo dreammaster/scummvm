@@ -21,9 +21,6 @@
 
 #include "visionnaire/baselib/t_char_holder.h"
 
-#include <cctype>
-#include <cstring>
-
 namespace Visionnaire {
 
 void TCharHolder::assignCString(const char *value) {
@@ -31,18 +28,14 @@ void TCharHolder::assignCString(const char *value) {
 	_data = nullptr;
 	_size = 0;
 	if (value && *value) {
-		_size = std::strlen(value) + 1;
+		_size = strlen(value) + 1;
 		_data = new char[_size];
-		std::memcpy(_data, value, _size);
+		memcpy(_data, value, _size);
 	}
 }
 
 TCharHolder::TCharHolder(const TCharHolder &other) {
 	copy(other._data, static_cast<int>(other._size));
-}
-
-TCharHolder::TCharHolder(const wchar_t *value) {
-	assignCString(static_cast<const char *>(wxString(value).mb_str()));
 }
 
 TCharHolder::TCharHolder(const char *value) {
@@ -76,7 +69,7 @@ void TCharHolder::copy(const char *value, int length) {
 	if (value && *value && length != 0) {
 		_size = static_cast<unsigned long>(length);
 		_data = new char[_size];
-		std::memcpy(_data, value, _size);
+		memcpy(_data, value, _size);
 	}
 }
 
@@ -103,7 +96,7 @@ int TCharHolder::Cmp(const TCharHolder &other) const {
 		return other._data ? -1 : 0;
 	if (!other._data)
 		return 1;
-	int result = std::strcmp(_data, other._data);
+	int result = strcmp(_data, other._data);
 	return (result > 0) - (result < 0);
 }
 
@@ -115,8 +108,8 @@ int TCharHolder::CmpNoCase(const TCharHolder &other) const {
 	const unsigned char *a = reinterpret_cast<const unsigned char *>(_data);
 	const unsigned char *b = reinterpret_cast<const unsigned char *>(other._data);
 	while (*a && *b) {
-		int ca = std::tolower(*a);
-		int cb = std::tolower(*b);
+		int ca = tolower(*a);
+		int cb = tolower(*b);
 		if (ca != cb)
 			return ca < cb ? -1 : 1;
 		++a;
@@ -184,12 +177,12 @@ void TCharHolder::Assign(const char *first, const char *last) {
 	if (last[-1] != 0) {
 		_size = static_cast<unsigned long>(len) + 1;
 		_data = new char[_size];
-		std::memcpy(_data, first, static_cast<std::size_t>(len));
+		memcpy(_data, first, static_cast<size_t>(len));
 		_data[len] = 0;
 	} else {
 		_size = static_cast<unsigned long>(len);
 		_data = new char[_size];
-		std::memcpy(_data, first, _size);
+		memcpy(_data, first, _size);
 	}
 }
 
@@ -204,7 +197,7 @@ bool TCharHolder::operator==(const TCharHolder &other) const {
 		return false;
 	if (_size != other._size)
 		return false;
-	return std::strcmp(_data, other._data) == 0;
+	return strcmp(_data, other._data) == 0;
 }
 
 bool TCharHolder::operator==(const wxString &other) const {
@@ -213,14 +206,7 @@ bool TCharHolder::operator==(const wxString &other) const {
 	// null _data is thus never equal to a wxString, even an empty one.
 	if (!_data)
 		return false;
-	return std::strcmp(_data, static_cast<const char *>(other.mb_str())) == 0;
-}
-
-bool TCharHolder::operator==(const wchar_t *other) const {
-	if (!_data)
-		return false;
-	wxString converted(other);
-	return std::strcmp(_data, static_cast<const char *>(converted.mb_str())) == 0;
+	return strcmp(_data, static_cast<const char *>(other.mb_str())) == 0;
 }
 
 bool TCharHolder::operator==(const char *other) const {
@@ -228,7 +214,7 @@ bool TCharHolder::operator==(const char *other) const {
 		return !other;
 	if (!other)
 		return false;
-	return std::strcmp(_data, other) == 0;
+	return strcmp(_data, other) == 0;
 }
 
 bool TCharHolder::operator!=(const TCharHolder &other) const {
@@ -246,7 +232,7 @@ TCharHolder::operator wxString() const {
 TCharHolder::operator wxFileName() const {
 	if (!_data)
 		return wxFileName();
-	wxFileName result(GetFullPath().ToStdWstring());
+	wxFileName result(GetFullPath().ToU32String());
 	result.NormalizePath();
 	return result;
 }

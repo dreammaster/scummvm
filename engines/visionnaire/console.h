@@ -27,9 +27,23 @@
 
 namespace Visionnaire {
 
+class TComposedFile;
+class TMemoryBuffer;
+class wxString;
+
 class Console : public GUI::Debugger {
 private:
-	bool Cmd_test(int argc, const char **argv);
+	/** Lists the archives of the game. */
+	bool Cmd_archives(int argc, const char **argv);
+	/** Lists the files in an archive. */
+	bool Cmd_files(int argc, const char **argv);
+	/** Writes files of an archive to the "dumps" folder. */
+	bool Cmd_extract(int argc, const char **argv);
+
+	bool openArchive(TComposedFile &archive, const char *path);
+	/** Reads a file of an archive, decrypted and unpacked. */
+	bool readEntry(TComposedFile &archive, int index, const wxString &name, TMemoryBuffer &data);
+
 public:
 	Console();
 	~Console() override;

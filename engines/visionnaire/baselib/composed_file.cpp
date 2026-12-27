@@ -19,10 +19,10 @@
  *
  */
 
-#include "visionnaire/baselib/composed_file.h"
+#include "common/scummsys.h"
+#include "common/str.h"
 
-#include <cstdio>
-#include <cstring>
+#include "visionnaire/baselib/composed_file.h"
 
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
@@ -35,8 +35,8 @@
 
 namespace Visionnaire {
 
-std::function<void()> TComposedFile::onRetryLoad;
-std::function<void(TComposedFile *, std::string)> TComposedFile::onError;
+void (*TComposedFile::onRetryLoad)() = nullptr;
+void (*TComposedFile::onError)(TComposedFile *file, const Common::String &message) = nullptr;
 
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/baselib/composedfile.cpp";
 
@@ -48,18 +48,20 @@ long ByteStreamToLong(const unsigned char *p) {
 	                                          (p[2] << 8) | p[3]));
 }
 
-// wxString::Format(L"%03ld", n) / L"%05ld".
-std::wstring padded(long value, const char *format) {
-	char text[32];
-	std::snprintf(text, sizeof(text), format, value);
-	return std::wstring(text, text + std::char_traits<char>::length(text));
+Common::U32String padded(long value, const char *format) {
+	return Common::U32String(Common::String::format(format, value));
 }
 
-// The one-letter code CSWTCH_289/CSWTCH_404 maps container types 1-6 to, 'v' for any other.
-wchar_t containerLetter(TContainerTypeEnum type) {
-	static const wchar_t kLetters[] = {L's', L'c', L'm', L'g', L'i', L'o'};
-	int index = static_cast<int>(type) - 1;
-	return (index >= 0 && index <= 5) ? kLetters[index] : L'v';
+// 's' for container type 1 and so on, 'v' for any other
+char containerLetter(TContainerTypeEnum type) {
+	const int index = static_cast<int>(type) - 1;
+
+	return (index >= 0 && index <= 5) ? "scmgio"[index] : 'v';
+}
+
+// The letters and the number of the volume, if it has one
+wxString numberedExtension(const char *letters, long volume) {
+	return volume >= 0 ? wxString(letters) + wxString(padded(volume, "%03ld")) : wxString(letters);
 }
 }  // namespace
 
@@ -77,7 +79,7 @@ void TComposedFile::InitForWrite(long offset, TContainerTypeEnum containerType, 
 // into the exe itself) - not SetExeFile()'s separate field.
 void TComposedFile::InitForWrite(long offset, const wxFileName &exeFile, bool flag, bool useAltContainerType) {
 	_entries.clear();
-	_composedFilePath = exeFile.GetFullPath().ToStdWstring();
+	_composedFilePath = exeFile.GetFullPath().ToU32String();
 	_offset = offset;
 	_flag34 = flag;
 	_containerType = useAltContainerType ? TContainerTypeEnum::kEmbeddedInExecutableAlt
@@ -89,7 +91,7 @@ void TComposedFile::ClearEntries() {
 }
 
 void TComposedFile::SetExeFile(const wxFileName &exeFile) {
-	_exeFile = exeFile.GetFullPath().ToStdWstring();
+	_exeFile = exeFile.GetFullPath().ToU32String();
 }
 
 int TComposedFile::GetNumberOfEntries() const {
@@ -105,17 +107,17 @@ SEntryInfo *TComposedFile::GetEntry(int index) {
 wxString TComposedFile::GetComposedFileExtension() const {
 	switch (_containerType) {
 	case TContainerTypeEnum::kType0:
-		return wxString(L"vis");
+		return wxString("vis");
 	case TContainerTypeEnum::kType1:
-		return wxString(_offset >= 0 ? L"vs" + padded(_offset, "%03ld") : std::wstring(L"vs"));
+		return numberedExtension("vs", _offset);
 	case TContainerTypeEnum::kType2:
-		return wxString(_offset >= 0 ? L"vc" + padded(_offset, "%03ld") : std::wstring(L"vc"));
+		return numberedExtension("vc", _offset);
 	case TContainerTypeEnum::kType3:
-		return wxString(_offset >= 0 ? L"vv" + padded(_offset, "%03ld") : std::wstring(L"vv"));
+		return numberedExtension("vv", _offset);
 	case TContainerTypeEnum::kType5:
-		return wxString(_offset >= 0 ? L"vi" + padded(_offset, "%03ld") : std::wstring(L"vi"));
+		return numberedExtension("vi", _offset);
 	case TContainerTypeEnum::kType6:
-		return wxString(L"vo");
+		return wxString("vo");
 	case TContainerTypeEnum::kType4:
 	case TContainerTypeEnum::kEmbeddedInExecutable:
 	case TContainerTypeEnum::kEmbeddedInExecutableAlt:
@@ -128,19 +130,15 @@ wxString TComposedFile::GetComposedFileExtension() const {
 
 // "<ext>#<type letter>#<volume>#<index>#"
 wxString TComposedFile::GetContainerFileExtension(wxString base, long index) const {
-	std::wstring text = base.ToStdWstring();
-	text += L'#';
-	text += containerLetter(_containerType);
-	text += L'#' + padded(_offset, "%03ld") + L'#' + padded(index, "%05ld") + L'#';
-	return wxString(text);
+	return base + Common::String::format("#%c#%03ld#%05ld#", containerLetter(_containerType), _offset, index);
 }
 
-unsigned int TComposedFile::HashName(const std::wstring &path) {
+unsigned int TComposedFile::HashName(const Common::U32String &path) {
 	unsigned long long hash = 0;
 
-	for (wchar_t character : path) {
-		if (character == L'\\')
-			character = L'/';
+	for (uint32 character : path) {
+		if (character == '\\')
+			character = '/';
 
 		hash += static_cast<unsigned long long>(static_cast<long long>(static_cast<int>(character)));
 		hash += hash << 10;
@@ -153,10 +151,10 @@ unsigned int TComposedFile::HashName(const std::wstring &path) {
 	return static_cast<unsigned int>(hash);
 }
 
-std::vector<unsigned int> TComposedFile::s_sharedHashes;
-std::vector<SEntryInfo> TComposedFile::s_sharedEntries;
+Std::vector<unsigned int> TComposedFile::s_sharedHashes;
+Std::vector<SEntryInfo> TComposedFile::s_sharedEntries;
 
-static int findHash(const std::vector<unsigned int> &hashes, unsigned int hash) {
+static int findHash(const Std::vector<unsigned int> &hashes, unsigned int hash) {
 	size_t low = 0;
 	size_t high = hashes.size();
 
@@ -200,7 +198,7 @@ const SEntryInfo *TComposedFile::entryFor(long index) const {
 	return (index >= 0 && static_cast<size_t>(index) < _entries.size()) ? &_entries[static_cast<size_t>(index)] : nullptr;
 }
 
-int TComposedFile::FindEntry(const std::wstring &path) const {
+int TComposedFile::FindEntry(const Common::U32String &path) const {
 	return FindEntryByHash(HashName(path));
 }
 
@@ -221,21 +219,14 @@ bool TComposedFile::InitEntries() {
 		if (onError)
 			onError(this, "not found");
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Failed to initialize the composed file '%s'. Could not open.",
-			                   path.GetFullPath().wc_str());
+			wxLog::logexpanded("Failed to initialize the composed file '%s'. Could not open.",
+			                   path.GetFullPath().mb_str().c_str());
 		_needsInit = false;
 		return false;
 	};
 	auto notComposed = [&]() {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"The file %s is not a composed file.", path.GetFullPath().wc_str());
-	};
-	auto invalidHeader = [&]() {
-		_needsInit = false;
-		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Failed to initialize the composed file '%s'. Invalid header.",
-			                   path.GetFullPath().wc_str());
-		return false;
+			wxLog::logexpanded("The file %s is not a composed file.", path.GetFullPath().mb_str().c_str());
 	};
 
 	if (!file.OpenRead(path))
@@ -246,7 +237,7 @@ bool TComposedFile::InitEntries() {
 		return false;
 	}
 	unsigned char magic[4];
-	std::memcpy(magic, buffer.GetData(), 4);
+	memcpy(magic, buffer.GetData(), 4);
 	_vis5 = magic[3] == '5';
 	if (buffer.GetLen() != 8 || magic[0] != 'V' || magic[1] != 'I' || magic[2] != 'S' || (magic[3] != '3' && magic[3] != '5')) {
 		notComposed();
@@ -255,13 +246,13 @@ bool TComposedFile::InitEntries() {
 	}
 
 	unsigned char head[4];
-	std::memcpy(head, buffer.GetData() + 4, 4);
+	memcpy(head, buffer.GetData() + 4, 4);
 
 	auto invalidDirectory = [&]() {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Failed to initialize the composed file '%s'. Invalid header. Should be VIS3 or VIS5, but "
-			                   L"was %s",
-			                   path.GetFullPath().wc_str(), std::wstring(magic, magic + 4).c_str());
+			wxLog::logexpanded("Failed to initialize the composed file '%s'. Invalid header. Should be VIS3 or VIS5, but "
+			                   "was %s",
+			                   path.GetFullPath().mb_str().c_str(), Common::String(reinterpret_cast<const char *>(magic), 4).c_str());
 		_needsInit = false;
 		return false;
 	};
@@ -298,8 +289,8 @@ bool TComposedFile::InitEntries() {
 		const unsigned char *record = data + 3;
 		const bool shared = TComposedFileManager::IsGameCompiled() && s_sharedHashes.empty() &&
 		                    !TComposedFileManager::IsSavegameContainer(this);
-		std::vector<unsigned int> &hashes = shared ? s_sharedHashes : _hashes;
-		std::vector<SEntryInfo> &entries = shared ? s_sharedEntries : _entries;
+		Std::vector<unsigned int> &hashes = shared ? s_sharedHashes : _hashes;
+		Std::vector<SEntryInfo> &entries = shared ? s_sharedEntries : _entries;
 
 		_entries.clear();
 		_hashes.clear();
@@ -327,7 +318,7 @@ bool TComposedFile::InitEntries() {
 		const unsigned long maxCount = g_engineVersion >= EngineVersion::k53 ? 0xF423F : 0x1869F;
 		bool tooMany = false;
 		bool found = false;
-		std::vector<SEntryInfo> entries;
+		Std::vector<SEntryInfo> entries;
 
 		for (int attempt = 0; attempt < 2 && !found; attempt++) {
 			const bool legacy = attempt == 1;
@@ -413,7 +404,7 @@ bool TComposedFile::InitEntries() {
 	file.Close();
 
 	if (wxLog::loglevel > 2)
-		wxLog::logexpanded(L"The composed file '%s' contains %ld files.", path.GetFullPath().wc_str(),
+		wxLog::logexpanded("The composed file '%s' contains %ld files.", path.GetFullPath().mb_str().c_str(),
 		                   static_cast<long>(entryCount));
 
 	if (_hadOpenError && onRetryLoad) {
@@ -427,19 +418,19 @@ bool TComposedFile::InitEntries() {
 // (re)points the container at a file and loads it; with an explicit volume number the file's extension becomes
 // the numbered "<ext><NNN>" form first.
 bool TComposedFile::Init(const wxFileName &composedFilePath, const wxString &encryptionKey, long offset) {
-	_composedFilePath = composedFilePath.GetFullPath().ToStdWstring();
-	_encryptionKey = encryptionKey.ToStdWstring();
+	_composedFilePath = composedFilePath.GetFullPath().ToU32String();
+	_encryptionKey = encryptionKey.ToU32String();
 	if (offset == -1) {
 		_needsInit = true;
 		return InitEntries();
 	}
 
 	wxFileName file(_composedFilePath);
-	std::wstring extension = file.GetExt().ToStdWstring();
+	Common::U32String extension = file.GetExt().ToU32String();
 	if (offset >= 0)
 		extension += padded(offset, "%03ld");
 	file.SetExt(wxString(extension));
-	_composedFilePath = file.GetFullPath().ToStdWstring();
+	_composedFilePath = file.GetFullPath().ToU32String();
 	_needsInit = true;
 	return true;
 }
@@ -460,8 +451,8 @@ bool TComposedFile::Open(TFile &outFile, const wxFileName &composedFilePath, lon
 
 	wxFileName container(_composedFilePath);
 	if (wxLog::loglevel > 2)
-		wxLog::logexpanded(L"Loading file '%s' from composed file '%s'.", composedFilePath.GetFullPath().wc_str(),
-		                   container.GetFullPath().wc_str());
+		wxLog::logexpanded("Loading file '%s' from composed file '%s'.", composedFilePath.GetFullPath().mb_str().c_str(),
+		                   container.GetFullPath().mb_str().c_str());
 
 	bool opened = outFile.OpenReadFromComposedFile(container, wxString(_encryptionKey),
 	                                               static_cast<long>(entry.containerOffset),
@@ -489,9 +480,8 @@ bool TComposedFile::GetMemoryFile(TMemoryFile &outFile, const wxFileName &/*comp
 
 	if (!outFile.Reserve(static_cast<long>(entry.byteSize))) {
 		if (wxLog::loglevel >= 0) {
-			wxString fmt;
-			toUTF(&fmt, "Memory for memory file %s with length %d could not be reserved");
-			wxLog::logexpanded(fmt.wc_str(), wxFileName(_composedFilePath).GetFullPath().wc_str(),
+			wxLog::logexpanded("Memory for memory file %s with length %d could not be reserved",
+			                   wxFileName(_composedFilePath).GetFullPath().mb_str().c_str(),
 			                   static_cast<int>(entry.byteSize));
 		}
 		return false;
@@ -527,8 +517,8 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 		target.SetExt(extension);
 
 	if (log) {
-		log->Write(wxString(L"C"));
-		log->Write(wxString(L"-"));
+		log->Write(wxString("C"));
+		log->Write(wxString("-"));
 	}
 
 	if (!out.OpenWrite(target)) {
@@ -583,7 +573,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 		if (entry.memoryData) {
 			if (!out.PasteData(*entry.memoryData, password, static_cast<long>(flags), storedLength)) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"F");
+					wxLog::logexpanded("F");
 				storedLength = 0;
 				uncompressedLength = 0;
 			}
@@ -591,7 +581,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 			long position = out.GetCurrentPos();
 			if (!out.PasteFile(name, password, static_cast<long>(flags), storedLength)) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"F");
+					wxLog::logexpanded("F");
 				storedLength = 0;
 				uncompressedLength = 0;
 			} else if (flags & kContentPNGHeaderEncrypted) {
@@ -599,7 +589,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 				TFile source;
 				if (!source.OpenRead(name)) {
 					if (wxLog::loglevel >= 0)
-						wxLog::logexpanded(L"F");
+						wxLog::logexpanded("F");
 					flags &= ~static_cast<long long>(kContentPNGHeaderEncrypted);
 				} else {
 					unsigned long width = 0, height = 0;
@@ -630,7 +620,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 			}
 		}
 
-		entry.filename = name.GetFullPath().ToStdWstring();
+		entry.filename = name.GetFullPath().ToU32String();
 		entry.byteSize = static_cast<long long>(storedLength);
 		entry.uncompressedLength = uncompressedLength;
 		entry.contentFlags = flags;
@@ -659,7 +649,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 
 		if (!directory.Encrypt(password, nullptr, 0)) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"F");
+				wxLog::logexpanded("F");
 			out.Close();
 			return false;
 		}
@@ -676,7 +666,7 @@ bool TComposedFile::WriteToDisk(const wxFileName &path, const wxString &password
 
 	out.Close();
 	if (log)
-		log->Write(wxString(L"-"));
+		log->Write(wxString("-"));
 	return true;
 }
 
@@ -703,7 +693,7 @@ int TComposedFile::AddData(const TMemoryBuffer &data, wxFileName name, wxFileNam
 	long index = static_cast<long>(_entries.size());
 
 	SEntryInfo entry;
-	entry.filename = name.GetFullPath().ToStdWstring();
+	entry.filename = name.GetFullPath().ToU32String();
 	entry.memoryData = const_cast<TMemoryBuffer *>(&data);
 	entry.byteSize = static_cast<long long>(data.GetLen());
 	entry.contentFlags = flags;
@@ -715,17 +705,17 @@ int TComposedFile::AddData(const TMemoryBuffer &data, wxFileName name, wxFileNam
 }
 
 int TComposedFile::AddFile(wxFileName file, wxFileName &outName, StringHashMap &names, int flags) {
-	std::wstring key = file.GetFullPath().ToStdWstring();
+	Common::U32String key = file.GetFullPath().ToU32String();
 
 	auto known = names.find(key);
 	if (known != names.end()) {
-		outName.Assign(wxString(known->second));
+		outName.Assign(wxString(known->_value));
 		return 1;
 	}
 
 	if (!file.IsOk() || file.GetName().IsEmpty() || !wxFile::Exists(wxString(key))) {
 		if (!key.empty() && wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Failed to load file '%s'. File was not added.", file.GetFullPath().wc_str());
+			wxLog::logexpanded("Failed to load file '%s'. File was not added.", file.GetFullPath().mb_str().c_str());
 		return 0;
 	}
 
@@ -736,27 +726,27 @@ int TComposedFile::AddFile(wxFileName file, wxFileName &outName, StringHashMap &
 	entry.contentFlags = flags;
 	_entries.push_back(entry);
 
-	std::wstring extension = file.GetExt().ToStdWstring();
+	Common::U32String extension = file.GetExt().ToU32String();
 	if (_containerType == TContainerTypeEnum::kEmbeddedInExecutableAlt)
-		extension += L'#' + padded(_offset, "%03ld") + L"#m00000#";
+		extension += Common::U32String(Common::String::format("#%03ld#m00000#", _offset));
 	else if (_containerType == TContainerTypeEnum::kEmbeddedInExecutable)
-		extension += L'#' + padded(_offset, "%03ld") + L'#' + padded(index, "%06ld") + L'#';
+		extension += Common::U32String(Common::String::format("#%03ld#%06ld#", _offset, index));
 	else
-		extension = GetContainerFileExtension(wxString(extension), index).ToStdWstring();
+		extension = GetContainerFileExtension(wxString(extension), index).ToU32String();
 
 	outName = file;
 	outName.SetExt(wxString(extension));
-	names[key] = outName.GetFullPath().ToStdWstring();
+	names[key] = outName.GetFullPath().ToU32String();
 	return 1;
 }
 
-bool TComposedFile::AddComposedFile(const wxFileName &file, std::vector<wxFileName> &outList) {
+bool TComposedFile::AddComposedFile(const wxFileName &file, Std::vector<wxFileName> &outList) {
 	if (file.GetName().IsEmpty())
 		return false;
 
 	if (!file.IsOk()) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Invalid file path '%s'. Composed file was not added.", file.GetFullPath().wc_str());
+			wxLog::logexpanded("Invalid file path '%s'. Composed file was not added.", file.GetFullPath().mb_str().c_str());
 		return false;
 	}
 

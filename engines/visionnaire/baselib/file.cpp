@@ -19,12 +19,9 @@
  *
  */
 
+#include "common/std/vector.h"
+
 #include "visionnaire/baselib/file.h"
-
-#include <sys/stat.h>
-
-#include <algorithm>
-#include <cstring>
 
 #include "visionnaire/utils/diagnostics.h"
 
@@ -61,12 +58,9 @@ bool TFile::Seek(unsigned long offset, int mode) {
 	return _file.Seek(static_cast<unsigned long>(_position + _start), 0);
 }
 
-// `GetTimes()`'s modification time, or 0 if it can't be read.
-long long TFile::GetFileTime(const wxFileName &path) {
-	struct stat st;
-	if (::stat(static_cast<const char *>(path.GetFullPath().mb_str()), &st) != 0)
-		return 0;
-	return static_cast<long long>(st.st_mtime) * 1000;
+// ScummVM does not give the times of files.
+long long TFile::GetFileTime(const wxFileName &/*path*/) {
+	return 0;
 }
 
 // Reopening closes whatever was open.
@@ -80,7 +74,7 @@ bool TFile::OpenRead(const wxFileName &path) {
 	}
 
 	_path = path;
-	if (!_file.Open(_path.GetFullPath(), wxString(L"r")))
+	if (!_file.Open(_path.GetFullPath(), wxString("r")))
 		return false;
 
 	_mode = 1;
@@ -103,7 +97,7 @@ bool TFile::OpenReadFromComposedFile(const wxFileName &composedFile, const wxStr
 
 	_path = composedFile;
 	_composedName = name;
-	if (!_file.Open(_path.GetFullPath(), wxString(L"r")))
+	if (!_file.Open(_path.GetFullPath(), wxString("r")))
 		return false;
 
 	_mode = 1;
@@ -127,7 +121,7 @@ bool TFile::OpenWrite(const wxFileName &path) {
 
 	_path = path;
 	_path.MakeAbsolute();
-	if (!_file.Open(_path.GetFullPath(), wxString(L"w")))
+	if (!_file.Open(_path.GetFullPath(), wxString("w")))
 		return false;
 
 	_mode = 2;
@@ -172,7 +166,7 @@ void TFile::SetOriginalPath(const wxFileName &path) {
 // The window is copied out to `path` (which must already exist - it's opened read-write), 512 KiB at a time,
 // from the window's start.
 bool TFile::WriteToFile(const wxFileName &path) {
-	std::vector<char> chunk(kChunkSize);
+	Std::vector<char> chunk(kChunkSize);
 	wxFile out;
 
 	if (_mode != 0) {
@@ -205,7 +199,7 @@ unsigned long TFile::ReadToBuf(TMemoryBuffer &buffer, unsigned long size) {
 	x_assert(_length >= 0, "m_fileLength >= 0",
 	         "/home/simon/Documents/jenkins/branchPillars/src/baselib/file.cpp", 0x126);
 
-	std::vector<char> chunk(kChunkSize);
+	Std::vector<char> chunk(kChunkSize);
 	if (static_cast<long long>(size) > _length || size == 0)
 		size = static_cast<unsigned long>(_length);
 	buffer.Init(size);
@@ -385,7 +379,7 @@ bool TFile::PasteFile(const wxFileName &source, const wxString &password, long f
 					ok = false;
 					break;
 				}
-				std::memcpy(data.GetData(), copy.GetData(), kHeaderSize - total);
+				memcpy(data.GetData(), copy.GetData(), kHeaderSize - total);
 			}
 		}
 

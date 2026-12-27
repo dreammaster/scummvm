@@ -21,24 +21,20 @@
 
 #include "visionnaire/baselib/t_composed_file_manager.h"
 
-#include <cwchar>
-
-#include <cstring>
-
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/baselib/mem_file.h"
 
 namespace Visionnaire {
 
 bool TComposedFileManager::s_bCompiledGame = false;
-std::vector<TComposedFile> TComposedFileManager::s_manualContainers;
+Std::vector<TComposedFile> TComposedFileManager::s_manualContainers;
 TComposedFile TComposedFileManager::s_mainContainer;
 TComposedFile TComposedFileManager::s_savegameContainer;
 TComposedFile TComposedFileManager::s_gameContainer;
-std::vector<TComposedFile> TComposedFileManager::s_sceneContainers;
-std::vector<TComposedFile> TComposedFileManager::s_characterContainers;
-std::vector<TComposedFile> TComposedFileManager::s_interfaceContainers;
-std::wstring TComposedFileManager::s_movieComposedFile;
+Std::vector<TComposedFile> TComposedFileManager::s_sceneContainers;
+Std::vector<TComposedFile> TComposedFileManager::s_characterContainers;
+Std::vector<TComposedFile> TComposedFileManager::s_interfaceContainers;
+Common::U32String TComposedFileManager::s_movieComposedFile;
 
 bool TComposedFileManager::IsGameCompiled() {
 	return s_bCompiledGame;
@@ -49,13 +45,13 @@ bool TComposedFileManager::IsSavegameContainer(const TComposedFile *container) {
 }
 
 void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &password,
-                                const std::vector<TCharHolder> &strings) {
+                                const Std::vector<TCharHolder> &strings) {
 	if (!s_bCompiledGame)
 		return;
 
 	s_manualContainers.clear();
 	s_manualContainers.resize(strings.size());
-	for (std::size_t i = 0; i < strings.size(); i++) {
+	for (size_t i = 0; i < strings.size(); i++) {
 		wxFileName path = strings[i];
 		s_manualContainers[i].Init(path, password, -2);
 	}
@@ -72,34 +68,34 @@ void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &pass
 		s_gameContainer.Init(path1, password, -1);
 
 	s_sceneContainers.clear();
-	s_sceneContainers.resize(size2 > 0 ? static_cast<std::size_t>(size2) : 0);
+	s_sceneContainers.resize(size2 > 0 ? static_cast<size_t>(size2) : 0);
 	if (s_sceneContainers.size() == 1) {
 		s_sceneContainers[0].Init(path2, password, -1);
 	} else {
-		for (std::size_t i = 0; i < s_sceneContainers.size(); i++)
+		for (size_t i = 0; i < s_sceneContainers.size(); i++)
 			s_sceneContainers[i].Init(path2, password, static_cast<long>(i));
 	}
 
 	s_characterContainers.clear();
-	s_characterContainers.resize(size3 > 0 ? static_cast<std::size_t>(size3) : 0);
+	s_characterContainers.resize(size3 > 0 ? static_cast<size_t>(size3) : 0);
 	if (s_characterContainers.size() == 1) {
 		s_characterContainers[0].Init(path3, password, -1);
 	} else {
-		for (std::size_t i = 0; i < s_characterContainers.size(); i++)
+		for (size_t i = 0; i < s_characterContainers.size(); i++)
 			s_characterContainers[i].Init(path3, password, static_cast<long>(i));
 	}
 
 	s_interfaceContainers.clear();
-	s_interfaceContainers.resize(size4 > 0 ? static_cast<std::size_t>(size4) : 0);
+	s_interfaceContainers.resize(size4 > 0 ? static_cast<size_t>(size4) : 0);
 	if (s_interfaceContainers.size() == 1) {
 		s_interfaceContainers[0].Init(path4, password, -1);
 	} else {
-		for (std::size_t i = 0; i < s_interfaceContainers.size(); i++)
+		for (size_t i = 0; i < s_interfaceContainers.size(); i++)
 			s_interfaceContainers[i].Init(path4, password, static_cast<long>(i));
 	}
 
 	if (size5 > 0)
-		s_movieComposedFile = path5.GetFullPath().ToStdWstring();
+		s_movieComposedFile = path5.GetFullPath().ToU32String();
 }
 
 void TComposedFileManager::CleanUp() {
@@ -129,7 +125,7 @@ bool TComposedFileManager::IsComposedFile(const wxFileName &file) {
 
 	TMemoryBuffer buffer;
 	reader.ReadToBuf(buffer, 4);
-	bool isComposed = buffer.GetLen() == 4 && std::memcmp(buffer.GetData(), "VIS", 3) == 0 && (buffer.GetData()[3] == '3' || buffer.GetData()[3] == '5');
+	bool isComposed = buffer.GetLen() == 4 && memcmp(buffer.GetData(), "VIS", 3) == 0 && (buffer.GetData()[3] == '3' || buffer.GetData()[3] == '5');
 	reader.Close();
 	return isComposed;
 }
@@ -147,14 +143,14 @@ bool TComposedFileManager::GetComposedFileInfo(const wxFileName &file, TComposed
 
 	// the name of a file of a compiled VIS5 game: the hash of its path, without the suffix of a reference if it has one (a name that
 	// ends in '#' and has another 12 or 13 characters before: "#g#-01#00001#", "#-01#000001#")
-	std::wstring path = file.GetFullPath().ToStdWstring();
+	Common::U32String path = file.GetFullPath().ToU32String();
 	const size_t length = path.size();
 
-	if (length > 12 && path[length - 1] == L'#') {
-		if (path[length - 12] == L'#')
-			path.resize(length - 12);
-		else if (path[length - 13] == L'#')
-			path.resize(length - 13);
+	if (length > 12 && path[length - 1] == '#') {
+		if (path[length - 12] == '#')
+			path = wxString(path).Mid(0, length - 12).ToU32String();
+		else if (path[length - 13] == '#')
+			path = wxString(path).Mid(0, length - 13).ToU32String();
 	}
 
 	int found = TComposedFile::FindSharedEntry(TComposedFile::HashName(path));
@@ -169,11 +165,11 @@ bool TComposedFileManager::GetComposedFileInfo(const wxFileName &file, TComposed
 }
 
 static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
-	std::wstring ext = file.GetExt().ToStdWstring();
+	Common::U32String ext = file.GetExt().ToU32String();
 	const long length = static_cast<long>(ext.size());
 
 	auto at = [&](long i) {
-		return (i >= 0 && i < length) ? ext[static_cast<size_t>(i)] : L'\0';
+		return (i >= 0 && i < length) ? ext[static_cast<size_t>(i)] : 0;
 	};
 	auto part = [&](long first, long count) {
 		return wxString(ext).Mid(static_cast<int>(first), static_cast<int>(count));
@@ -184,10 +180,10 @@ static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
 
 	bool formA = false;
 
-	if (at(length - 1) == L'#') {
-		if (at(length - 12) == L'#')
+	if (at(length - 1) == '#') {
+		if (at(length - 12) == '#')
 			formA = true;
-		else if (at(length - 13) == L'#' && at(length - 11) != L'#')
+		else if (at(length - 13) == '#' && at(length - 11) != '#')
 			formA = true;
 	}
 
@@ -195,12 +191,12 @@ static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
 		wxString entry = part(length - 7, 6);
 		wxString volume = part(length - 11, 3);
 
-		if (at(length - 13) == L'#')
+		if (at(length - 13) == '#')
 			volume = part(length - 12, 4);
 
 		long number;
 
-		if (entry.GetChar(0) == L'm' && volume.ToLong(&outInfo.volume, 10)) {
+		if (entry.GetChar(0) == 'm' && volume.ToLong(&outInfo.volume, 10)) {
 			outInfo.containerType = TContainerTypeEnum::kEmbeddedInExecutableAlt;
 			return true;
 		}
@@ -214,12 +210,12 @@ static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
 		return false;
 	}
 
-	if (at(length - 1) != L'#' || at(length - 13) != L'#')
+	if (at(length - 1) != '#' || at(length - 13) != '#')
 		return false;
 
 	wxString entry = part(length - 6, 5);
 	wxString volume = part(length - 10, 3);
-	wchar_t letter = at(length - 12);
+	const uint32 letter = at(length - 12);
 	long number;
 
 	if (!entry.ToLong(&number, 10))
@@ -231,31 +227,31 @@ static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
 		return false;
 
 	switch (letter) {
-	case L'v':
+	case 'v':
 		outInfo.containerType = TContainerTypeEnum::kType0;
 		return true;
 
-	case L's':
+	case 's':
 		outInfo.containerType = TContainerTypeEnum::kType1;
 		return true;
 
-	case L'c':
+	case 'c':
 		outInfo.containerType = TContainerTypeEnum::kType2;
 		return true;
 
-	case L'i':
+	case 'i':
 		outInfo.containerType = TContainerTypeEnum::kType5;
 		return true;
 
-	case L'o':
+	case 'o':
 		outInfo.containerType = TContainerTypeEnum::kType6;
 		return true;
 
-	case L'm':
+	case 'm':
 		outInfo.containerType = TContainerTypeEnum::kType3;
 		return true;
 
-	case L'g':
+	case 'g':
 		outInfo.containerType = TContainerTypeEnum::kType4;
 		return true;
 
@@ -271,31 +267,31 @@ TComposedFile *TComposedFileManager::GetComposedFile(const TComposedFileInfo &in
 	case TContainerTypeEnum::kType1:
 		if (info.volume == -1)
 			return s_sceneContainers.size() == 1 ? &s_sceneContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<std::size_t>(info.volume) >= s_sceneContainers.size())
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_sceneContainers.size())
 			return nullptr;
-		return &s_sceneContainers[static_cast<std::size_t>(info.volume)];
+		return &s_sceneContainers[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType2:
 		if (info.volume == -1)
 			return s_characterContainers.size() == 1 ? &s_characterContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<std::size_t>(info.volume) >= s_characterContainers.size())
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_characterContainers.size())
 			return nullptr;
-		return &s_characterContainers[static_cast<std::size_t>(info.volume)];
+		return &s_characterContainers[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType4:
 		return &s_savegameContainer;
 	case TContainerTypeEnum::kType5:
 		if (info.volume == -1)
 			return s_interfaceContainers.size() == 1 ? &s_interfaceContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<std::size_t>(info.volume) >= s_interfaceContainers.size())
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_interfaceContainers.size())
 			return nullptr;
-		return &s_interfaceContainers[static_cast<std::size_t>(info.volume)];
+		return &s_interfaceContainers[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType6:
 		return &s_gameContainer;
 	case TContainerTypeEnum::kEmbeddedInExecutable:
 	case TContainerTypeEnum::kEmbeddedInExecutableAlt:
 		if (s_manualContainers.empty() || info.volume <= 0 ||
-		        static_cast<std::size_t>(info.volume) > s_manualContainers.size())
+		        static_cast<size_t>(info.volume) > s_manualContainers.size())
 			return &s_mainContainer;
-		return &s_manualContainers[static_cast<std::size_t>(info.volume) - 1];
+		return &s_manualContainers[static_cast<size_t>(info.volume) - 1];
 	default:
 		return nullptr;
 	}
@@ -306,19 +302,15 @@ bool TComposedFileManager::GetMemoryFile(TMemoryFile &outFile, const wxFileName 
 	if (GetComposedFileInfo(file, info)) {
 		TComposedFile *composedFile = GetComposedFile(info);
 		if (!composedFile) {
-			if (wxLog::loglevel >= 0) {
-				wxString fmt;
-				toUTF(&fmt, "C");
-				wxLog::logexpanded(fmt.wc_str(), file.GetFullPath().wc_str());
-			}
+			if (wxLog::loglevel >= 0)
+				wxLog::logexpanded("No container for '%s'", file.GetFullPath().mb_str().c_str());
 			return false;
 		}
 		bool ok = composedFile->GetMemoryFile(outFile, file, info.entryIndex);
 		if (!ok && wxLog::loglevel >= 0) {
-			wxString fmt;
-			toUTF(&fmt, "Could not open file '%s' in container '%s'");
-			wxLog::logexpanded(fmt.wc_str(), composedFile->GetComposedFilePath().c_str(),
-			                   file.GetFullPath().wc_str());
+			wxLog::logexpanded("Could not open file '%s' in container '%s'",
+			                   wxString(composedFile->GetComposedFilePath()).mb_str().c_str(),
+			                   file.GetFullPath().mb_str().c_str());
 		}
 		return ok;
 	}
@@ -364,10 +356,7 @@ bool TComposedFileManager::Export(const wxFileName &file, const wxFileName &/*ou
 // The extension of the file of a volume of the movies: "vv" and the number of the volume with three digits
 // ("vv000"), as TComposedFile::GetComposedFileExtension() makes it for the file that holds them.
 static wxString movieVolumeExtension(long volume) {
-	wchar_t text[32];
-
-	std::swprintf(text, 32, L"vv%03ld", volume);
-	return wxString(text);
+	return wxString(Common::String::format("vv%03ld", volume));
 }
 
 bool TComposedFileManager::DecryptComposedFile(const wxFileName &file, wxFileName &outFile,
@@ -392,9 +381,9 @@ bool TComposedFileManager::GetComposedMovieFileName(const wxFileName &file, wxFi
 		return false;
 
 	if (info.containerType == TContainerTypeEnum::kEmbeddedInExecutableAlt) {
-		if (info.volume <= 0 || static_cast<std::size_t>(info.volume) > s_manualContainers.size())
+		if (info.volume <= 0 || static_cast<size_t>(info.volume) > s_manualContainers.size())
 			return false;
-		outName.Assign(wxString(s_manualContainers[static_cast<std::size_t>(info.volume) - 1].GetComposedFilePath()));
+		outName.Assign(wxString(s_manualContainers[static_cast<size_t>(info.volume) - 1].GetComposedFilePath()));
 		return true;
 	}
 	if (info.containerType == TContainerTypeEnum::kType3) {
@@ -417,9 +406,7 @@ bool TComposedFileManager::FileExists(const wxFileName &file) {
 	if (GetComposedFileInfo(file, info))
 		return true;
 
-	wxString hash;
-	toUTF(&hash, "#");
-	return file.GetFullPath().Find(hash) != -1;
+	return file.GetFullPath().Contains("#");
 }
 
 } // End of namespace Visionnaire

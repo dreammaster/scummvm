@@ -51,45 +51,45 @@ void TStandardPaths::InitGameAndCompanyName(const wxString &companyName, const w
 	s_projectName = projectName;
 }
 
-std::wstring TStandardPaths::BuildDir(const wchar_t *editorSuffix, const wchar_t *fallbackPrefix,
-                                      const wchar_t *cannotCreateMsg) const {
-	std::wstring dir = (s_useLocalDir ? _wxPaths->GetUserLocalDataDir() : _wxPaths->GetUserDataDir())
-	                   .ToStdWstring();
+Common::U32String TStandardPaths::BuildDir(const char *editorSuffix, const char *fallbackPrefix,
+                                      const char *cannotCreateMsg) const {
+	Common::U32String dir = (s_useLocalDir ? _wxPaths->GetUserLocalDataDir() : _wxPaths->GetUserDataDir())
+	                   .ToU32String();
 
 	if (s_isEditorApp) {
-		dir += editorSuffix;
+		dir += Common::U32String(editorSuffix);
 	} else if (s_companyName.IsEmpty() && s_gameName.IsEmpty()) {
 		// Neither company nor game name configured: fall back to a fixed
 		// "VisionaireStudio/<projectName>/" subfolder.
-		dir += fallbackPrefix;
-		dir += s_projectName.ToStdWstring();
-		dir += L"/";
+		dir += Common::U32String(fallbackPrefix);
+		dir += s_projectName.ToU32String();
+		dir += Common::u32char_type_t('/');
 	} else {
 		if (!s_companyName.IsEmpty())
-			dir += s_companyName.ToStdWstring() + L"/";
+			dir += (s_companyName + "/").ToU32String();
 		if (!s_gameName.IsEmpty())
-			dir += s_gameName.ToStdWstring() + L"/";
+			dir += (s_gameName + "/").ToU32String();
 	}
 
 	if (!wxDir::Exists(wxString(dir))) {
 		if (!wxFileName::Mkdir(wxString(dir), 0777, 1) && wxLog::loglevel >= 0) {
-			wxLog::logexpanded(cannotCreateMsg, dir.c_str());
+			wxLog::logexpanded(cannotCreateMsg, wxString(dir).mb_str().c_str());
 		}
 	}
 	return dir;
 }
 
-std::wstring TStandardPaths::GetLogFileDir() const {
-	return BuildDir(L"V/", L"VisionaireStudio/", L"cannot create directory (%s) for logfile");
+Common::U32String TStandardPaths::GetLogFileDir() const {
+	return BuildDir("V/", "VisionaireStudio/", "cannot create directory (%s) for logfile");
 }
 
-std::wstring TStandardPaths::GetConfigDir() const {
-	return BuildDir(L"/Visionaire Editor", L"VisionaireStudio/", L"cannot create directory (%s) for config");
+Common::U32String TStandardPaths::GetConfigDir() const {
+	return BuildDir("/Visionaire Editor", "VisionaireStudio/", "cannot create directory (%s) for config");
 }
 
-std::wstring TStandardPaths::GetSavegamePath() const {
-	std::wstring dir = GetConfigDir();
-	dir += L"Savegames";
+Common::U32String TStandardPaths::GetSavegamePath() const {
+	Common::U32String dir = GetConfigDir();
+	dir += Common::U32String("Savegames");
 	return dir;
 }
 

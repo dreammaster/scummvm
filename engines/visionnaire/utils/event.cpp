@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/scummsys.h"
+
 #include "visionnaire/utils/event.h"
 
 namespace Visionnaire {

@@ -25,27 +25,27 @@
 
 namespace Visionnaire {
 
-std::vector<std::wstring> TTempFile::s_tempFiles;
+Std::vector<Common::U32String> TTempFile::s_tempFiles;
 
 // The original concatenates the temp directory straight onto the name; wxWidgets' GetTempDir() has no trailing
 // separator, so one is added here when it's missing (the real binary's files evidently land inside the temp
 // directory, not beside it).
 wxFileName TTempFile::AddTempFile(const wxString &name, const wxString &ext) {
 	TStandardPaths paths;
-	std::wstring path = paths.GetTempDir().ToStdWstring();
-	if (!path.empty() && path.back() != L'/' && path.back() != L'\\')
-		path += L'/';
-	path += name.ToStdWstring();
-	path += ext.ToStdWstring();
+	Common::U32String path = paths.GetTempDir().ToU32String();
+	if (!path.empty() && path.lastChar() != '/' && path.lastChar() != '\\')
+		path += Common::u32char_type_t('/');
+	path += name.ToU32String();
+	path += ext.ToU32String();
 
 	wxFileName file(path);
 	file.NormalizePath();
-	s_tempFiles.push_back(file.GetFullPath().ToStdWstring());
+	s_tempFiles.push_back(file.GetFullPath().ToU32String());
 	return file;
 }
 
 void TTempFile::DeleteTempFiles() {
-	for (const std::wstring &path : s_tempFiles)
+	for (const Common::U32String &path : s_tempFiles)
 		wxRemoveFile(wxString(path));
 	s_tempFiles.clear();
 }

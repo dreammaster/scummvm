@@ -29,7 +29,6 @@ namespace Visionnaire {
 
 SDL_Window *VSPlayerWindow = nullptr;
 SDL_GLContext VSPlayerContext = nullptr;
-EngineVersion g_engineVersion = EngineVersion::k501d2019;
 int g_projectVersion = 0;
 
 wxString strAppName;
