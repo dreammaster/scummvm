@@ -23,6 +23,7 @@
 #include "graphics/framelimiter.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/console.h"
+#include "visionnaire/stubs/wx_stub.h"
 #include "common/scummsys.h"
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
@@ -30,6 +31,10 @@
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/paletteman.h"
+
+// Temporary: headers that no compiled file includes yet
+#include "visionnaire/stubs/glm_stub.h"
+#include "visionnaire/stubs/sdl_stub.h"
 
 namespace Visionnaire {
 
@@ -41,6 +46,7 @@ VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescrip
 }
 
 VisionnaireEngine::~VisionnaireEngine() {
+	wxDeleteTempFiles();
 	delete _screen;
 }
 

@@ -24,15 +24,15 @@
 
 // Stand-ins for the SDL names that the engine still uses.
 
-#include <cstdint>
+#include "common/scummsys.h"
 
 namespace Visionnaire {
 
-using Uint8 = std::uint8_t;
-using Uint16 = std::uint16_t;
-using Sint16 = std::int16_t;
-using Uint32 = std::uint32_t;
-using Sint32 = std::int32_t;
+using Uint8 = uint8;
+using Uint16 = uint16;
+using Sint16 = int16;
+using Uint32 = uint32;
+using Sint32 = int32;
 
 struct SDL_Window;
 using SDL_GLContext = void*;
@@ -387,8 +387,8 @@ struct SDL_ControllerDeviceEvent {
 struct SDL_TouchFingerEvent {
 	Uint32 type;
 	Uint32 timestamp;
-	std::int64_t touchId;
-	std::int64_t fingerId;
+	int64 touchId;
+	int64 fingerId;
 	float x;
 	float y;
 	float dx;

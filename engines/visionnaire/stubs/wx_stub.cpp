@@ -19,168 +19,178 @@
  *
  */
 
+#include "common/config-manager.h"
+#include "common/debug.h"
+#include "common/file.h"
+#include "common/hash-str.h"
+#include "common/hashmap.h"
+#include "common/memstream.h"
+#include "common/savefile.h"
+#include "common/textconsole.h"
 #include "visionnaire/stubs/wx_stub.h"
-
-#include <algorithm>
-#include <cerrno>
-#include <chrono>
-#include <cstdarg>
-#include <cstdio>
-#include <cstdlib>
-#include <ctime>
-#include <cwctype>
-#include <direct.h>
-#include <filesystem>
-#include <sys/stat.h>
-#include <string>
-#include <thread>
 
 namespace Visionnaire {
 
-int wxLog::loglevel = 0;
+static const char *const kUserDataDir = "userdata/";
+static const char *const kTempDir = "tmp/";
 
-void wxLog::SetVerbose(bool /*verbose*/) {
-}
+// ---- wxString --------------------------------------------------------------------------------------------------------
 
-static wxLogStderr *g_activeLogTarget = nullptr;
+bool wxString::ToLong(long *value, int base) const {
+	if (_data.empty())
+		return false;
 
-wxLogStderr *wxLog::SetActiveTarget(wxLogStderr *target) {
-	wxLogStderr *previous = g_activeLogTarget;
+	const Common::String narrow = encodeUtf8(_data);
+	char *end = nullptr;
+	const long parsed = strtol(narrow.c_str(), &end, base);
 
-	g_activeLogTarget = target;
-	return previous;
-}
+	if (*end != '\0')
+		return false;
 
-// The text as UTF-8 (the log file is a narrow stream).
-static std::string toUtf8(const std::wstring &text) {
-	std::string out;
-
-	for (size_t i = 0; i < text.size(); i++) {
-		unsigned long c = text[i];
-
-		if (c >= 0xD800 && c < 0xDC00 && i + 1 < text.size() && text[i + 1] >= 0xDC00 && text[i + 1] < 0xE000)
-			c = 0x10000 + ((c - 0xD800) << 10) + (text[++i] - 0xDC00);
-
-		if (c < 0x80) {
-			out += static_cast<char>(c);
-		} else if (c < 0x800) {
-			out += static_cast<char>(0xC0 | (c >> 6));
-			out += static_cast<char>(0x80 | (c & 0x3F));
-		} else if (c < 0x10000) {
-			out += static_cast<char>(0xE0 | (c >> 12));
-			out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-			out += static_cast<char>(0x80 | (c & 0x3F));
-		} else {
-			out += static_cast<char>(0xF0 | (c >> 18));
-			out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
-			out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-			out += static_cast<char>(0x80 | (c & 0x3F));
-		}
-	}
-
-	return out;
-}
-
-void wxLog::logexpanded(const wchar_t *fmt, ...) {
-	// MSVCRT/UCRT's wide-printf instead treats %s as char* and %ls as wchar_t*, so left as-is this silently
-	// misreads the argument and truncates output to one character.
-	std::wstring portableFmt;
-	for (const wchar_t *p = fmt; *p; ++p) {
-		portableFmt += *p;
-		if (*p == L'%' && p[1] == L's') {
-			portableFmt += L'l';
-		}
-	}
-
-	va_list args;
-	va_start(args, fmt);
-
-	std::wstring text(1024, 0);
-	va_list copy;
-	va_copy(copy, args);
-	int length = std::vswprintf(&text[0], text.size(), portableFmt.c_str(), copy);
-	va_end(copy);
-
-	if (length < 0)
-		length = 0;
-
-	text.resize(static_cast<size_t>(length));
-	va_end(args);
-
-	static const bool flushEach = std::getenv("DEPONIA_FLUSH") != nullptr;
-	static bool buffered = false;
-	static std::clock_t lastFlush = 0;
-
-	if (!buffered) {
-		buffered = true;
-
-		if (!flushEach)
-			std::setvbuf(stderr, nullptr, _IOFBF, 1 << 16);
-	}
-
-	std::fputws(text.c_str(), stderr);
-	std::fputws(L"\n", stderr);
-
-	// the active target (the message log file of the player)
-	if (g_activeLogTarget && g_activeLogTarget->GetFile() && g_activeLogTarget->GetFile() != stderr) {
-		std::string line = toUtf8(text) + "\n";
-
-		std::fwrite(line.data(), 1, line.size(), g_activeLogTarget->GetFile());
-
-		if (flushEach)
-			std::fflush(g_activeLogTarget->GetFile());
-	}
-
-	if (!flushEach && std::clock() - lastFlush > CLOCKS_PER_SEC / 10) {
-		std::fflush(stderr);
-
-		if (g_activeLogTarget && g_activeLogTarget->GetFile() && g_activeLogTarget->GetFile() != stderr)
-			std::fflush(g_activeLogTarget->GetFile());
-
-		lastFlush = std::clock();
-	}
-}
-
-bool wxInitialize() {
+	*value = parsed;
 	return true;
 }
 
-void wxUninitialize() {
+bool wxString::ToDouble(double *out) const {
+	const Common::String narrow = encodeUtf8(_data);
+	char *end = nullptr;
+	const double value = strtod(narrow.c_str(), &end);
+
+	if (end == narrow.c_str())
+		return false;
+	while (*end == ' ' || *end == '\t')
+		++end;
+	if (*end != '\0')
+		return false;
+
+	*out = value;
+	return true;
+}
+
+// U32String::toLowercase() only changes ASCII letters; the games are also in German, Russian, Greek...
+static Common::u32char_type_t toLower(Common::u32char_type_t c) {
+	if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x391 && c <= 0x3A9 && c != 0x3A2) ||
+			(c >= 0x410 && c <= 0x42F))
+		return c + 0x20;
+	if (c >= 0x400 && c <= 0x40F)
+		return c + 0x50;
+	if ((c >= 0x100 && c <= 0x12F) || (c >= 0x132 && c <= 0x137) || (c >= 0x14A && c <= 0x177))
+		return c | 1;
+	if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E))
+		return (c & 1) ? c + 1 : c;
+	if (c == 0x178)
+		return 0xFF;
+
+	return c;
+}
+
+void wxString::MakeLower() {
+	for (uint i = 0; i < _data.size(); i++)
+		_data.setChar(toLower(_data[i]), i);
+}
+
+int wxString::CmpNoCase(const wxString &other) const {
+	wxString a(*this), b(other);
+
+	a.MakeLower();
+	b.MakeLower();
+	return a.Cmp(b);
+}
+
+int wxString::Cmp(const wxString &other) const {
+	if (_data < other._data)
+		return -1;
+	return (_data == other._data) ? 0 : 1;
+}
+
+int wxString::Find(const wxString &sub) const {
+	if (sub.IsEmpty())
+		return 0;
+
+	const uint32 pos = _data.find(sub._data);
+
+	return pos == Common::U32String::npos ? -1 : static_cast<int>(pos);
+}
+
+int wxString::Replace(const wxString &strOld, const wxString &strNew, bool replaceAll) {
+	if (strOld.IsEmpty())
+		return 0;
+
+	Common::U32String result;
+	int count = 0;
+	uint32 start = 0;
+
+	while (replaceAll || count == 0) {
+		const uint32 pos = _data.find(strOld._data, start);
+
+		if (pos == Common::U32String::npos)
+			break;
+
+		result += Common::U32String(_data.c_str() + start, pos - start);
+		result += strNew._data;
+		start = pos + strOld._data.size();
+		count++;
+	}
+
+	if (count)
+		_data = result + Common::U32String(_data.c_str() + start, _data.size() - start);
+
+	return count;
+}
+
+bool wxString::StartsWith(const wxString &prefix) const {
+	return Mid(0, prefix.Length()).ToU32String() == prefix._data;
+}
+
+wxString wxString::Mid(int first, int count) const {
+	if (first < 0 || static_cast<uint>(first) >= _data.size())
+		return wxString();
+
+	uint length = _data.size() - first;
+
+	if (count >= 0)
+		length = MIN<uint>(length, count);
+
+	return wxString(Common::U32String(_data.c_str() + first, length));
+}
+
+Common::U32String wxString::decodeUtf8(const char *s, size_t length) {
+	Common::U32String result;
+
+	for (size_t i = 0; i < length;) {
+		const byte c = s[i];
+		uint32 code = c;
+		uint extra = 0;
+		bool valid = c < 0x80 || (c >= 0xC0 && c < 0xF8);
+
+		if (c >= 0xF0) {
+			extra = 3;
+			code = c & 0x07;
+		} else if (c >= 0xE0) {
+			extra = 2;
+			code = c & 0x0F;
+		} else if (c >= 0xC0) {
+			extra = 1;
+			code = c & 0x1F;
+		}
+
+		valid = valid && i + extra < length;
+		for (uint k = 1; valid && k <= extra; k++) {
+			const byte next = s[i + k];
+
+			valid = (next & 0xC0) == 0x80;
+			code = (code << 6) | (next & 0x3F);
+		}
+
+		result += static_cast<Common::u32char_type_t>(valid ? code : c);
+		i += valid ? extra + 1 : 1;
+	}
+
+	return result;
 }
 
 wxString wxConvertMB2WX(const char *s) {
 	return wxString(s);
-}
-
-static double s_timeScale = 1.0;
-static long long s_wallBase = 0;
-static long long s_engineBase = 0;
-
-static long long systemMillis() {
-	using namespace std::chrono;
-	return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
-}
-
-long long wxGetLocalTimeMillis() {
-	long long now = systemMillis();
-
-	if (s_timeScale == 1.0)
-		return now;
-
-	return s_engineBase + static_cast<long long>(static_cast<double>(now - s_wallBase) * s_timeScale);
-}
-
-void SetEngineTimeScale(double scale) {
-	// (the time of the engine goes on from where it is)
-	long long engine = wxGetLocalTimeMillis();
-
-	s_wallBase = systemMillis();
-	s_engineBase = engine;
-	s_timeScale = scale > 0.0 ? scale : 1.0;
-}
-
-void wxMilliSleep(long ms) {
-	std::this_thread::sleep_for(std::chrono::microseconds(static_cast<long long>(static_cast<double>(ms) * 1000.0 / s_timeScale)));
 }
 
 void toUTF(wxString *out, const char *utf8) {
@@ -188,47 +198,92 @@ void toUTF(wxString *out, const char *utf8) {
 }
 
 wxString CONVTOSTR(const int &value) {
-	return wxString(std::to_wstring(value));
+	return wxString(Common::String::format("%d", value));
 }
 
 wxString CONVTOSTR(const long &value) {
-	return wxString(std::to_wstring(value));
+	return wxString(Common::String::format("%ld", value));
 }
 
-bool wxFile::Exists(const wxString &path) {
-	struct stat st;
-	return ::stat(static_cast<const char *>(path.mb_str()), &st) == 0;
+wxStringTokenizer::wxStringTokenizer(const wxString &str, Common::u32char_type_t delimiter) {
+	const Common::U32String &text = str.ToU32String();
+	Common::U32String token;
+
+	for (uint i = 0; i <= text.size(); i++) {
+		if (i < text.size() && text[i] != delimiter) {
+			token += text[i];
+		} else if (!token.empty()) {
+			_tokens.push_back(token);
+			token.clear();
+		}
+	}
 }
 
-wxFile::wxFile(const wxString &path) {
-	_handle = std::fopen(static_cast<const char *>(path.mb_str()), "rb");
+// ---- wxFileName ------------------------------------------------------------------------------------------------------
+
+// The position after the last separator
+static uint nameStart(const Common::U32String &path) {
+	uint i = path.size();
+
+	while (i > 0 && path[i - 1] != '/' && path[i - 1] != '\\')
+		i--;
+
+	return i;
 }
 
-wxFile::~wxFile() {
-	Close();
+// The position of the dot before the extension, or the end of the path
+static uint extensionStart(const Common::U32String &path) {
+	const uint start = nameStart(path);
+
+	for (uint i = path.size(); i > start; i--) {
+		if (path[i - 1] == '.')
+			return i - 1;
+	}
+
+	return path.size();
 }
 
-long wxFile::Length() const {
-	if (!_handle)
-		return 0;
-	long pos = std::ftell(_handle);
-	std::fseek(_handle, 0, SEEK_END);
-	long len = std::ftell(_handle);
-	std::fseek(_handle, pos, SEEK_SET);
-	return len;
+wxFileName::wxFileName(const wxString &path, const wxString &name) : _fullPath(path.ToU32String()) {
+	if (!_fullPath.empty() && _fullPath.lastChar() != '/')
+		_fullPath += Common::u32char_type_t('/');
+
+	_fullPath += name.ToU32String();
 }
 
-bool wxFile::Open(const wxString &path, const wxString &mode) {
-	Close();
-	std::string narrowMode(static_cast<const char *>(mode.mb_str()));
-	if (narrowMode.find('b') == std::string::npos)
-		narrowMode += 'b';
-	_handle = std::fopen(static_cast<const char *>(path.mb_str()), narrowMode.c_str());
-	return _handle != nullptr;
+Common::U32String wxFileName::GetPath() const {
+	const uint start = nameStart(_fullPath);
+
+	return Common::U32String(_fullPath.c_str(), start ? start - 1 : 0);
 }
 
-bool wxFile::Eof() const {
-	return !_handle || std::feof(_handle) != 0;
+wxString wxFileName::GetExt() const {
+	return wxString(_fullPath).Mid(extensionStart(_fullPath) + 1);
+}
+
+void wxFileName::SetExt(const wxString &ext) {
+	const wxString path = wxString(_fullPath).Mid(0, extensionStart(_fullPath));
+
+	_fullPath = (path + "." + ext).ToU32String();
+}
+
+wxString wxFileName::GetFullName() const {
+	return wxString(_fullPath).Mid(nameStart(_fullPath));
+}
+
+void wxFileName::SetFullName(const wxString &name) {
+	_fullPath = (wxString(_fullPath).Mid(0, nameStart(_fullPath)) + name).ToU32String();
+}
+
+wxString wxFileName::GetName() const {
+	const uint start = nameStart(_fullPath);
+	const uint dot = extensionStart(_fullPath);
+
+	// a dot at the very end is part of the name
+	return wxString(_fullPath).Mid(start, dot + 1 == _fullPath.size() ? -1 : static_cast<int>(dot - start));
+}
+
+bool wxFileName::Exists() const {
+	return wxFile::Exists(GetFullPath());
 }
 
 bool wxFileName::DirExists() const {
@@ -239,174 +294,375 @@ bool wxFileName::Mkdir() const {
 	return Mkdir(wxString(GetPath()));
 }
 
-unsigned long wxFile::Write(const wxString &text) {
-	std::string narrow(static_cast<const char *>(text.mb_str()));
-	return Write(narrow.data(), static_cast<unsigned long>(narrow.size()));
+bool wxFileName::Mkdir(const wxString &dir, int /*permissions*/, int /*flags*/) {
+	return wxDir::Exists(dir);
 }
 
-bool wxFileName::MakeAbsolute() {
-	std::error_code ec;
-	std::filesystem::path absolute = std::filesystem::absolute(_fullPath, ec);
-	if (ec)
-		return false;
-	_fullPath = absolute.wstring();
+bool wxFileName::MakeRelativeTo(const wxFileName &base) {
+	Common::U32String path = _fullPath;
+	Common::U32String dir = base._fullPath;
+
+	path.replace('\\', '/');
+	dir.replace('\\', '/');
+	if (!dir.empty() && dir.lastChar() != '/')
+		dir += Common::u32char_type_t('/');
+
+	// Split off the common leading folders, then climb out of the rest of the base
+	uint common = 0;
+
+	for (uint i = 0; i < dir.size() && i < path.size() && dir[i] == path[i]; i++) {
+		if (dir[i] == '/')
+			common = i + 1;
+	}
+
+	wxString result;
+
+	for (uint i = common; i < dir.size(); i++) {
+		if (dir[i] == '/')
+			result += "../";
+	}
+
+	_fullPath = (result + wxString(path).Mid(common)).ToU32String();
 	return true;
+}
+
+// ---- Files -----------------------------------------------------------------------------------------------------------
+
+typedef Common::HashMap<Common::String, Common::Array<byte> > TempFiles;
+
+static TempFiles *s_tempFiles = nullptr;
+
+void wxDeleteTempFiles() {
+	delete s_tempFiles;
+	s_tempFiles = nullptr;
+}
+
+// The path as UTF-8 with forward slashes and no "./" before it
+static Common::String cleanPath(const wxString &path) {
+	Common::String result = wxString::encodeUtf8(path.ToU32String());
+
+	result.replace('\\', '/');
+	while (result.hasPrefix("./"))
+		result.erase(0, 2);
+
+	return result;
+}
+
+static bool isIn(const Common::String &path, const char *dir) {
+	return path.hasPrefix(dir) || path + "/" == dir;
+}
+
+static bool isUserData(const Common::String &path) {
+	return isIn(path, kUserDataDir);
+}
+
+static bool isTemp(const Common::String &path) {
+	return isIn(path, kTempDir);
+}
+
+static Common::String savePrefix() {
+	return ConfMan.getActiveDomainName() + "-";
+}
+
+// Saves have no folders, so only the name of the file is kept
+static Common::String saveName(const Common::String &path) {
+	const char *slash = strrchr(path.c_str(), '/');
+
+	return savePrefix() + (slash ? slash + 1 : path.c_str());
+}
+
+static Common::SeekableReadStream *openForReading(const Common::String &path) {
+	if (isTemp(path)) {
+		if (!s_tempFiles || !s_tempFiles->contains(path))
+			return nullptr;
+
+		const Common::Array<byte> &data = (*s_tempFiles)[path];
+		byte *copy = static_cast<byte *>(malloc(MAX<uint>(data.size(), 1)));
+
+		Common::copy(data.begin(), data.end(), copy);
+		return new Common::MemoryReadStream(copy, data.size(), DisposeAfterUse::YES);
+	}
+
+	if (isUserData(path))
+		return g_system->getSavefileManager()->openForLoading(saveName(path));
+
+	return SearchMan.createReadStreamForMember(Common::Path(path));
+}
+
+wxFile::wxFile(const wxString &path) {
+	Open(path, 1);
+}
+
+wxFile::~wxFile() {
+	Close();
+}
+
+bool wxFile::Exists(const wxString &path) {
+	const Common::String name = cleanPath(path);
+
+	if (wxDir::Exists(path))
+		return true;
+	if (isTemp(name))
+		return s_tempFiles && s_tempFiles->contains(name);
+	if (isUserData(name))
+		return g_system->getSavefileManager()->exists(saveName(name));
+
+	return !name.empty() && Common::File::exists(Common::Path(name));
+}
+
+long wxFile::Length() const {
+	if (_writing)
+		return _data.size();
+
+	return _stream ? static_cast<long>(_stream->size()) : 0;
 }
 
 bool wxFile::Open(const wxString &path, int mode) {
+	if (mode == 2)
+		return openForWriting(path, false);
+
 	Close();
-	// (mode 2 is for writing: the header of a file is changed in place by TFile::DecryptHeader(), and a file is made
-	// by TFile::WriteToFile(): the file is opened for reading and writing, and made if it is not there)
-	_handle = std::fopen(static_cast<const char *>(path.mb_str()), mode == 2 ? "r+b" : "rb");
-	if (!_handle && mode == 2)
-		_handle = std::fopen(static_cast<const char *>(path.mb_str()), "w+b");
-	return _handle != nullptr;
+
+	const Common::String name = cleanPath(path);
+
+	if (!name.empty())
+		_stream = openForReading(name);
+
+	return _stream != nullptr;
 }
 
-unsigned long wxFile::Read(char *buffer, unsigned long size) {
-	if (!_handle)
-		return 0;
-	return static_cast<unsigned long>(std::fread(buffer, 1, size, _handle));
-}
+bool wxFile::Open(const wxString &path, const wxString &mode) {
+	if (mode.StartsWith("r") && !mode.Contains("+"))
+		return Open(path, 1);
 
-unsigned long wxFile::Write(const void *buffer, unsigned long size) {
-	if (!_handle)
-		return 0;
-	return static_cast<unsigned long>(std::fwrite(buffer, 1, size, _handle));
-}
-
-void wxFile::Flush() {
-	if (_handle)
-		std::fflush(_handle);
-}
-
-bool wxFile::Seek(unsigned long offset, int mode) {
-	if (!_handle)
+	if (mode.StartsWith("r") && !Exists(path))
 		return false;
-	return std::fseek(_handle, static_cast<long>(offset), mode == 0 ? SEEK_SET : mode) == 0;
-}
 
-void wxFile::Close() {
-	if (_handle) {
-		std::fclose(_handle);
-		_handle = nullptr;
-	}
-}
-
-bool wxDir::Exists(const wxString &path) {
-	struct stat st;
-	return ::stat(static_cast<const char *>(path.mb_str()), &st) == 0 && (st.st_mode & _S_IFDIR);
-}
-
-bool wxDir::Open(const wxString &path) {
-	_all.clear();
-	_entries.clear();
-	_index = 0;
-	std::error_code ec;
-	if (!std::filesystem::is_directory(path.ToStdWstring(), ec))
+	if (!openForWriting(path, mode.StartsWith("w")))
 		return false;
-	for (const auto &entry : std::filesystem::directory_iterator(path.ToStdWstring(), ec))
-		_all.push_back(entry.path().filename().wstring());
+
+	if (mode.StartsWith("a"))
+		_pos = _data.size();
+
 	return true;
 }
 
-static bool wildcardMatch(const wchar_t *pattern, const wchar_t *name) {
-	for (; *pattern; pattern++) {
-		if (*pattern == L'*') {
-			while (pattern[1] == L'*')
-				pattern++;
-			for (const wchar_t *tail = name;; tail++) {
-				if (wildcardMatch(pattern + 1, tail))
-					return true;
-				if (!*tail)
-					return false;
-			}
-		}
-		if (!*name || (*pattern != L'?' && *pattern != *name))
-			return false;
-		name++;
+bool wxFile::openForWriting(const wxString &path, bool truncate) {
+	Close();
+	_path = cleanPath(path);
+
+	if (!isTemp(_path) && !isUserData(_path)) {
+		warning("Attempt to write to '%s'", _path.c_str());
+		return false;
 	}
-	return *name == L'\0';
+
+	Common::SeekableReadStream *existing = truncate ? nullptr : openForReading(_path);
+
+	if (existing) {
+		_data.resize(existing->size());
+		_data.resize(existing->read(_data.data(), _data.size()));
+		delete existing;
+	} else {
+		// even if nothing is written the file is made
+		_dirty = true;
+	}
+
+	_writing = true;
+	return true;
+}
+
+bool wxFile::Eof() const {
+	if (_writing)
+		return _eof;
+
+	return !_stream || _stream->eos();
+}
+
+unsigned long wxFile::Read(void *buffer, unsigned long size) {
+	if (!_writing)
+		return _stream ? _stream->read(buffer, size) : 0;
+
+	const uint32 left = _pos < _data.size() ? _data.size() - _pos : 0;
+
+	if (size > left) {
+		size = left;
+		_eof = true;
+	}
+	if (size)
+		memcpy(buffer, &_data[_pos], size);
+
+	_pos += size;
+	return size;
+}
+
+unsigned long wxFile::Write(const void *buffer, unsigned long size) {
+	if (!_writing || !size)
+		return 0;
+
+	if (_pos + size > _data.size())
+		_data.resize(_pos + size);
+
+	memcpy(&_data[_pos], buffer, size);
+	_pos += size;
+	_dirty = true;
+	return size;
+}
+
+unsigned long wxFile::Write(const wxString &text) {
+	const Common::String narrow = wxString::encodeUtf8(text.ToU32String());
+
+	return Write(narrow.c_str(), narrow.size());
+}
+
+void wxFile::Flush() {
+	if (!_writing || !_dirty)
+		return;
+
+	_dirty = false;
+
+	if (isTemp(_path)) {
+		if (!s_tempFiles)
+			s_tempFiles = new TempFiles();
+
+		(*s_tempFiles)[_path] = _data;
+		return;
+	}
+
+	// Not compressed, so that the original can read it too
+	Common::OutSaveFile *file = g_system->getSavefileManager()->openForSaving(saveName(_path), false);
+	bool stored = false;
+
+	if (file) {
+		file->write(_data.data(), _data.size());
+		file->finalize();
+		stored = !file->err();
+		delete file;
+	}
+	if (!stored)
+		warning("Could not write '%s'", _path.c_str());
+}
+
+bool wxFile::Seek(unsigned long offset, int mode) {
+	if (!_writing)
+		return _stream && _stream->seek(static_cast<int32>(offset), mode);
+
+	int64 pos = static_cast<int32>(offset);
+
+	if (mode == SEEK_CUR)
+		pos += _pos;
+	else if (mode == SEEK_END)
+		pos += _data.size();
+	if (pos < 0)
+		return false;
+
+	_pos = static_cast<uint32>(pos);
+	_eof = false;
+	return true;
+}
+
+void wxFile::Close() {
+	Flush();
+	delete _stream;
+	_stream = nullptr;
+	_writing = _dirty = _eof = false;
+	_data.clear();
+	_pos = 0;
+}
+
+bool wxRemoveFile(const wxString &file) {
+	const Common::String name = cleanPath(file);
+
+	if (isTemp(name)) {
+		if (!s_tempFiles || !s_tempFiles->contains(name))
+			return false;
+
+		s_tempFiles->erase(name);
+		return true;
+	}
+
+	return isUserData(name) && g_system->getSavefileManager()->removeSavefile(saveName(name));
+}
+
+// ---- wxDir -----------------------------------------------------------------------------------------------------------
+
+// Saves have no folders, so a path there without an extension is taken for one: all the files have extensions.
+bool wxDir::Exists(const wxString &path) {
+	Common::String name = cleanPath(path);
+
+	while (name.hasSuffix("/"))
+		name.deleteLastChar();
+
+	if (isTemp(name))
+		return name + "/" == kTempDir;
+	if (isUserData(name))
+		return wxFileName(wxString(name)).GetExt().IsEmpty();
+
+	return name == "." || (!name.empty() && SearchMan.isPathDirectory(Common::Path(name)));
+}
+
+bool wxDir::Open(const wxString &path) {
+	const Common::String name = cleanPath(path);
+
+	_all.clear();
+	_entries.clear();
+	_index = 0;
+
+	if (!Exists(path))
+		return false;
+
+	if (isTemp(name)) {
+		if (s_tempFiles) {
+			for (TempFiles::const_iterator i = s_tempFiles->begin(); i != s_tempFiles->end(); ++i)
+				_all.push_back(i->_key.c_str() + strlen(kTempDir));
+		}
+	} else if (isUserData(name)) {
+		const Common::String prefix = savePrefix();
+		const Common::StringArray saves = g_system->getSavefileManager()->listSavefiles(prefix + "*");
+
+		for (uint i = 0; i < saves.size(); i++)
+			_all.push_back(saves[i].c_str() + prefix.size());
+	} else {
+		SearchMan.getChildren(name == "." ? Common::Path() : Common::Path(name), _all, Common::Archive::kListAll);
+	}
+
+	return true;
 }
 
 bool wxDir::GetFirst(wxString *filename, const wxString &filespec, int /*flags*/) {
+	const Common::String spec = filespec.IsEmpty() ? "*" : wxString::encodeUtf8(filespec.ToU32String());
+
 	_index = 0;
-	// A wildcard-less (or empty) spec means "everything", as in wxWidgets.
 	_entries.clear();
-	std::wstring spec = filespec.ToStdWstring().empty() ? L"*" : filespec.ToStdWstring();
-	for (const std::wstring &name : _all) {
-		if (wildcardMatch(spec.c_str(), name.c_str()))
-			_entries.push_back(name);
+	for (uint i = 0; i < _all.size(); i++) {
+		if (_all[i].matchString(spec))
+			_entries.push_back(_all[i]);
 	}
+
 	return GetNext(filename);
 }
 
 bool wxDir::GetNext(wxString *filename) {
 	if (_index >= _entries.size())
 		return false;
+
 	*filename = wxString(_entries[_index++]);
 	return true;
 }
 
-bool wxRemoveFile(wxString file) {
-	return std::remove(static_cast<const char *>(file.mb_str())) == 0;
-}
-
-struct tm *wxDateTime::GetTmNow() {
-	static struct tm now;
-	std::time_t t = std::time(nullptr);
-	return localtime_s(&now, &t) == 0 ? &now : nullptr;
-}
-
-bool wxFileName::Exists() const {
-	return wxFile::Exists(GetFullPath());
-}
-
-bool wxFileName::Mkdir(const wxString &dir, int /*permissions*/, int flags) {
-	// `flags`: wxPATH_MKDIR_FULL (1) makes the directories above too (what the paths of the player's data need: the company and the game).
-	if (flags & 1) {
-		std::wstring path = dir.ToStdWstring();
-
-		for (size_t at = 0; at < path.size(); at++) {
-			if ((path[at] == L'/' || path[at] == L'\\') && at > 0 && path[at - 1] != L':')
-				_wmkdir(path.substr(0, at).c_str());
-		}
-	}
-
-	return _wmkdir(dir.wc_str()) == 0 || errno == EEXIST;
-}
-
-wxString wxFileName::GetCwd() {
-	wchar_t buf[1024];
-	return wxString(_wgetcwd(buf, 1024) ? buf : L".");
-}
-
-void wxFileName::SetCwd() const {
-	std::wstring dir = GetPath();
-	if (!dir.empty())
-		_wchdir(dir.c_str());
-}
-
-static wxString EnsureBaseDir(const wchar_t *path) {
-	_wmkdir(path);
-	return wxString(path);
-}
-
 wxString wxStandardPathsBase::GetUserDataDir() const {
-	return EnsureBaseDir(L"./userdata/");
+	return wxString(kUserDataDir);
 }
 
 wxString wxStandardPathsBase::GetUserLocalDataDir() const {
-	return EnsureBaseDir(L"./userdata_local/");
+	return wxString(kUserDataDir);
 }
 
 wxString wxStandardPathsBase::GetTempDir() const {
-	return EnsureBaseDir(L"./tmp/");
+	return wxString(kTempDir);
 }
 
 wxString wxStandardPathsBase::GetExecutablePath() const {
-	wchar_t buf[1024];
-	return wxString(_wgetcwd(buf, 1024) ? buf : L".");
+	return wxFileName::GetCwd();
 }
 
 wxStandardPathsBase &wxGetAppTraitsStandardPaths() {
@@ -414,259 +670,37 @@ wxStandardPathsBase &wxGetAppTraitsStandardPaths() {
 	return instance;
 }
 
-void wxCriticalSection::Enter() {
+// ---- Log, time and system --------------------------------------------------------------------------------------------
+
+int wxLog::loglevel = 0;
+
+void wxLog::logexpanded(const char *fmt, ...) {
+	va_list args;
+
+	va_start(args, fmt);
+	const Common::String text = Common::String::vformat(fmt, args);
+	va_end(args);
+
+	debug("%s", text.c_str());
 }
 
-void wxCriticalSection::Leave() {
+TimeDate wxDateTime::GetTmNow() {
+	TimeDate now;
+
+	g_system->getTimeAndDate(now);
+	return now;
 }
 
-bool wxFileName::MakeRelativeTo(const wxFileName &base) {
-	std::wstring path = _fullPath;
-	std::wstring dir = base._fullPath;
-	std::replace(path.begin(), path.end(), L'\\', L'/');
-	std::replace(dir.begin(), dir.end(), L'\\', L'/');
-	if (!dir.empty() && dir.back() != L'/')
-		dir += L'/';
-
-	// Split off the common leading directories, then climb out of the rest of
-	// the base with "../".
-	std::size_t common = 0;
-	for (std::size_t pos = 0; (pos = dir.find(L'/', pos)) != std::wstring::npos; pos++) {
-		if (path.compare(0, pos + 1, dir, 0, pos + 1) != 0)
-			break;
-		common = pos + 1;
-	}
-	std::wstring result;
-	for (std::size_t pos = common; (pos = dir.find(L'/', pos)) != std::wstring::npos; pos++)
-		result += L"../";
-	_fullPath = result + path.substr(common);
-	return true;
+int64 wxGetLocalTimeMillis() {
+	return g_system->getMillis();
 }
 
-// ---- wxCmdLineParser -------------------------------------------------------------------------------------------------
-
-static bool isOptionChar(wchar_t c) {
-	return std::iswalnum(c) || c == L'_';
+void wxMilliSleep(long ms) {
+	g_system->delayMillis(ms);
 }
 
-void wxCmdLineParser::SetCmdLine(int argc, char **argv) {
-	_args.clear();
-	_programName = (argc > 0) ? wxConvertMB2WX(argv[0]).ToStdWstring() : std::wstring();
-
-	for (int i = 1; i < argc; i++)
-		_args.push_back(wxConvertMB2WX(argv[i]).ToStdWstring());
-}
-
-void wxCmdLineParser::SetDesc(const wxCmdLineEntryDesc *desc) {
-	_options.clear();
-	_paramDescs.clear();
-
-	for (; desc->kind != wxCMD_LINE_NONE; desc++) {
-		if (desc->kind == wxCMD_LINE_PARAM) {
-			_paramDescs.push_back(*desc);
-		} else if (desc->kind == wxCMD_LINE_SWITCH || desc->kind == wxCMD_LINE_OPTION) {
-			Option option;
-
-			option.desc = *desc;
-			_options.push_back(option);
-		}
-	}
-}
-
-wxCmdLineParser::Option *wxCmdLineParser::find(const std::wstring &name, bool shortName) {
-	for (Option &option : _options) {
-		const char *candidate = shortName ? option.desc.shortName : option.desc.longName;
-
-		if (candidate && *candidate && wxString(candidate).ToStdWstring() == name)
-			return &option;
-	}
-
-	return nullptr;
-}
-
-const wxCmdLineParser::Option *wxCmdLineParser::find(const wxString &name) const {
-	auto self = const_cast<wxCmdLineParser *>(this);
-	Option *option = self->find(name.ToStdWstring(), true);
-
-	return option ? option : self->find(name.ToStdWstring(), false);
-}
-
-// The value of an option, converted to what its description says; false (with the text of the error) when it is not a
-// number although it should be.
-bool wxCmdLineParser::store(Option &option, const std::wstring &value, std::wstring &error) {
-	option.present = true;
-	option.text = value;
-
-	if (option.desc.type == wxCMD_LINE_VAL_NUMBER) {
-		wxString text(value);
-
-		if (!text.ToLong(&option.number, 10)) {
-			error = L"'" + value + L"' is not a correct numeric value for option '" +
-			        wxString(option.desc.longName ? option.desc.longName : option.desc.shortName).ToStdWstring() + L"'.";
-			return false;
-		}
-	}
-
-	return true;
-}
-
-int wxCmdLineParser::Parse(bool giveUsage) {
-	std::vector<std::wstring> errors;
-	_params.clear();
-
-	for (Option &option : _options) {
-		option.present = false;
-		option.text.clear();
-		option.number = 0;
-	}
-
-	for (size_t i = 0; i < _args.size(); i++) {
-		const std::wstring &arg = _args[i];
-
-		if (arg.size() < 2 || arg[0] != L'-') {
-			size_t maxParams = _paramDescs.size();
-			bool multiple = !_paramDescs.empty() && (_paramDescs.back().flags & wxCMD_LINE_PARAM_MULTIPLE);
-
-			if (_params.size() < maxParams || multiple)
-				_params.push_back(arg);
-			else
-				errors.push_back(L"Unexpected parameter '" + arg + L"'");
-
-			continue;
-		}
-
-		const bool isLong = arg.size() > 2 && arg[1] == L'-';
-		size_t nameStart = isLong ? 2 : 1;
-		size_t nameEnd = nameStart;
-
-		while (nameEnd < arg.size() && isOptionChar(arg[nameEnd]))
-			nameEnd++;
-
-		const std::wstring name = arg.substr(nameStart, nameEnd - nameStart);
-		Option *option = find(name, !isLong);
-
-		if (!option) {
-			errors.push_back(std::wstring(isLong ? L"Unknown long option '" : L"Unknown option '") + name + L"'");
-			continue;
-		}
-
-		if (option->desc.kind == wxCMD_LINE_SWITCH) {
-			option->present = true;
-			continue;
-		}
-
-		// An option: the value follows after '=' or ':', or is the next argument (when the separator is not required).
-		std::wstring value;
-		bool haveValue = false;
-
-		if (nameEnd < arg.size() && (arg[nameEnd] == L'=' || arg[nameEnd] == L':')) {
-			value = arg.substr(nameEnd + 1);
-			haveValue = true;
-		} else if (nameEnd < arg.size()) {
-			errors.push_back(L"Unexpected characters following option '" + name + L"'.");
-			continue;
-		} else if (!(option->desc.flags & wxCMD_LINE_NEEDS_SEPARATOR) && i + 1 < _args.size()) {
-			value = _args[++i];
-			haveValue = true;
-		}
-
-		if (!haveValue) {
-			errors.push_back(L"Option '" + name + L"' requires a value.");
-			continue;
-		}
-
-		std::wstring error;
-
-		if (!store(*option, value, error))
-			errors.push_back(error);
-	}
-
-	for (const Option &option : _options) {
-		if ((option.desc.flags & wxCMD_LINE_OPTION_MANDATORY) && !option.present) {
-			const char *name = option.desc.longName ? option.desc.longName : option.desc.shortName;
-
-			errors.push_back(L"The required option '" + wxString(name).ToStdWstring() + L"' was not specified.");
-		}
-	}
-
-	for (size_t i = _params.size(); i < _paramDescs.size(); i++) {
-		if (!(_paramDescs[i].flags & wxCMD_LINE_PARAM_OPTIONAL)) {
-			errors.push_back(L"The required parameter '" + wxString(_paramDescs[i].description).ToStdWstring() +
-			                 L"' was not specified.");
-			break;
-		}
-	}
-
-	if (errors.empty())
-		return 0;
-
-	for (const std::wstring &error : errors)
-		std::fwprintf(stderr, L"%ls\n", error.c_str());
-
-	if (giveUsage)
-		Usage();
-
-	return static_cast<int>(errors.size());
-}
-
-void wxCmdLineParser::Usage() const {
-	std::wstring line = L"Usage: " + _programName;
-
-	for (const Option &option : _options) {
-		const char *name = option.desc.shortName && *option.desc.shortName ? option.desc.shortName : option.desc.longName;
-		std::wstring text = std::wstring(L"-") + wxString(name).ToStdWstring();
-
-		if (option.desc.kind == wxCMD_LINE_OPTION)
-			text += L" <" + std::wstring(option.desc.type == wxCMD_LINE_VAL_NUMBER ? L"num" : L"str") + L">";
-
-		line += (option.desc.flags & wxCMD_LINE_OPTION_MANDATORY) ? L" " + text : L" [" + text + L"]";
-	}
-
-	for (const wxCmdLineEntryDesc &param : _paramDescs) {
-		std::wstring text = L"<" + wxString(param.description).ToStdWstring() + L">";
-
-		line += (param.flags & wxCMD_LINE_PARAM_OPTIONAL) ? L" [" + text + L"]" : L" " + text;
-	}
-
-	std::fwprintf(stderr, L"%ls\n\n", line.c_str());
-
-	for (const Option &option : _options) {
-		std::wstring names;
-
-		if (option.desc.shortName && *option.desc.shortName)
-			names += L"-" + wxString(option.desc.shortName).ToStdWstring();
-
-		if (option.desc.longName && *option.desc.longName)
-			names += (names.empty() ? L"" : L", ") + std::wstring(L"--") + wxString(option.desc.longName).ToStdWstring();
-
-		std::fwprintf(stderr, L"  %-24ls %ls\n", names.c_str(), wxString(option.desc.description).wc_str());
-	}
-}
-
-bool wxCmdLineParser::Found(const wxString &name) const {
-	const Option *option = find(name);
-
-	return option && option->present;
-}
-
-bool wxCmdLineParser::Found(const wxString &name, wxString *value) const {
-	const Option *option = find(name);
-
-	if (!option || !option->present || option->desc.kind != wxCMD_LINE_OPTION)
-		return false;
-
-	*value = wxString(option->text);
-	return true;
-}
-
-bool wxCmdLineParser::Found(const wxString &name, long *value) const {
-	const Option *option = find(name);
-
-	if (!option || !option->present || option->desc.kind != wxCMD_LINE_OPTION)
-		return false;
-
-	*value = option->number;
-	return true;
+bool wxLaunchDefaultBrowser(const wxString &url) {
+	return g_system->hasFeature(OSystem::kFeatureOpenUrl) && g_system->openUrl(wxString::encodeUtf8(url.ToU32String()));
 }
 
 } // End of namespace Visionnaire
