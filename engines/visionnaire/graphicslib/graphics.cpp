@@ -104,11 +104,6 @@ void TGraphicsInterface::ClearCache() {
 	_spriteCache.Clear();
 }
 
-void TGraphicsInterface::GetPicsMemSettings(bool &rgbOrder, bool &flipped) {
-	rgbOrder = true;
-	flipped = false;
-}
-
 TPictureMemBlock *TGraphicsInterface::GetMainMemBlock() {
 	return nullptr;
 }

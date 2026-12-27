@@ -38,10 +38,16 @@
 
 namespace Visionnaire {
 
+class TPictureMEM;
+
 class VisionnaireEngine : public Engine {
 private:
 	const VisionnaireGameDescription *_gameDescription;
 	Common::RandomSource _randomSource;
+	TPictureMEM *_picture = nullptr;
+
+	void initScreen(int width, int height);
+	void drawPicture();
 protected:
 	// Engine APIs
 	Common::Error run() override;
@@ -69,6 +75,11 @@ public:
 	const char *getArchivePassword() const {
 		return _gameDescription->archivePassword;
 	}
+
+	/**
+	 * Shows a picture on its own screen from the next frame on (for the debugger), and deletes it afterwards
+	 */
+	void showPicture(TPictureMEM *picture);
 
 	/**
 	 * Gets a random number

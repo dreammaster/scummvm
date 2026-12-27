@@ -98,9 +98,7 @@ private:
 	unsigned long _size = 0;
 	int _width = 0;
 	int _height = 0;
-	int _bitDepth = 0;
 	int _colorType = 0;
-	int _interlace = 0;
 };
 
 /**

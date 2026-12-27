@@ -23,6 +23,7 @@
 #include "graphics/framelimiter.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/console.h"
+#include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "common/scummsys.h"
@@ -31,7 +32,6 @@
 #include "common/events.h"
 #include "common/system.h"
 #include "engines/util.h"
-#include "graphics/paletteman.h"
 
 // Temporary: headers that no compiled file includes yet
 #include "visionnaire/baselib/matroska.h"
@@ -48,7 +48,6 @@
 #include "visionnaire/datastruct/event_handler.h"
 #include "visionnaire/datastruct/link.h"
 #include "visionnaire/datastruct/load_save_progress_event.h"
-#include "visionnaire/datastruct/t_sprite.h"
 #include "visionnaire/datastruct/table.h"
 #include "visionnaire/datastruct/type.h"
 #include "visionnaire/datastruct/type_grp.h"
@@ -73,8 +72,6 @@
 #include "visionnaire/graphicslib/sprite_cache.h"
 #include "visionnaire/graphicslib/sub_sys.h"
 #include "visionnaire/graphicslib/t_framebuffer.h"
-#include "visionnaire/graphicslib/t_picture_format.h"
-#include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/graphicslib/t_picture_preloader.h"
 #include "visionnaire/graphicslib/t_sprite_handle.h"
 #include "visionnaire/mmedialib/t_movie.h"
@@ -191,6 +188,7 @@ VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescrip
 
 VisionnaireEngine::~VisionnaireEngine() {
 	wxDeleteTempFiles();
+	delete _picture;
 	delete _screen;
 }
 
@@ -207,10 +205,53 @@ void VisionnaireEngine::initializePath(const Common::FSNode &gamePath) {
 	SearchMan.addSubDirectoryMatching(gamePath, "data/noarch/game", 0, 4);
 }
 
-Common::Error VisionnaireEngine::run() {
-	// Initialize 320x200 paletted graphics mode
-	initGraphics(320, 200);
+void VisionnaireEngine::initScreen(int width, int height) {
+	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGBA32();
+
+	delete _screen;
+	_screen = nullptr;
+
+	initGraphics(width, height, &format);
 	_screen = new Graphics::Screen();
+}
+
+void VisionnaireEngine::showPicture(TPictureMEM *picture) {
+	delete _picture;
+	_picture = picture;
+}
+
+void VisionnaireEngine::drawPicture() {
+	const int kBackground = 64;
+	const int width = _picture->GetMemWidth();
+	const int height = _picture->GetMemHeight();
+
+	initScreen(MAX(width, 640), MAX(height, 480));
+	_screen->clear(_screen->format.RGBToColor(kBackground, kBackground, kBackground));
+
+	const int left = (_screen->w - width) / 2;
+	const int top = (_screen->h - height) / 2;
+
+	// The colours are already multiplied by the alpha
+	for (int y = 0; y < height; y++) {
+		const char *pixel = _picture->GetLine(y);
+
+		for (int x = 0; x < width; x++, pixel += 4) {
+			byte r, g, b, a = 255;
+
+			_picture->GetPixel(pixel, r, g, b, a);
+
+			const int back = kBackground * (255 - a) / 255;
+
+			_screen->setPixel(left + x, top + y, _screen->format.RGBToColor(r + back, g + back, b + back));
+		}
+	}
+
+	delete _picture;
+	_picture = nullptr;
+}
+
+Common::Error VisionnaireEngine::run() {
+	initScreen(640, 480);
 
 	// Set the engine's debugger console
 	setDebugger(new Console());
@@ -220,26 +261,16 @@ Common::Error VisionnaireEngine::run() {
 	if (saveSlot != -1)
 		(void)loadGameState(saveSlot);
 
-	// Draw a series of boxes on screen as a sample
-	for (int i = 0; i < 100; ++i)
-		_screen->frameRect(Common::Rect(i, i, 320 - i, 200 - i), i);
-	_screen->update();
-
-	// Simple event handling loop
-	byte pal[256 * 3] = { 0 };
 	Common::Event e;
-	int offset = 0;
-
 	Graphics::FrameLimiter limiter(g_system, 60);
+
 	while (!shouldQuit()) {
 		while (g_system->getEventManager()->pollEvent(e)) {
 		}
 
-		// Cycle through a simple palette
-		++offset;
-		for (int i = 0; i < 256; ++i)
-			pal[i * 3 + 1] = (i + offset) % 256;
-		g_system->getPaletteManager()->setPalette(pal, 0, 256);
+		if (_picture)
+			drawPicture();
+
 		// Delay for a bit. All events loops should have a delay
 		// to prevent the system being unduly loaded
 		limiter.delayBeforeSwap();

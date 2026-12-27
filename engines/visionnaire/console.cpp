@@ -28,6 +28,8 @@
 #include "visionnaire/baselib/composed_file.h"
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/console.h"
+#include "visionnaire/graphicslib/t_picture_format.h"
+#include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/visionnaire.h"
 
 namespace Visionnaire {
@@ -39,6 +41,7 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("archives", WRAP_METHOD(Console, Cmd_archives));
 	registerCmd("files", WRAP_METHOD(Console, Cmd_files));
 	registerCmd("extract", WRAP_METHOD(Console, Cmd_extract));
+	registerCmd("picture", WRAP_METHOD(Console, Cmd_picture));
 }
 
 Console::~Console() {
@@ -247,6 +250,59 @@ bool Console::Cmd_extract(int argc, const char **argv) {
 
 	debugPrintf("%d of %d files written to '%s-*'\n", written, last - first + 1, prefix.c_str());
 	return true;
+}
+
+bool Console::Cmd_picture(int argc, const char **argv) {
+	if ((argc != 3 && argc != 4) || !Common::isDigit(argv[2][0])) {
+		debugPrintf("Usage: %s <archive> <index> [<file name>]\n", argv[0]);
+		debugPrintf("Pictures with an encrypted size need the name that they have in the game\n");
+		return true;
+	}
+
+	TComposedFile archive;
+
+	if (!openArchive(archive, argv[1]))
+		return true;
+
+	const int index = atoi(argv[2]);
+	TFile file;
+
+	if (!archive.Open(file, wxFileName(argc == 4 ? argv[3] : ""), index)) {
+		debugPrintf("The archive has %d files\n", archive.GetNumberOfEntries());
+		return true;
+	}
+	if (archive.GetEntry(index)->container != 1) {
+		debugPrintf("File %d is in volume %d\n", index, (int)archive.GetEntry(index)->container);
+		return true;
+	}
+
+	byte magic[4] = { 0, 0, 0, 0 };
+
+	file.ReadMem(magic, 4);
+	if (READ_BE_UINT32(magic) != MKTAG(0x89, 'P', 'N', 'G')) {
+		debugPrintf("File %d is not a PNG picture\n", index);
+		return true;
+	}
+
+	TPicturePNG format;
+	Common::ScopedPtr<TPictureMEM> picture(new TPictureMEM());
+	int width, height;
+
+	if (!format.ReadHeader(file, &width, &height)) {
+		debugPrintf("The size of the picture could not be read%s\n",
+			file.IsPNGHeaderEncrypted() ? ", it needs the name of the file" : "");
+		return true;
+	}
+
+	picture->SetImageSize(width, height);
+	if (!picture->InitMemory(true) || !format.ReadData(file, *picture)) {
+		debugPrintf("The picture could not be read\n");
+		return true;
+	}
+
+	debugPrintf("%d x %d pixels\n", width, height);
+	g_engine->showPicture(picture.release());
+	return false;
 }
 
 } // End of namespace Visionnaire

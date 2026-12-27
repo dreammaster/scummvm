@@ -21,11 +21,6 @@
 
 #include "visionnaire/datastruct/t_sprite.h"
 
-#include <cwchar>
-
-#include "visionnaire/vscommon/scripting/lua_conversion.h"
-#include "visionnaire/vscommon/scripting/vis_lua.h"
-
 namespace Visionnaire {
 
 TSprite::TSprite(const TSprite &other) {
@@ -88,38 +83,24 @@ void TSprite::Clear() {
 
 // The sprite as a Lua table constructor, which SetFromLuaString() reads back.
 wxString TSprite::ToLuaString() const {
-	const wchar_t *transparency = L"eTransparencyUndefined";
+	const char *transparency = "eTransparencyUndefined";
 
 	switch (_transparencyMode) {
 	case eTransparencyMode::kAlpha:
-		transparency = L"eTransparencyAlpha";
+		transparency = "eTransparencyAlpha";
 		break;
 	case eTransparencyMode::kNone:
-		transparency = L"eTransparencyNone";
+		transparency = "eTransparencyNone";
 		break;
 	case eTransparencyMode::kColorKey:
-		transparency = L"eTransparencyColorKey";
+		transparency = "eTransparencyColorKey";
 		break;
 	default:
 		break;
 	}
 
-	wxString path = _path.GetFullPath(1);
-	wchar_t text[2048];
-
-	std::swprintf(text, sizeof(text) / sizeof(text[0]),
-	              L"{path='%ls',position={x=%d,y=%d},transparency=%ls,transpcolor=%d,pause=%d}", path.wc_str(),
-	              _position.x, _position.y, transparency, static_cast<int>(_transparentColor), static_cast<int>(_pause));
-	return wxString(text);
-}
-
-// The text is run as Lua (a table constructor, "return " first is its business) and the table it gives is read
-// as the sprite. The answer is always true.
-bool TSprite::SetFromLuaString(const wxString &value) {
-	LuaDoString(std::string(value.mb_str()), std::string());
-	ConvertFromLua(*this, -1);
-	lua_settop(L, -2);
-	return true;
+	return Common::String::format("{path='%s',position={x=%d,y=%d},transparency=%s,transpcolor=%d,pause=%d}", _path.mb_str(),
+		_position.x, _position.y, transparency, static_cast<int>(_transparentColor), static_cast<int>(_pause));
 }
 
 bool TSprite::IsTransparencyEqual(const TSprite &other) const {

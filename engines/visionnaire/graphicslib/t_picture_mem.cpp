@@ -19,13 +19,9 @@
  *
  */
 
+#include "common/util.h"
+
 #include "visionnaire/graphicslib/t_picture_mem.h"
-
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-
-#include "visionnaire/graphicslib/graphics.h"
 
 namespace Visionnaire {
 
@@ -68,7 +64,7 @@ void TPictureMEM::ReleasePixels() {
 void TPictureMEM::TakePixels(char *data, int width, int height, int bytesPerPixel) {
 	_bytesPerPixel = static_cast<signed char>(bytesPerPixel);
 	_pitch = bytesPerPixel * width;
-	_data = reinterpret_cast<uint8_t *>(data);
+	_data = reinterpret_cast<uint8 *>(data);
 	_width = width;
 	_height = height;
 }
@@ -88,7 +84,7 @@ bool TPictureMEM::InitMemory(bool hasAlpha) {
 
 	if (height < 0 || width < 0 || height > 100000 || width > 100000) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Image size of %s is invalid", GetPath().GetFullPath().wc_str());
+			wxLog::logexpanded("Image size of %s is invalid", GetPath().GetFullPath().mb_str().c_str());
 
 		return false;
 	}
@@ -98,24 +94,25 @@ bool TPictureMEM::InitMemory(bool hasAlpha) {
 	_bytesPerPixel = hasAlpha ? 4 : 3;
 	_pitch = _bytesPerPixel * width;
 
-	int64_t size = static_cast<int64_t>(_pitch) * height;
+	int64 size = static_cast<int64>(_pitch) * height;
 
 	if (_memBlock) {
 		if (size <= _memBlock->size) {
 			_data = _memBlock->data + _memBlock->used;
 		} else if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"Could not reserve memory (%d KB) for image '%s'. Largest available memory block is %d KB. "
-			                   L"Please increase the memory size in the project settings (fields "
-			                   L"GamePreloadedPicBufferSize/GamePicBufferSize for max. image size of a preloaded animation or "
-			                   L"any other image respectively).",
-			                   static_cast<int>(size >> 10), GetPath().GetFullPath().wc_str(),
+			wxLog::logexpanded("Could not reserve memory (%d KB) for image '%s'. Largest available memory block is %d KB. "
+			                   "Please increase the memory size in the project settings (fields "
+			                   "GamePreloadedPicBufferSize/GamePicBufferSize for max. image size of a preloaded animation or "
+			                   "any other image respectively).",
+			                   static_cast<int>(size >> 10), GetPath().GetFullPath().mb_str().c_str(),
 			                   static_cast<int>(_memBlock->size >> 10));
 		}
 	} else {
-		_data = new uint8_t[static_cast<size_t>(size)];
+		_data = new uint8[static_cast<size_t>(size)];
 	}
 
-	graphics->GetPicsMemSettings(_rgbOrder, _flipped);
+	_rgbOrder = true;
+	_flipped = false;
 	return _data != nullptr;
 }
 
@@ -124,7 +121,7 @@ void TPictureMEM::SetMemoryData(char *data, int width, int height, bool hasAlpha
 	SetImageSize(width, height);
 	_width = width;
 	_height = height;
-	_data = reinterpret_cast<uint8_t *>(data);
+	_data = reinterpret_cast<uint8 *>(data);
 	_rgbOrder = rgbOrder;
 	_bytesPerPixel = hasAlpha ? 4 : 3;
 	SetTransparency(hasAlpha ? eTransparencyMode::kAlpha : eTransparencyMode::kNone, 0);
@@ -150,8 +147,8 @@ unsigned int TPictureMEM::GetPixel(const wxPoint &pos, float brightness) const {
 	if (!_data || pos.x < 0 || pos.y < 0 || pos.x >= _width || pos.y >= _height)
 		return 0xFFFFFF;
 
-	const uint8_t *row = _flipped ? _data + (_height - pos.y - 1) * _pitch : _data + pos.y * _pitch;
-	const uint8_t *pixel = row + pos.x * _bytesPerPixel;
+	const uint8 *row = _flipped ? _data + (_height - pos.y - 1) * _pitch : _data + pos.y * _pitch;
+	const uint8 *pixel = row + pos.x * _bytesPerPixel;
 	int red;
 	int green = pixel[1];
 	int blue;
@@ -230,17 +227,17 @@ void TPictureMEM::Mirror() {
 	if (_pitch <= 0 || _width <= 0 || !_data)
 		return;
 
-	uint8_t *line = new uint8_t[_pitch];
+	uint8 *line = new uint8[_pitch];
 	int rowBytes = _bytesPerPixel * _width;
 
 	for (int y = 0; y < _height; y++) {
 		char *source = GetLine(y);
-		const uint8_t *from = line + rowBytes;
+		const uint8 *from = line + rowBytes;
 
 		if (source)
-			std::memcpy(line, source, rowBytes);
+			memcpy(line, source, rowBytes);
 
-		uint8_t *to = reinterpret_cast<uint8_t *>(GetLine(y));
+		uint8 *to = reinterpret_cast<uint8 *>(GetLine(y));
 
 		for (int x = 0; x < _width; x++) {
 			from -= _bytesPerPixel;
@@ -282,7 +279,7 @@ bool TPictureMEM::CreateTransparencyBitmap(unsigned int color, eTransparencyMode
 
 	for (int row = 0; row < rows; row++) {
 		int y = row * 4;
-		const uint8_t *line = _flipped ? _data + (_height - y - 1) * _pitch : _data + y * _pitch;
+		const uint8 *line = _flipped ? _data + (_height - y - 1) * _pitch : _data + y * _pitch;
 
 		unsigned char *out = result + rowBytes * row;
 		int bit = 0;
@@ -290,7 +287,7 @@ bool TPictureMEM::CreateTransparencyBitmap(unsigned int color, eTransparencyMode
 		for (int x = 0; x < _width; x += 4) {
 			bool set;
 
-			const uint8_t *pixel = line + (x / 4) * step;
+			const uint8 *pixel = line + (x / 4) * step;
 
 			if (mode == eTransparencyMode::kAlpha)
 				set = (~pixel[3] & 0x80) != 0;
@@ -373,7 +370,7 @@ bool TPictureMEM::Paste(const TPictureMEM &source, const wxRect &srcRect, const 
 		int rowBytes = width * _bytesPerPixel;
 
 		for (int row = 0; row < height; row++) {
-			std::memcpy(destPtr, sourcePtr, rowBytes);
+			memcpy(destPtr, sourcePtr, rowBytes);
 			sourcePtr += source._flipped ? -source._pitch : source._pitch;
 			destPtr += _flipped ? -_pitch : _pitch;
 		}
@@ -511,16 +508,16 @@ bool TPictureMEM::ResizeImage(const TPictureMEM &source, const wxPoint &size, bo
 
 	for (int y = 0; y < size.y; y++) {
 		float sy = (static_cast<float>(y) + 0.5f) * yRatio - 0.5f;
-		int y0 = std::max(0, std::min(source.GetHeight() - 1, static_cast<int>(std::floor(sy))));
-		int y1 = std::min(source.GetHeight() - 1, y0 + 1);
-		float fy = std::max(0.0f, sy - static_cast<float>(y0));
-		uint8_t *out = _data + y * _pitch;
+		int y0 = MAX(0, MIN(source.GetHeight() - 1, static_cast<int>(floor(sy))));
+		int y1 = MIN(source.GetHeight() - 1, y0 + 1);
+		float fy = MAX(0.0f, sy - static_cast<float>(y0));
+		uint8 *out = _data + y * _pitch;
 
 		for (int x = 0; x < size.x; x++) {
 			float sx = (static_cast<float>(x) + 0.5f) * xRatio - 0.5f;
-			int x0 = std::max(0, std::min(source.GetWidth() - 1, static_cast<int>(std::floor(sx))));
-			int x1 = std::min(source.GetWidth() - 1, x0 + 1);
-			float fx = std::max(0.0f, sx - static_cast<float>(x0));
+			int x0 = MAX(0, MIN(source.GetWidth() - 1, static_cast<int>(floor(sx))));
+			int x1 = MIN(source.GetWidth() - 1, x0 + 1);
+			float fx = MAX(0.0f, sx - static_cast<float>(x0));
 
 			for (int c = 0; c < _bytesPerPixel; c++) {
 				float a = source._data[y0 * source._pitch + x0 * source._bytesPerPixel + c];
@@ -530,7 +527,7 @@ bool TPictureMEM::ResizeImage(const TPictureMEM &source, const wxPoint &size, bo
 				float top = a + (b - a) * fx;
 				float bottom = d + (e - d) * fx;
 
-				out[x * _bytesPerPixel + c] = static_cast<uint8_t>(top + (bottom - top) * fy + 0.5f);
+				out[x * _bytesPerPixel + c] = static_cast<uint8>(top + (bottom - top) * fy + 0.5f);
 			}
 		}
 	}
@@ -542,7 +539,7 @@ bool TPictureMEM::ResizeImage(const TPictureMEM &source, const wxPoint &size, bo
 // 0. Nothing calls it.
 double TPictureMEM::WeightingFunction(double x) {
 	auto positive = [](double v) {
-		return (v > 0.0) ? std::pow(v, 3.0) : 0.0;
+		return (v > 0.0) ? pow(v, 3.0) : 0.0;
 	};
 
 	if (!(x + 2.0 > 0.0))

@@ -17,8 +17,11 @@ MODULE_OBJS = \
 	baselib/t_standard_paths.o \
 	baselib/t_temp_file.o \
 	baselib/t_timer.o \
+	datastruct/t_sprite.o \
 	graphicslib/max_rects_bin_pack.o \
 	graphicslib/noise1234.o \
+	graphicslib/t_picture_mem.o \
+	graphicslib/t_picture_png.o \
 	graphicslib/vector3d.o \
 	p2t/p2t.o \
 	stubs/wx_file_config.o \

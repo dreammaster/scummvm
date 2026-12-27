@@ -39,6 +39,8 @@ private:
 	bool Cmd_files(int argc, const char **argv);
 	/** Writes files of an archive to the "dumps" folder. */
 	bool Cmd_extract(int argc, const char **argv);
+	/** Shows a picture of an archive on the screen. */
+	bool Cmd_picture(int argc, const char **argv);
 
 	bool openArchive(TComposedFile &archive, const char *path);
 	/** Reads a file of an archive, decrypted and unpacked. */

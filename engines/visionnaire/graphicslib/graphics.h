@@ -58,11 +58,6 @@ public:
 	TPictureMemBlock *GetLightMapMemBlock();
 	bool RemoveFromCache(const wxString &name);
 	TPictureMemBlock *GetMainMemBlock();
-	/**
-	 * How the pixels of a picture that is made in memory are laid out for the backend: `rgbOrder` (red, green,
-	 * blue; else the other way round) and `flipped` (the lines begin at the bottom).
-	 */
-	void GetPicsMemSettings(bool &rgbOrder, bool &flipped);
 	/** The picture of the game as it was last shown; null when none was made. */
 	virtual TPictureMEM *GetSnapshotForSavegame();
 	// The snapshot that the next savegames show is made by MakeSnapshotForSavegame and let go by

@@ -480,4 +480,13 @@ bool ConvertFromLua(std::vector<TTextLanguage> &values, int index) {
 	}
 }
 
+// The text is run as Lua (a table constructor, "return " first is its business) and the table it gives is read
+// as the sprite. The answer is always true.
+bool TSprite::SetFromLuaString(const wxString &value) {
+	LuaDoString(std::string(value.mb_str()), std::string());
+	ConvertFromLua(*this, -1);
+	lua_settop(L, -2);
+	return true;
+}
+
 } // End of namespace Visionnaire

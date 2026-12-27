@@ -59,7 +59,7 @@ public:
 
 	// The sprite as the text of a Lua table constructor
 	// (`{path='...',position={x=,y=},transparency=eTransparency...,transpcolor=,pause=}`), and the reading of
-	// such a text (see t_sprite.cpp for its quirk).
+	// such a text (see lua_conversion.cpp for its quirk).
 	wxString ToLuaString() const;
 	bool SetFromLuaString(const wxString &value);
 
