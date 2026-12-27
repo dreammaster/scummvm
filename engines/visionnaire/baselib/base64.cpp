@@ -44,8 +44,8 @@ static int base64Value(char c) {
 	return -1;
 }
 
-std::string base64_decode(const std::string &text) {
-	std::string result;
+Common::String base64_decode(const Common::String &text) {
+	Common::String result;
 	unsigned int accumulator = 0;
 	int bits = 0;
 
@@ -67,8 +67,8 @@ std::string base64_decode(const std::string &text) {
 	return result;
 }
 
-std::string base64_encode(const unsigned char *data, unsigned int length) {
-	std::string result;
+Common::String base64_encode(const unsigned char *data, unsigned int length) {
+	Common::String result;
 
 	for (unsigned int i = 0; i < length; i += 3) {
 		unsigned int chunk = data[i] << 16;

@@ -217,7 +217,11 @@ class Sweep {
 public:
 	~Sweep();
 
-	void Triangulate(SweepContext &tcx);
+	/** False when the points could not be triangulated: see GetError(). */
+	bool Triangulate(SweepContext &tcx);
+	const char *GetError() const {
+		return _error;
+	}
 
 private:
 	void SweepPoints(SweepContext &tcx);
@@ -248,10 +252,11 @@ private:
 	void FillLeftConvexEdgeEvent(SweepContext &tcx, Edge *edge, Node &node);
 	void FlipEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle *t, Point &p);
 	Triangle &NextFlipTriangle(SweepContext &tcx, int o, Triangle &t, Triangle &ot, Point &p, Point &op);
-	Point &NextFlipPoint(Point &ep, Point &eq, Triangle &ot, Point &op);
+	Point *NextFlipPoint(Point &ep, Point &eq, Triangle &ot, Point &op);
 	void FlipScanEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle &flipTriangle, Triangle &t, Point &p);
 
 	Std::vector<Node *> _nodes;
+	const char *_error = nullptr;
 };
 
 /** The constrained Delaunay triangulation of a polygon (and its holes). */
@@ -262,7 +267,9 @@ public:
 
 	void AddHole(Std::vector<Point *> polyline);
 	void AddPoint(Point *point);
-	void Triangulate();
+	/** False when the points could not be triangulated: see GetError(). */
+	bool Triangulate();
+	const char *GetError() const;
 	Std::vector<Triangle *> GetTriangles();
 	Std::list<Triangle *> GetMap();
 

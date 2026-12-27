@@ -19,9 +19,9 @@
  *
  */
 
-#include "visionnaire/utils/easing.h"
+#include "common/scummsys.h"
 
-#include <cmath>
+#include "visionnaire/utils/easing.h"
 
 namespace Visionnaire {
 
@@ -54,7 +54,7 @@ static double bounce(double x) {
 
 // The swing of the Elastic equations at `p` (the time minus 1, or its mirror).
 static double elasticSwing(double p) {
-	return std::pow(2.0, 10.0 * p) * std::sin((p - kElasticShift) * 2.0 * kPi / kElasticPeriod);
+	return pow(2.0, 10.0 * p) * sin((p - kElasticShift) * 2.0 * kPi / kElasticPeriod);
 }
 
 double Easing::BackIn(double t) {
@@ -95,25 +95,25 @@ double Easing::BounceInOut(double t) {
 }
 
 double Easing::CircIn(double t) {
-	return 1.0 - std::sqrt(1.0 - t * t);
+	return 1.0 - sqrt(1.0 - t * t);
 }
 
 double Easing::CircOut(double t) {
 	double u = 1.0 - t;
 
-	return std::sqrt(1.0 - u * u);
+	return sqrt(1.0 - u * u);
 }
 
 double Easing::CircInOut(double t) {
 	if (t < 0.5) {
 		double w = t + t;
 
-		return (1.0 - std::sqrt(1.0 - w * w)) * 0.5;
+		return (1.0 - sqrt(1.0 - w * w)) * 0.5;
 	}
 
 	double v = 1.0 - (t + t - 1.0);
 
-	return std::sqrt(1.0 - v * v) * 0.5 + 0.5;
+	return sqrt(1.0 - v * v) * 0.5 + 0.5;
 }
 
 double Easing::CubicIn(double t) {
@@ -244,22 +244,22 @@ double Easing::QuintInOut(double t) {
 }
 
 double Easing::SineIn(double t) {
-	return 1.0 - std::cos(t * kPi * 0.5);
+	return 1.0 - cos(t * kPi * 0.5);
 }
 
 double Easing::SineOut(double t) {
 	double u = 1.0 - t;
 
-	return 1.0 - (1.0 - std::cos(kPi * u * 0.5));
+	return 1.0 - (1.0 - cos(kPi * u * 0.5));
 }
 
 double Easing::SineInOut(double t) {
 	if (t < 0.5)
-		return (1.0 - std::cos((t + t) * kPi * 0.5)) * 0.5;
+		return (1.0 - cos((t + t) * kPi * 0.5)) * 0.5;
 
 	double v = 1.0 - (t + t - 1.0);
 
-	return (1.0 - (1.0 - std::cos(kPi * v * 0.5))) * 0.5 + 0.5;
+	return (1.0 - (1.0 - cos(kPi * v * 0.5))) * 0.5 + 0.5;
 }
 
 // The In version of each kind.
@@ -285,7 +285,7 @@ double Easing::easing_elastic_func(double t) {
 
 // (the original leaves 0 as it is: the result then is 2^-10, not 0)
 double Easing::easing_expo_func(double t) {
-	return std::pow(2.0, (t - 1.0) * 10.0);
+	return pow(2.0, (t - 1.0) * 10.0);
 }
 
 double Easing::easing_linear_func(double t) {

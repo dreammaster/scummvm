@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/scummsys.h"
+
 #include "visionnaire/graphicslib/noise1234.h"
 
 namespace Visionnaire {

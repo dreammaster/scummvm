@@ -19,12 +19,9 @@
  *
  */
 
-#include "visionnaire/p2t/p2t.h"
+#include "common/algorithm.h"
 
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <stdexcept>
+#include "visionnaire/p2t/p2t.h"
 
 namespace Visionnaire {
 
@@ -402,7 +399,7 @@ Node *AdvancingFront::LocatePoint(const Point *point) {
 	return node;
 }
 
-SweepContext::SweepContext(std::vector<Point *> polyline)
+SweepContext::SweepContext(Std::vector<Point *> polyline)
 	: _points(polyline), _front(nullptr), _head(nullptr), _tail(nullptr), _afHead(nullptr), _afMiddle(nullptr),
 	  _afTail(nullptr) {
 	InitEdges(_points);
@@ -422,7 +419,7 @@ SweepContext::~SweepContext() {
 		delete edge;
 }
 
-void SweepContext::AddHole(std::vector<Point *> polyline) {
+void SweepContext::AddHole(Std::vector<Point *> polyline) {
 	InitEdges(polyline);
 	for (size_t i = 0; i < polyline.size(); i++)
 		_points.push_back(polyline[i]);
@@ -432,11 +429,11 @@ void SweepContext::AddPoint(Point *point) {
 	_points.push_back(point);
 }
 
-std::vector<Triangle *> SweepContext::GetTriangles() {
+Std::vector<Triangle *> SweepContext::GetTriangles() {
 	return _triangles;
 }
 
-std::list<Triangle *> SweepContext::GetMap() {
+Std::list<Triangle *> SweepContext::GetMap() {
 	return _map;
 }
 
@@ -463,10 +460,10 @@ void SweepContext::InitTriangulation() {
 	_tail = new Point(xmin - dx, ymin - dy);
 
 	// sort the points along the y axis
-	std::sort(_points.begin(), _points.end(), cmp);
+	Common::sort(_points.begin(), _points.end(), cmp);
 }
 
-void SweepContext::InitEdges(std::vector<Point *> polyline) {
+void SweepContext::InitEdges(Std::vector<Point *> polyline) {
 	int numPoints = (int)polyline.size();
 
 	for (int i = 0; i < numPoints; i++) {
@@ -487,7 +484,7 @@ Node &SweepContext::LocateNode(Point &point) {
 	return *_front->LocateNode(point.x);
 }
 
-void SweepContext::CreateAdvancingFront(std::vector<Node *> /*nodes*/) {
+void SweepContext::CreateAdvancingFront(Std::vector<Node *> /*nodes*/) {
 	// the initial triangle
 	Triangle *triangle = new Triangle(*_points[0], *_tail, *_head);
 
@@ -539,22 +536,25 @@ Sweep::~Sweep() {
 		delete node;
 }
 
-void Sweep::Triangulate(SweepContext &tcx) {
+bool Sweep::Triangulate(SweepContext &tcx) {
 	tcx.InitTriangulation();
 	tcx.CreateAdvancingFront(_nodes);
 
 	// sweep the points, building the mesh
 	SweepPoints(tcx);
+	if (_error)
+		return false;
 
 	FinalizationPolygon(tcx);
+	return true;
 }
 
 void Sweep::SweepPoints(SweepContext &tcx) {
-	for (int i = 1; i < tcx.pointCount(); i++) {
+	for (int i = 1; i < tcx.pointCount() && !_error; i++) {
 		Point &point = *tcx.GetPoint(i);
 		Node *node = &PointEvent(tcx, point);
 
-		for (size_t j = 0; j < point.edgeList.size(); j++)
+		for (size_t j = 0; j < point.edgeList.size() && !_error; j++)
 			EdgeEvent(tcx, point.edgeList[j], node);
 	}
 }
@@ -610,7 +610,7 @@ void Sweep::EdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle *triangl
 			triangle = &triangle->NeighborAcross(point);
 			EdgeEvent(tcx, ep, *p1, triangle, *p1);
 		} else {
-			throw std::runtime_error("EdgeEvent - collinear points not supported");
+			_error = "EdgeEvent - collinear points not supported";
 		}
 		return;
 	}
@@ -624,7 +624,7 @@ void Sweep::EdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle *triangl
 			triangle = &triangle->NeighborAcross(point);
 			EdgeEvent(tcx, ep, *p2, triangle, *p2);
 		} else {
-			throw std::runtime_error("EdgeEvent - collinear points not supported");
+			_error = "EdgeEvent - collinear points not supported";
 		}
 		return;
 	}
@@ -1081,9 +1081,12 @@ void Sweep::FlipEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle *t, 
 			FlipEdgeEvent(tcx, ep, eq, t, p);
 		}
 	} else {
-		Point &newP = NextFlipPoint(ep, eq, ot, op);
-		FlipScanEdgeEvent(tcx, ep, eq, *t, ot, newP);
-		EdgeEvent(tcx, ep, eq, t, p);
+		Point *newP = NextFlipPoint(ep, eq, ot, op);
+		if (!newP)
+			return;
+		FlipScanEdgeEvent(tcx, ep, eq, *t, ot, *newP);
+		if (!_error)
+			EdgeEvent(tcx, ep, eq, t, p);
 	}
 }
 
@@ -1105,18 +1108,19 @@ Triangle &Sweep::NextFlipTriangle(SweepContext &tcx, int o, Triangle &t, Triangl
 	return ot;
 }
 
-Point &Sweep::NextFlipPoint(Point &ep, Point &eq, Triangle &ot, Point &op) {
+Point *Sweep::NextFlipPoint(Point &ep, Point &eq, Triangle &ot, Point &op) {
 	Orientation o2d = Orient2d(eq, op, ep);
 
 	if (o2d == CW) {
 		// right
-		return *ot.PointCCW(op);
+		return ot.PointCCW(op);
 	} else if (o2d == CCW) {
 		// left
-		return *ot.PointCW(op);
+		return ot.PointCW(op);
 	}
 
-	throw std::runtime_error("[Unsupported] Opposing point on constrained edge");
+	_error = "[Unsupported] Opposing point on constrained edge";
+	return nullptr;
 }
 
 void Sweep::FlipScanEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle &flipTriangle, Triangle &t,
@@ -1128,12 +1132,14 @@ void Sweep::FlipScanEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle 
 		// flip with the new edge op -> eq
 		FlipEdgeEvent(tcx, eq, op, &ot, op);
 	} else {
-		Point &newP = NextFlipPoint(ep, eq, ot, op);
-		FlipScanEdgeEvent(tcx, ep, eq, flipTriangle, ot, newP);
+		Point *newP = NextFlipPoint(ep, eq, ot, op);
+		if (!newP)
+			return;
+		FlipScanEdgeEvent(tcx, ep, eq, flipTriangle, ot, *newP);
 	}
 }
 
-CDT::CDT(std::vector<Point *> polyline) {
+CDT::CDT(Std::vector<Point *> polyline) {
 	_sweepContext = new SweepContext(polyline);
 	_sweep = new Sweep;
 }
@@ -1143,7 +1149,7 @@ CDT::~CDT() {
 	delete _sweep;
 }
 
-void CDT::AddHole(std::vector<Point *> polyline) {
+void CDT::AddHole(Std::vector<Point *> polyline) {
 	_sweepContext->AddHole(polyline);
 }
 
@@ -1151,15 +1157,19 @@ void CDT::AddPoint(Point *point) {
 	_sweepContext->AddPoint(point);
 }
 
-void CDT::Triangulate() {
-	_sweep->Triangulate(*_sweepContext);
+bool CDT::Triangulate() {
+	return _sweep->Triangulate(*_sweepContext);
 }
 
-std::vector<Triangle *> CDT::GetTriangles() {
+const char *CDT::GetError() const {
+	return _sweep->GetError();
+}
+
+Std::vector<Triangle *> CDT::GetTriangles() {
 	return _sweepContext->GetTriangles();
 }
 
-std::list<Triangle *> CDT::GetMap() {
+Std::list<Triangle *> CDT::GetMap() {
 	return _sweepContext->GetMap();
 }
 

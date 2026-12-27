@@ -19,37 +19,36 @@
  *
  */
 
-#include "visionnaire/baselib/sha1.h"
+#include "common/scummsys.h"
 
-#include <cstdint>
-#include <cstring>
+#include "visionnaire/baselib/sha1.h"
 
 namespace Visionnaire {
 
-static inline std::uint32_t rotateLeft(std::uint32_t value, int bits) {
+static inline uint32 rotateLeft(uint32 value, int bits) {
 	return (value << bits) | (value >> (32 - bits));
 }
 
-static void processBlock(const unsigned char *block, std::uint32_t *state) {
-	std::uint32_t w[80];
+static void processBlock(const unsigned char *block, uint32 *state) {
+	uint32 w[80];
 
 	for (int i = 0; i < 16; i++) {
-		w[i] = (static_cast<std::uint32_t>(block[4 * i]) << 24) | (static_cast<std::uint32_t>(block[4 * i + 1]) << 16) |
-		       (static_cast<std::uint32_t>(block[4 * i + 2]) << 8) | static_cast<std::uint32_t>(block[4 * i + 3]);
+		w[i] = (static_cast<uint32>(block[4 * i]) << 24) | (static_cast<uint32>(block[4 * i + 1]) << 16) |
+		       (static_cast<uint32>(block[4 * i + 2]) << 8) | static_cast<uint32>(block[4 * i + 3]);
 	}
 
 	for (int i = 16; i < 80; i++)
 		w[i] = rotateLeft(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
 
-	std::uint32_t a = state[0];
-	std::uint32_t b = state[1];
-	std::uint32_t c = state[2];
-	std::uint32_t d = state[3];
-	std::uint32_t e = state[4];
+	uint32 a = state[0];
+	uint32 b = state[1];
+	uint32 c = state[2];
+	uint32 d = state[3];
+	uint32 e = state[4];
 
 	for (int i = 0; i < 80; i++) {
-		std::uint32_t f;
-		std::uint32_t k;
+		uint32 f;
+		uint32 k;
 
 		if (i < 20) {
 			f = (b & c) | (~b & d);
@@ -65,7 +64,7 @@ static void processBlock(const unsigned char *block, std::uint32_t *state) {
 			k = 0xCA62C1D6;
 		}
 
-		std::uint32_t temp = rotateLeft(a, 5) + f + e + k + w[i];
+		uint32 temp = rotateLeft(a, 5) + f + e + k + w[i];
 
 		e = d;
 		d = c;
@@ -82,9 +81,9 @@ static void processBlock(const unsigned char *block, std::uint32_t *state) {
 }
 
 void sha1::calc(const void *src, int bytelength, unsigned char *hash) {
-	std::uint32_t state[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+	uint32 state[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
 	const unsigned char *data = static_cast<const unsigned char *>(src);
-	std::uint64_t bits = static_cast<std::uint64_t>(bytelength) * 8;
+	uint64 bits = static_cast<uint64>(bytelength) * 8;
 	int offset = 0;
 
 	for (; bytelength - offset >= 64; offset += 64)
@@ -93,8 +92,8 @@ void sha1::calc(const void *src, int bytelength, unsigned char *hash) {
 	unsigned char tail[128];
 	int rest = bytelength - offset;
 
-	std::memset(tail, 0, sizeof(tail));
-	std::memcpy(tail, data + offset, rest);
+	memset(tail, 0, sizeof(tail));
+	memcpy(tail, data + offset, rest);
 	tail[rest] = 0x80;
 
 	int tailLength = (rest < 56) ? 64 : 128;

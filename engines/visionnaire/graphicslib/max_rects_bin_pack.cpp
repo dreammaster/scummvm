@@ -21,8 +21,6 @@
 
 #include "visionnaire/graphicslib/max_rects_bin_pack.h"
 
-#include <climits>
-
 namespace Visionnaire {
 
 void MaxRectsBinPack::Init(int width, int height, bool allowFlip) {

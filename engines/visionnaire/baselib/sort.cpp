@@ -19,15 +19,24 @@
  *
  */
 
-#include "visionnaire/baselib/sort.h"
+#include "common/util.h"
 
-#include <string.h>
+#include "visionnaire/baselib/sort.h"
 
 #include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
 
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/baselib/sort.cpp";
+
+// The place in a float of its byte `index` (0: the lowest)
+static inline int floatByte(int index) {
+#ifdef SCUMM_BIG_ENDIAN
+	return 3 - index;
+#else
+	return index;
+#endif
+}
 
 RadixSort::RadixSort() : _size(0), _currentSize(0), _stride(0), _ranks(nullptr), _ranks2(nullptr) {
 	memset(_histogram, 0, sizeof(_histogram));
@@ -50,8 +59,8 @@ void RadixSort::Resize(unsigned size, unsigned maxUsed, unsigned stride) {
 
 	_size = size;
 	_stride = stride;
-	_ranks = new uint32_t[size];
-	_ranks2 = new uint32_t[size];
+	_ranks = new uint32[size];
+	_ranks2 = new uint32[size];
 
 	if (_size && _ranks) {
 		x_assert(maxUsed <= _size, "maxused <= Size", kSourceFile, 0x59);
@@ -117,18 +126,18 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 	memset(_histogram, 0, sizeof(_histogram));
 
 	// the histograms, and whether the keys are in order as the ranks have them
-	const uint8_t *bytes = reinterpret_cast<const uint8_t *>(input);
+	const uint8 *bytes = reinterpret_cast<const uint8 *>(input);
 	size_t step = static_cast<size_t>(_stride) * 4;
 	bool sorted = true;
 	float previous = input[_ranks[0]];
 
 	for (unsigned i = 0; i < count; i++) {
-		const uint8_t *key = bytes + i * step;
+		const uint8 *key = bytes + i * step;
 
-		_histogram[0][key[0]]++;
-		_histogram[1][key[1]]++;
-		_histogram[2][key[2]]++;
-		_histogram[3][key[3]]++;
+		_histogram[0][key[floatByte(0)]]++;
+		_histogram[1][key[floatByte(1)]]++;
+		_histogram[2][key[floatByte(2)]]++;
+		_histogram[3][key[floatByte(3)]]++;
 
 		if (sorted && i > 0) {
 			float value = input[_ranks[i]];
@@ -149,7 +158,7 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 		negatives += _histogram[3][i];
 
 	for (int pass = 0; pass < 3; pass++) {
-		const uint8_t *passBytes = bytes + pass;
+		const uint8 *passBytes = bytes + floatByte(pass);
 
 		if (_histogram[pass][passBytes[0]] == count)
 			continue;
@@ -159,24 +168,21 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 		for (int i = 0; i < 255; i++)
 			_offset[i + 1] = _offset[i] + _histogram[pass][i];
 
-		const uint32_t *ranks = _ranks;
-		const uint32_t *end = _ranks + count;
+		const uint32 *ranks = _ranks;
+		const uint32 *end = _ranks + count;
 
 		for (; ranks != end; ranks++) {
-			uint32_t rank = *ranks;
-			uint8_t value = passBytes[static_cast<size_t>(rank) * 4];
+			uint32 rank = *ranks;
+			uint8 value = passBytes[static_cast<size_t>(rank) * 4];
 
 			_ranks2[_offset[value]++] = rank;
 		}
 
-		uint32_t *swap = _ranks;
-
-		_ranks = _ranks2;
-		_ranks2 = swap;
+		SWAP(_ranks, _ranks2);
 	}
 
-	const uint8_t *signBytes = bytes + 3;
-	uint8_t first = signBytes[0];
+	const uint8 *signBytes = bytes + floatByte(3);
+	uint8 first = signBytes[0];
 
 	if (_histogram[3][first] == count) {
 		// all of the keys have the same sign byte: the negative ones are in the wrong order
@@ -184,10 +190,7 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 			for (unsigned i = 0; i < count; i++)
 				_ranks2[i] = _ranks[count - 1 - i];
 
-			uint32_t *swap = _ranks;
-
-			_ranks = _ranks2;
-			_ranks2 = swap;
+			SWAP(_ranks, _ranks2);
 		}
 
 		return true;
@@ -207,8 +210,8 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 		_offset[i] += _histogram[3][i];
 
 	for (unsigned i = 0; i < count; i++) {
-		uint32_t rank = _ranks[i];
-		uint8_t value = signBytes[static_cast<size_t>(rank) * 4];
+		uint32 rank = _ranks[i];
+		uint8 value = signBytes[static_cast<size_t>(rank) * 4];
 
 		if (value < 0x80)
 			_ranks2[_offset[value]++] = rank;
@@ -216,10 +219,7 @@ bool RadixSort::Sort(const float *input, unsigned count) {
 			_ranks2[--_offset[value]] = rank;
 	}
 
-	uint32_t *swap = _ranks;
-
-	_ranks = _ranks2;
-	_ranks2 = swap;
+	SWAP(_ranks, _ranks2);
 	return true;
 }
 

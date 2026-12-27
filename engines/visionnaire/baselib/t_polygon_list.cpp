@@ -19,10 +19,10 @@
  *
  */
 
-#include "visionnaire/baselib/t_polygon_list.h"
+#include "common/algorithm.h"
+#include "common/util.h"
 
-#include <algorithm>
-#include <cmath>
+#include "visionnaire/baselib/t_polygon_list.h"
 
 #include "visionnaire/utils/diagnostics.h"
 
@@ -45,13 +45,13 @@ TPolygonList &TPolygonList::operator=(const TPolygonList &other) {
 		return *this;
 
 	clear();
-	for (const std::vector<wxPoint> *polygon : other._polygons)
-		_polygons.push_back(new std::vector<wxPoint>(*polygon));
+	for (const Std::vector<wxPoint> *polygon : other._polygons)
+		_polygons.push_back(new Std::vector<wxPoint>(*polygon));
 	return *this;
 }
 
 void TPolygonList::clear() {
-	for (std::vector<wxPoint> *polygon : _polygons)
+	for (Std::vector<wxPoint> *polygon : _polygons)
 		delete polygon;
 	_polygons.clear();
 }
@@ -61,16 +61,16 @@ void TPolygonList::erase(iterator position) {
 	_polygons.erase(position);
 }
 
-void TPolygonList::push_back(const std::vector<wxPoint> &polygon) {
-	_polygons.push_back(new std::vector<wxPoint>(polygon));
+void TPolygonList::push_back(const Std::vector<wxPoint> &polygon) {
+	_polygons.push_back(new Std::vector<wxPoint>(polygon));
 }
 
-bool CreatePolygonsFromPointList(const std::vector<wxPoint> &points, TPolygonList &outPolygons) {
+bool CreatePolygonsFromPointList(const Std::vector<wxPoint> &points, TPolygonList &outPolygons) {
 	bool result = true;
 
 	outPolygons.clear();
 
-	std::vector<wxPoint> *current = nullptr;
+	Std::vector<wxPoint> *current = nullptr;
 	unsigned count = 0;
 
 	for (const wxPoint &point : points) {
@@ -83,7 +83,7 @@ bool CreatePolygonsFromPointList(const std::vector<wxPoint> &points, TPolygonLis
 		}
 
 		if (!current) {
-			outPolygons.push_back(std::vector<wxPoint>());
+			outPolygons.push_back(Std::vector<wxPoint>());
 			current = outPolygons.back();
 		}
 		current->push_back(point);
@@ -96,12 +96,12 @@ bool CreatePolygonsFromPointList(const std::vector<wxPoint> &points, TPolygonLis
 	return result;
 }
 
-void CreatePointListFromPolygons(const TPolygonList &polygons, std::vector<wxPoint> &outPoints) {
+void CreatePointListFromPolygons(const TPolygonList &polygons, Std::vector<wxPoint> &outPoints) {
 	outPoints.clear();
 	outPoints.reserve(20);
 
 	bool first = true;
-	for (const std::vector<wxPoint> *polygon : polygons) {
+	for (const Std::vector<wxPoint> *polygon : polygons) {
 		if (polygon->empty())
 			continue;
 
@@ -118,7 +118,7 @@ wxRect GetBoundingBox(const TPolygonList &polygons) {
 	bool any = false;
 	int minX = 0, minY = 0, maxX = 0, maxY = 0;
 
-	for (const std::vector<wxPoint> *polygon : polygons) {
+	for (const Std::vector<wxPoint> *polygon : polygons) {
 		for (const wxPoint &point : *polygon) {
 			if (!any) {
 				minX = maxX = point.x;
@@ -127,10 +127,10 @@ wxRect GetBoundingBox(const TPolygonList &polygons) {
 				continue;
 			}
 
-			minX = std::min(minX, point.x);
-			minY = std::min(minY, point.y);
-			maxX = std::max(maxX, point.x);
-			maxY = std::max(maxY, point.y);
+			minX = MIN(minX, point.x);
+			minY = MIN(minY, point.y);
+			maxX = MAX(maxX, point.x);
+			maxY = MAX(maxY, point.y);
 		}
 	}
 
@@ -144,7 +144,7 @@ wxRect GetBoundingBox(const TPolygonList &polygons) {
 	return result;
 }
 
-wxRect GetBoundingBox(const std::vector<wxPoint> &points) {
+wxRect GetBoundingBox(const Std::vector<wxPoint> &points) {
 	wxRect result;
 
 	if (points.empty()) {
@@ -154,10 +154,10 @@ wxRect GetBoundingBox(const std::vector<wxPoint> &points) {
 
 	int minX = points[0].x, minY = points[0].y, maxX = minX, maxY = minY;
 	for (const wxPoint &point : points) {
-		minX = std::min(minX, point.x);
-		minY = std::min(minY, point.y);
-		maxX = std::max(maxX, point.x);
-		maxY = std::max(maxY, point.y);
+		minX = MIN(minX, point.x);
+		minY = MIN(minY, point.y);
+		maxX = MAX(maxX, point.x);
+		maxY = MAX(maxY, point.y);
 	}
 
 	result.x = minX;
@@ -186,7 +186,7 @@ bool LinesCut(const wxPoint &a, const wxPoint &b, const wxPoint &c, const wxPoin
 	return side(c, d, a) != side(c, d, b);
 }
 
-bool LineCuts(const wxPoint &a, const wxPoint &b, const std::vector<wxPoint> &polygon) {
+bool LineCuts(const wxPoint &a, const wxPoint &b, const Std::vector<wxPoint> &polygon) {
 	if (polygon.empty())
 		return false;
 
@@ -201,14 +201,14 @@ bool LineCuts(const wxPoint &a, const wxPoint &b, const std::vector<wxPoint> &po
 }
 
 bool LineCuts(const wxPoint &a, const wxPoint &b, const TPolygonList &polygons) {
-	for (const std::vector<wxPoint> *polygon : polygons) {
+	for (const Std::vector<wxPoint> *polygon : polygons) {
 		if (LineCuts(a, b, *polygon))
 			return true;
 	}
 	return false;
 }
 
-int GetNumCuts(const wxPoint &a, const wxPoint &b, const std::vector<wxPoint> &polygon) {
+int GetNumCuts(const wxPoint &a, const wxPoint &b, const Std::vector<wxPoint> &polygon) {
 	// (the original reads the polygon as edges from the last point round; a polygon
 	// of fewer than three points has none)
 	if (polygon.size() < 3)
@@ -229,12 +229,12 @@ int GetNumCuts(const wxPoint &a, const wxPoint &b, const std::vector<wxPoint> &p
 bool LineInPolygonSet(double x1, double y1, double x2, double y2, TPolygonList &polygons) {
 	double dx = x2 - x1;
 	double dy = y2 - y1;
-	double length = std::sqrt(dx * dx + dy * dy);
+	double length = sqrt(dx * dx + dy * dy);
 	double ux = dx / length;
 	double uy = dy / length;
 
 	for (size_t i = 0; i < polygons.size(); i++) {
-		const std::vector<wxPoint> &polygon = *polygons[i];
+		const Std::vector<wxPoint> &polygon = *polygons[i];
 		size_t count = polygon.size();
 
 		for (size_t j = 0; j < count; j++) {
@@ -295,7 +295,7 @@ struct PathNode {
 
 // A Dijkstra search over the start, the polygon vertices and the end point, where two points are joined when
 // LineInPolygonSet() says they see each other.
-bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &polygons, std::vector<wxPoint> &path) {
+bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &polygons, Std::vector<wxPoint> &path) {
 	int startX = (int)x1;
 	int startY = (int)y1;
 	int endX = (int)x2;
@@ -311,7 +311,7 @@ bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &poly
 		return true;
 	}
 
-	std::vector<PathNode> nodes;
+	Std::vector<PathNode> nodes;
 
 	nodes.push_back(PathNode{startX, startY, 0, 0.0f});
 	for (size_t i = 0; i < polygons.size(); i++) {
@@ -338,7 +338,7 @@ bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &poly
 				if (!LineInPolygonSet(nodes[from].x, nodes[from].y, nodes[to].x, nodes[to].y, polygons))
 					continue;
 
-				double total = std::sqrt((double)(nodes[to].x - nodes[from].x) * (nodes[to].x - nodes[from].x) +
+				double total = sqrt((double)(nodes[to].x - nodes[from].x) * (nodes[to].x - nodes[from].x) +
 				                         (double)(nodes[to].y - nodes[from].y) * (nodes[to].y - nodes[from].y)) +
 				               nodes[from].distance;
 
@@ -355,7 +355,7 @@ bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &poly
 
 		nodes[bestTo].previous = bestFrom;
 		nodes[bestTo].distance = (float)best;
-		std::swap(nodes[bestTo], nodes[limit]);
+		SWAP(nodes[bestTo], nodes[limit]);
 		settled++;
 
 		if (bestTo >= last)
@@ -373,7 +373,7 @@ bool shortestPath(double x1, double y1, double x2, double y2, TPolygonList &poly
 	return true;
 }
 
-bool PointInPolygon(int x, int y, std::vector<wxPoint> &polygon) {
+bool PointInPolygon(int x, int y, Std::vector<wxPoint> &polygon) {
 	bool inside = false;
 	size_t count = polygon.size();
 
@@ -412,7 +412,7 @@ bool PointInPolygonList(int x, int y, TPolygonList &polygons) {
 bool IsPointInsidePolygon(const wxPoint &point, const TPolygonList &polygons) {
 	int count = 0;
 
-	for (const std::vector<wxPoint> *polygon : polygons) {
+	for (const Std::vector<wxPoint> *polygon : polygons) {
 		if (IsPointInsidePolygon(point, *polygon))
 			count++;
 	}
@@ -420,7 +420,7 @@ bool IsPointInsidePolygon(const wxPoint &point, const TPolygonList &polygons) {
 }
 
 // A scan-line test in floats.
-bool IsPointInsidePolygon(const wxPoint &point, const std::vector<wxPoint> &polygon) {
+bool IsPointInsidePolygon(const wxPoint &point, const Std::vector<wxPoint> &polygon) {
 	int count = static_cast<int>(polygon.size());
 
 	if (count <= 2)
@@ -428,7 +428,7 @@ bool IsPointInsidePolygon(const wxPoint &point, const std::vector<wxPoint> &poly
 
 	float px = static_cast<float>(point.x);
 	float py = static_cast<float>(point.y);
-	std::vector<float> crossings;
+	Std::vector<float> crossings;
 
 	for (int i = 0; i < count; i++) {
 		bool last = (i == count - 1);
@@ -458,7 +458,7 @@ bool IsPointInsidePolygon(const wxPoint &point, const std::vector<wxPoint> &poly
 		crossings.push_back(dx * t + ax);
 	}
 
-	std::sort(crossings.begin(), crossings.end());
+	Common::sort(crossings.begin(), crossings.end());
 
 	bool inside = false;
 	for (float crossing : crossings) {

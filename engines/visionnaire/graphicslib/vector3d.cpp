@@ -19,10 +19,9 @@
  *
  */
 
-#include "visionnaire/graphicslib/vector3d.h"
+#include "common/scummsys.h"
 
-#include <initializer_list>
-#include <math.h>
+#include "visionnaire/graphicslib/vector3d.h"
 
 namespace Visionnaire {
 

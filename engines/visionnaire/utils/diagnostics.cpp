@@ -19,16 +19,15 @@
  *
  */
 
-#include "visionnaire/utils/diagnostics.h"
+#include "common/textconsole.h"
 
-#include <cstdio>
+#include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
 
 void x_assert(bool condition, const char *expression, const char *file, int line) {
-	if (!condition) {
-		std::fprintf(stderr, "assertion failed: %s (%s:%d)\n", expression, file, line);
-	}
+	if (!condition)
+		warning("assertion failed: %s (%s:%d)", expression, file, line);
 }
 
 void TDiagnostic::BeginFixedRegion(wxString /*name*/) {
@@ -37,7 +36,7 @@ void TDiagnostic::BeginFixedRegion(wxString /*name*/) {
 void TDiagnostic::EndFixedRegion() {
 }
 
-void TCPDebuggerClient::BeginArea(ProfileArea /*area*/, const std::string &/*name*/, int /*frame*/) {
+void TCPDebuggerClient::BeginArea(ProfileArea /*area*/, const Common::String &/*name*/, int /*frame*/) {
 }
 
 void TCPDebuggerClient::NextFrame() {
@@ -53,7 +52,7 @@ void collectProfileData() {
 }
 
 TCPDebuggerClient debugger;
-std::string debugger_addr;
+Common::String debugger_addr;
 int debugger_port = -1;
 bool profile = false;
 bool profileAreas = false;
