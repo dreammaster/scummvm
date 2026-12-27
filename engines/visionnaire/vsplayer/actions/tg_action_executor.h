@@ -80,7 +80,7 @@ private:
 	bool started() const;
 	void setStarted(bool started);
 	/** The action's data object and its id, for the messages. */
-	void logPartNotDone(const wchar_t *format);
+	void logPartNotDone(const char *format);
 	/** The if of the part is false: skip to its else or its end. */
 	void ifFalse();
 

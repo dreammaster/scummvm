@@ -22,10 +22,8 @@
 #ifndef VISIONNAIRE_VSPLAYER_CONTROL_MASTER_CONTROL_H
 #define VISIONNAIRE_VSPLAYER_CONTROL_MASTER_CONTROL_H
 
-#include <list>
-#include <string>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/vsplayer/tg_interface.h"
 #include "visionnaire/vsplayer/tg_object_manager.h"
@@ -90,7 +88,7 @@ struct SLoadingScreen {
 	TSprite background;
 	TSprite status;
 	bool fillForward = false;
-	std::wstring music;
+	Common::U32String music;
 	wxPoint statusPosition;
 	int windowWidth = 0;
 	int windowHeight = 0;
@@ -100,7 +98,7 @@ void FillLoadingScreen(SLoadingScreen &screen, const TVisObjRef &source);
 
 struct TMouseEventHandler {
 	wxString name;
-	std::vector<unsigned int> mouseButtonFilter;  // the messages it is called for (none: never called)
+	Std::vector<unsigned int> mouseButtonFilter;  // the messages it is called for (none: never called)
 };
 
 struct TKeyboardEventHandler {
@@ -161,7 +159,7 @@ public:
 	bool UnregisterKeyboardEventHandler(const wxString &name);
 	bool UnregisterMouseEventHandler(const wxString &name);
 	void RegisterEngineEventHandler(const wxString &name);
-	void RegisterMouseEventHandler(const wxString &name, const std::vector<int> &filter);
+	void RegisterMouseEventHandler(const wxString &name, const Std::vector<int> &filter);
 	void RegisterKeyboardEventHandler(const wxString &name);
 	void ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos);
 	void ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos, float a, float b, int c);
@@ -186,12 +184,12 @@ protected:
 	// TGameControl reads both directly - same reasoning as _sceneControl/_visionaire above. _allInterfaces is
 	// every registered interface; _activeInterfaces (formerly named _interfaces, also used by DrawInterfaces
 	// above) is the subset currently being drawn.
-	std::list<TGInterface *> _allInterfaces;
-	std::list<TGInterface *> _activeInterfaces;
+	Std::list<TGInterface *> _allInterfaces;
+	Std::list<TGInterface *> _activeInterfaces;
 
 	// TGameControl reads this directly - same reasoning as _sceneControl/ _visionaire above. Only its size is
 	// read there, not any element's content - see HandleEngineEvent's own comment.
-	std::vector<std::string> _engineEventHandlerNames;
+	Std::vector<Common::String> _engineEventHandlerNames;
 
 	// TGameControl reads both directly - same reasoning as _sceneControl/_visionaire above.
 	TLoadingControl *_loadingControl = nullptr;
@@ -199,7 +197,7 @@ protected:
 
 	// TGameControl reads this directly - same reasoning as _engineEventHandlerNames above. Only its size is read
 	// there, not any element's content.
-	std::vector<TKeyboardEventHandler> _keyboardEventHandlers;
+	Std::vector<TKeyboardEventHandler> _keyboardEventHandlers;
 
 	bool _smoothScrolling = false;
 
@@ -207,7 +205,7 @@ protected:
 
 	// TGameControl reads this directly - same reasoning as _engineEventHandlerNames/_keyboardEventHandlers
 	// above.
-	std::vector<TMouseEventHandler> _mouseEventHandlers;
+	Std::vector<TMouseEventHandler> _mouseEventHandlers;
 
 	int _windowWidth = 0;
 	int _windowHeight = 0;

@@ -25,8 +25,7 @@
 // The part of the sound engine that does not depend on how a sound is played: the list of the sounds
 // (TSoundItem), pausing, muting, stopping and asking them by id or by file, and the fades.
 
-#include <list>
-
+#include "common/std/list.h"
 #include "visionnaire/v501/t_sound_interface.h"
 #include "visionnaire/v501/t_sound_item.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -68,14 +67,14 @@ public:
 	void FinishSoundFade() override;
 	void StartSoundFade(TFadeEnum fade, int milliseconds, bool markExisting) override;
 	void UpdateSoundFade(bool finish) override;
-	void PrintSounds(std::list<wxString> &lines) const override;
+	void PrintSounds(Std::list<wxString> &lines) const override;
 	void Keep(const wxFileName &file) override;
 	void FadeOut(const wxFileName &file) override;
 
 	virtual bool SetStats(TSoundItem *item, int volume, int balance, TSoundTypeEnum type, bool loop, int offset) = 0;
 
 	/** The sounds. */
-	const std::list<TSoundItem *> &GetList() const {
+	const Std::list<TSoundItem *> &GetList() const {
 		return _items;
 	}
 	/** The name of a kind of fade ("Fade In" ...). */
@@ -97,7 +96,7 @@ protected:
 	/** The fade is over for the new sounds: at their own volume. */
 	void FinishFadeIn();
 
-	std::list<TSoundItem *> _items;
+	Std::list<TSoundItem *> _items;
 	mutable wxCriticalSection _lock;
 
 private:

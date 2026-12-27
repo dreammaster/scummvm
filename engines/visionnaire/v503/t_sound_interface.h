@@ -24,8 +24,7 @@
 
 // The part of the sound system that the rest of the engine talks to.
 
-#include <list>
-
+#include "common/std/list.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -96,7 +95,7 @@ public:
 	virtual bool IsLoop(int id) const;
 	virtual wxString GetExistingSoundFromID(int id) const;
 	virtual float GetSampleAvg(int id) const;
-	virtual void PrintSounds(std::list<wxString> &lines) const;
+	virtual void PrintSounds(Std::list<wxString> &lines) const;
 	/** Changes the volume and the balance of a sound that is playing, and its kind. */
 	virtual void SetStats(const wxFileName &file, int volume, int balance, TSoundTypeEnum type, bool flag, int value);
 	virtual bool IsPlaying(const wxFileName &file) const;

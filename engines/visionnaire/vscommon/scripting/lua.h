@@ -22,9 +22,6 @@
 #ifndef VISIONNAIRE_VSCOMMON_SCRIPTING_LUA_H
 #define VISIONNAIRE_VSCOMMON_SCRIPTING_LUA_H
 
-#include <cstdint>
-#include <string>
-
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/obj_access.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
@@ -42,7 +39,7 @@ TVisionaire *GetLuaGame();
 
 void LuaSetCurrentAction(const TVisObjRef &action);
 
-void LuaSetNumber(const std::string &name, double value);
+void LuaSetNumber(const Common::String &name, double value);
 
 } // End of namespace Visionnaire
 

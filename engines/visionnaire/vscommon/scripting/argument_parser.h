@@ -24,9 +24,9 @@
 
 // Reads the arguments of a call of a command from the Lua stack, as its syntax (TArgSyntax) says.
 
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
+#include "common/ustr.h"
 #include "visionnaire/vscommon/scripting/argument.h"
 #include "visionnaire/vscommon/scripting/argument_syntax.h"
 
@@ -46,7 +46,7 @@ bool ConvertArgumentFromLua(TArgument &argument, TArgType type, int index);
 
 /** The names of the types for the messages of the parser. (The original has none for text and the list of texts, so
  *  the names after `rect` are of the type before: kept.) */
-const wchar_t *ArgTypeName(TArgType type);
+const char *ArgTypeName(TArgType type);
 
 class TArgParser {
 public:
@@ -73,9 +73,9 @@ public:
 
 private:
 	const TArgSyntax *_syntax = nullptr;
-	std::unordered_map<std::wstring, TArgument *> _flags;
-	std::vector<std::wstring> _flagOrder;
-	std::vector<TArgument *> _arguments;
+	Std::unordered_map<Common::U32String, TArgument *> _flags;
+	Std::vector<Common::U32String> _flagOrder;
+	Std::vector<TArgument *> _arguments;
 };
 
 } // End of namespace Visionnaire

@@ -22,9 +22,8 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_TEXT_H
 #define VISIONNAIRE_VSPLAYER_TG_TEXT_H
 
-#include <list>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/font_manager.h"
@@ -101,9 +100,9 @@ protected:
 	void NotifyOwnerTextFinished();
 
 	bool _positionSet;
-	std::list<wxString> _lines;
-	std::vector<int> _lineWidths;
-	std::vector<GLCharBuffer *> _buffers;
+	Std::list<wxString> _lines;
+	Std::vector<int> _lineWidths;
+	Std::vector<GLCharBuffer *> _buffers;
 	bool _stopped;
 	bool _placed;
 	TGCharacter *_speaker;
@@ -120,7 +119,7 @@ private:
 	 *  inside the part of the scene that is shown. */
 	void CalculateTextPos();
 
-	static std::vector<TGText *> s_runningTexts;
+	static Std::vector<TGText *> s_runningTexts;
 	static TTimer s_stopTime;
 	static wxString HookFunctionText;
 	static wxString HookFunctionRender;

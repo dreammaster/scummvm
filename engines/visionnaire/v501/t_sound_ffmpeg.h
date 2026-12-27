@@ -25,8 +25,7 @@
 // The sound engine of the player. It plays with OpenAL and decodes with FFmpeg (soundengine::Stream,
 // AudioDataSourceFFMPEG ...), and has its own thread that calls Update().
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/v501/t_sound_base.h"
 #include "visionnaire/soundengine/t_sound_stream.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -103,7 +102,7 @@ private:
 	int _globalBase;
 	float _adjustedGlobalVolume;
 	float _listenerVolume = 0.0f;
-	std::vector<TSoundStream *> _finishedStreams;
+	Std::vector<TSoundStream *> _finishedStreams;
 };
 
 } // End of namespace V501

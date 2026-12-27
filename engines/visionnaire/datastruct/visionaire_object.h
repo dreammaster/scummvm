@@ -22,9 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_VISIONAIRE_OBJECT_H
 #define VISIONNAIRE_DATASTRUCT_VISIONAIRE_OBJECT_H
 
-#include <cstdint>
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/datastruct/data.h"
@@ -37,8 +35,8 @@
 
 namespace Visionnaire {
 
-inline int PackVisId(const std::uint8_t *id) {
-	return id[0] | (id[1] << 8) | (static_cast<int>(static_cast<std::int8_t>(id[2])) << 16);
+inline int PackVisId(const uint8 *id) {
+	return id[0] | (id[1] << 8) | (static_cast<int>(static_cast<int8>(id[2])) << 16);
 }
 
 class TVisionaire;
@@ -109,8 +107,8 @@ public:
 	void SetTemporary(bool temporary);
 
 	/** The id as its 4 raw bytes (the same shape as TVisObjRef::GetId()). */
-	const std::uint8_t *GetId() const {
-		return reinterpret_cast<const std::uint8_t *>(&_id);
+	const uint8 *GetId() const {
+		return reinterpret_cast<const uint8 *>(&_id);
 	}
 	TId GetTId() const {
 		return _id;
@@ -157,8 +155,8 @@ public:
 	bool SetValue(int field, const void *value, eTypeData type, TSendEventEnum event);
 	bool IsFieldEmpty(int field) const;
 	void *GetValue(int field, eTypeData type) const;
-	void GetTexts(int field, std::vector<TTextLanguage> **out) const;
-	void GetPaths(int field, std::vector<TCharHolder> **out) const;
+	void GetTexts(int field, Std::vector<TTextLanguage> **out) const;
+	void GetPaths(int field, Std::vector<TCharHolder> **out) const;
 	int GetInt(int field) const;
 	float GetFloat(int field) const;
 	bool GetBool(int field) const;
@@ -189,15 +187,15 @@ public:
 	bool SetValue(int field, const wxFileName &value, TSendEventEnum event);
 	bool SetValue(int field, const wxString &value, TSendEventEnum event);
 	bool SetValue(int field, const TSprite &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<wxRect> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<TSprite> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<wxPoint> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<TCharHolder> &value, TSendEventEnum event);
-	bool SetPathList(int field, const std::vector<TCharHolder> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<int> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<bool> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<float> &value, TSendEventEnum event);
-	bool SetValue(int field, const std::vector<TTextLanguage> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<wxRect> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<TSprite> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<wxPoint> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<TCharHolder> &value, TSendEventEnum event);
+	bool SetPathList(int field, const Std::vector<TCharHolder> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<int> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<bool> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<float> &value, TSendEventEnum event);
+	bool SetValue(int field, const Std::vector<TTextLanguage> &value, TSendEventEnum event);
 	/** Replaces a link-list field by the objects of the list. */
 	bool SetValue(int field, const TVList &objects, bool notify);
 
@@ -208,31 +206,31 @@ public:
 	/** Whether a link or link-list field points to `other`. */
 	bool IsLinked(int field, const TVisionaireObject *other) const;
 
-	void CopyContent(const TVisionaireObject *source, bool copyParents, std::vector<int> *skip);
+	void CopyContent(const TVisionaireObject *source, bool copyParents, Std::vector<int> *skip);
 	unsigned long GetSizeMemory(bool deep, bool unused) const;
 	unsigned long GetLinksSizeMemory(int field) const;
 
 	void RegisterEventHandler(TEventHandlerInterface *handler, TEventEnum event);
 	void UnRegisterEventHandler(TEventHandlerInterface *handler);
 
-	void GetRects(int field, std::vector<wxRect> &out) const;
-	void GetPoints(int field, std::vector<wxPoint> &out) const;
-	void GetSprites(int field, std::vector<TSprite> &out) const;
-	void GetPaths(int field, std::vector<TCharHolder> &out) const;
-	void GetStrings(int field, std::vector<TCharHolder> &out) const;
-	void GetInts(int field, std::vector<int> &out) const;
-	void GetBools(int field, std::vector<bool> &out) const;
-	void GetFloats(int field, std::vector<float> &out) const;
-	void GetTextsCopy(int field, std::vector<TTextLanguage> &out) const;
+	void GetRects(int field, Std::vector<wxRect> &out) const;
+	void GetPoints(int field, Std::vector<wxPoint> &out) const;
+	void GetSprites(int field, Std::vector<TSprite> &out) const;
+	void GetPaths(int field, Std::vector<TCharHolder> &out) const;
+	void GetStrings(int field, Std::vector<TCharHolder> &out) const;
+	void GetInts(int field, Std::vector<int> &out) const;
+	void GetBools(int field, Std::vector<bool> &out) const;
+	void GetFloats(int field, Std::vector<float> &out) const;
+	void GetTextsCopy(int field, Std::vector<TTextLanguage> &out) const;
 
 	/** The objects linking to this one and the fields they do it through. */
-	void GetObjectsLinkedTo(TVList &out, std::vector<int> &fields) const;
+	void GetObjectsLinkedTo(TVList &out, Std::vector<int> &fields) const;
 	/** The objects hanging under this one (through its parent-link fields). */
 	void GetChildren(TVList &out) const;
 	/** The fields of this object that link to `other`, and for each whether
 	 *  it is a link list and whether it is a parent link. */
-	bool ContainsLinkTo(const TVisionaireObject &other, std::vector<int> &fields, std::vector<bool> &isList,
-	                    std::vector<bool> &isParent);
+	bool ContainsLinkTo(const TVisionaireObject &other, Std::vector<int> &fields, Std::vector<bool> &isList,
+	                    Std::vector<bool> &isParent);
 
 	/** The record, or null. */
 	TDataGroup *GetData() const {

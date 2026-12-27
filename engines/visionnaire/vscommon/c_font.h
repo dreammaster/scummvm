@@ -24,10 +24,9 @@
 
 // A font of the game, owned by TFontManager. It is one of three things
 
-#include <list>
-#include <map>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/event_handler.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/graphicslib/freetype_font.h"
@@ -46,7 +45,7 @@ public:
 
 /** One letter of a font of a picture (0x18 bytes in the map of the font). */
 struct TLetter {
-	wchar_t _char = 0;
+	uint32 _char = 0;
 	wxRect _rect;
 	signed char _advance = 0;
 	signed char _offsetX = 0;
@@ -73,32 +72,32 @@ public:
 	void CheckFreetypeFont();
 
 	/** How far the letter `c` moves the next one (the first letter of the font when there is none for `c`). */
-	int GetCharWidth(wchar_t c) const;
+	int GetCharWidth(uint32 c) const;
 	/** The spacing between the letter `previous` and `current`: the font's letter spacing, or minus the value of the kerning
 	 *  of the pair; a kerning that has `previous` alone takes the place of both. */
-	int GetCharSpacing(wchar_t current, wchar_t previous) const;
+	int GetCharSpacing(uint32 current, uint32 previous) const;
 	/** The height of a line with the spacing between lines. */
 	int GetLineHeight() const;
-	TLetter GetLetter(wchar_t c) const;
+	TLetter GetLetter(uint32 c) const;
 	/** The x where a text of the width `textWidth` starts if `x` is the point it is aligned to (see TextAlignmentEnum;
 	 *  `boxWidth` is the width of the box for the alignments 3 to 5). */
 	int GetTextStartPos(TextAlignmentEnum alignment, int x, int textWidth, int boxWidth);
 
 	void GetTextDimension(const wxString &text, wxPoint &outSize) const;
-	void GetTextDimension(const std::list<wxString> &lines, wxPoint &outSize) const;
+	void GetTextDimension(const Std::list<wxString> &lines, wxPoint &outSize) const;
 	/** Cuts `text` into lines of at most `maxWidth` (-1: only where the text has a new line), at the last space before. */
-	void SplitIntoLines(const wxString &text, std::list<wxString> &outLines, int maxWidth);
+	void SplitIntoLines(const wxString &text, Std::list<wxString> &outLines, int maxWidth);
 	/** SplitIntoLines() with the width of the font's line (kFontLineWidth) when the font breaks lines (kFontAutoLineBreak). */
-	void PerformAutoLineBreak(const wxString &text, std::list<wxString> &outLines);
+	void PerformAutoLineBreak(const wxString &text, Std::list<wxString> &outLines);
 	/** Draws `text` with `pos` as the point it is aligned to; `alpha` how opaque; `color` -1: the colour the font has. A font
 	 *  that stands for another passes it on, with its own colour. */
 	void PrintText(const wxString &text, TextAlignmentEnum alignment, const wxPoint &pos, float alpha, int color,
 	               GLCharBuffer *buffer);
 	/** Draws the lines (`lineWidths` are their widths, from GetTextDimension()), one below the other. With `wrap` (and the
 	 *  text matrix on) the text is moved inside the screen. */
-	void PrintTextLines(const std::list<wxString> &lines, const std::vector<int> &lineWidths,
+	void PrintTextLines(const Std::list<wxString> &lines, const Std::vector<int> &lineWidths,
 	                    TextAlignmentEnum alignment, const wxPoint &pos, float alpha, int color, bool wrap,
-	                    std::vector<GLCharBuffer *> *buffers);
+	                    Std::vector<GLCharBuffer *> *buffers);
 	/** Loads the picture of a font of a picture and puts its letters, with the transparent edges taken off, into one
 	 *  picture 512 pixels wide (an atlas); the letters get their place in it. Done once. */
 	void EnsureSpriteLoaded();
@@ -111,23 +110,23 @@ private:
 	void loadKerning(const TVisObjRef &font);
 	/** The spacing between two letters of a font of a picture (as SplitIntoLines() and GetTextDimension() have it: the
 	 *  pair first, then the previous letter alone). */
-	int spacingBetween(wchar_t current, wchar_t previous) const;
+	int spacingBetween(uint32 current, uint32 previous) const;
 	/** The width of `c` in a font of a picture. */
-	int letterAdvance(wchar_t c) const;
+	int letterAdvance(uint32 c) const;
 
 	TVisObjRef _font;
 	TFreetypeFont *_freetype;
 	TVisObjRef _base;
 	TVisObjRef _fontCopy;
 	TPictureIO _picture;
-	std::map<wchar_t, TLetter> _letters;
-	std::vector<wxRect> _letterRects;
-	std::vector<wxRect> _atlasRects;
+	Std::map<uint32, TLetter> _letters;   // (ordered: its first letter stands in for a missing one)
+	Std::vector<wxRect> _letterRects;
+	Std::vector<wxRect> _atlasRects;
 	//         of each letter in the texture here)
 	mutable int _letterSpacing;
 	int _lineHeight;
 	int _atlasHeight = 0;
-	std::map<int, int> _kerning;
+	Std::unordered_map<int, int> _kerning;
 	TFontManager *_manager;
 };
 

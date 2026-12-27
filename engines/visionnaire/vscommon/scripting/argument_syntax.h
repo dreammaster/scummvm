@@ -24,9 +24,8 @@
 
 // What a command of the scripts takes.
 
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/scripting/argument.h"
 
@@ -59,10 +58,10 @@ public:
 	int GetMinArgs() const {
 		return _minArgs;
 	}
-	const std::vector<TArgType> &GetArgTypes() const {
+	const Std::vector<TArgType> &GetArgTypes() const {
 		return _args;
 	}
-	const std::vector<TArgFlagSyntax> &GetFlags() const {
+	const Std::vector<TArgFlagSyntax> &GetFlags() const {
 		return _flags;
 	}
 	/** The oldest version of the editor that has the command (kept as it is given; nothing uses it). */
@@ -71,11 +70,11 @@ public:
 	}
 
 private:
-	std::vector<TArgType> _args;
+	Std::vector<TArgType> _args;
 	int _minArgs = 0;
-	std::vector<TArgFlagSyntax> _flags;
-	std::unordered_map<std::wstring, size_t> _byShortName;
-	std::unordered_map<std::wstring, size_t> _byLongName;
+	Std::vector<TArgFlagSyntax> _flags;
+	Std::unordered_map<Common::U32String, size_t> _byShortName;
+	Std::unordered_map<Common::U32String, size_t> _byLongName;
 	wxString _minVersion;
 };
 

@@ -25,8 +25,7 @@
 // The functions that the scripts call (getObject, startAction, startSound ...) are commands. A command is an
 // object of a class derived from TCommand that has its own Lua function
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/scripting/argument.h"
 #include "visionnaire/vscommon/scripting/argument_parser.h"
@@ -91,7 +90,7 @@ public:
 
 	/** The number of the last command done (-1 if none). */
 	int _lastDone = -1;
-	std::vector<TCommand *> _commands;
+	Std::vector<TCommand *> _commands;
 };
 
 /** The game whose commands run (InitCommands()) - a global of the original. */
@@ -130,7 +129,7 @@ int RunCommand(lua_State *state, const char *name) {
 		delete command;
 
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"No syntax defined for command %s", wxString(name).wc_str());
+			wxLog::logexpanded("No syntax defined for command %s", name);
 
 		return 0;
 	}

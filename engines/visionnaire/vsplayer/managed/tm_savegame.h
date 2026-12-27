@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_MANAGED_TM_SAVEGAME_H
 #define VISIONNAIRE_VSPLAYER_MANAGED_TM_SAVEGAME_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/vsplayer/managed/t_managed_object.h"
 #include "visionnaire/baselib/xml_writer.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -81,7 +80,7 @@ public:
 	bool SaveGame(const TBufferedProjectFileWriter &writer);
 	// The slot numbers of every savegame file on disk, ascending; false if
 	// there are none.
-	static bool GetExistingSaveGames(std::vector<int> &outSlots);
+	static bool GetExistingSaveGames(Std::vector<int> &outSlots);
 
 private:
 	static wxString s_strSaveGamePath;

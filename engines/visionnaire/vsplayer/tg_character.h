@@ -22,9 +22,8 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_CHARACTER_H
 #define VISIONNAIRE_VSPLAYER_TG_CHARACTER_H
 
-#include <list>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/datastruct/v_list.h"
@@ -123,7 +122,7 @@ public:
 		return _waySystem;
 	}
 	void SetInterfaces();
-	std::list<TGInterface *> GetInterfaces() const;
+	Std::list<TGInterface *> GetInterfaces() const;
 
 	// Walking.
 	/** Walks to `destination` (a way is searched; none found: stays where it is). */
@@ -207,15 +206,15 @@ public:
 	void AlignToObject(const TVisObjRef &object);
 
 protected:
-	std::list<TGInterface *> _interfaces;
-	std::vector<TGItem *> _items;
+	Std::list<TGInterface *> _interfaces;
+	Std::vector<TGItem *> _items;
 	wxRealPoint _realPosition;
 	int _state;
 	int _previousState;
 	int _directionIndex;
-	std::vector<int> _turnFrom;
-	std::vector<int> _turnTo;
-	std::vector<int> _walkDirections;
+	Std::vector<int> _turnFrom;
+	Std::vector<int> _turnTo;
+	Std::vector<int> _walkDirections;
 	TTimer _walkTimer;
 	wxFileName _walkingSound;
 	bool _hasWalkingSound;
@@ -227,18 +226,18 @@ protected:
 	bool _allowUnloadingOutfitAnimations;
 	TVList _walkAnimations;
 	TVList _talkAnimations;
-	std::vector<int> _talkDirections;
+	Std::vector<int> _talkDirections;
 	TVList _standAnimations;
-	std::vector<int> _standDirections;
+	Std::vector<int> _standDirections;
 	TVList _turnAnimations;
 	TTimer _randomTimer;
 	int _randomTime;
 	TTimer _followTimer;
 	int _followReach;
-	std::vector<TCharacterAnimEnum> _animKinds;
-	std::vector<SCommentSetEntries *> _commentSets;
+	Std::vector<TCharacterAnimEnum> _animKinds;
+	Std::vector<SCommentSetEntries *> _commentSets;
 	bool _hasWaySystem;
-	std::list<TSceneActionArea *> _activeAreas;
+	Std::list<TSceneActionArea *> _activeAreas;
 	int _lastWalkIndex;
 	int _lastWalkIndex2;
 	bool _harmonizeWalk;

@@ -24,14 +24,8 @@
 
 // The game's Lua.
 
-#include <string>
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
-// (ScummVM keeps the engines from using the C library's functions; this code uses the C++ library)
-#ifndef FORBIDDEN_SYMBOL_ALLOW_ALL
-	#define FORBIDDEN_SYMBOL_ALLOW_ALL
-#endif
 #include "visionnaire/vscommon/scripting/lua_api.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/vscommon/scripting/argument.h"
@@ -70,22 +64,22 @@ void LuaDoRef(int ref);
 
 /** Runs a piece of Lua. `chunkName` is how errors name it. What the code returns stays on the stack (except for a
  *  chunk with a name in the player's mode). */
-void LuaDoString(const std::string &code);
-void LuaDoString(const std::string &code, const std::string &chunkName);
+void LuaDoString(const Common::String &code);
+void LuaDoString(const Common::String &code, const Common::String &chunkName);
 
 /** (Night of the Rabbit) Runs a piece of text like LuaDoString() and keeps what it returns (one value) on the stack: the caller
  *  finds it with lua_gettop() above where it was; an error is logged and leaves nothing. */
-void LuaDoStringWithReturn(const std::string &code, const std::string &chunkName);
+void LuaDoStringWithReturn(const Common::String &code, const Common::String &chunkName);
 /** Calls the function `name` of the scripts with `arguments`; its return values go to `results`
  *  (they have their types already). False if the call fails or a result is not of its type. */
-bool LuaExecuteFunction(const std::string &name, std::vector<TArgument *> &arguments,
-                        std::vector<TArgument *> &results);
+bool LuaExecuteFunction(const Common::String &name, Std::vector<TArgument *> &arguments,
+                        Std::vector<TArgument *> &results);
 
 /** The same for a function in the Lua registry (a reference from luaL_ref); `name` is for the messages. */
-bool LuaExecuteFunction(int reference, const std::string &name, std::vector<TArgument *> &arguments,
-                        std::vector<TArgument *> &results);
+bool LuaExecuteFunction(int reference, const Common::String &name, Std::vector<TArgument *> &arguments,
+                        Std::vector<TArgument *> &results);
 /** Calls the function `handler` of the scripts with a data object. */
-bool LuaExecuteEventHandler(const std::string &handler, const TVisObjRef &object);
+bool LuaExecuteEventHandler(const Common::String &handler, const TVisObjRef &object);
 
 /** Adds the time since the last call to the profile of the Lua function that ran. */
 void profileClean();

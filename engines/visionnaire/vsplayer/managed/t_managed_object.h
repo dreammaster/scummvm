@@ -22,8 +22,9 @@
 #ifndef VISIONNAIRE_VSPLAYER_MANAGED_T_MANAGED_OBJECT_H
 #define VISIONNAIRE_VSPLAYER_MANAGED_T_MANAGED_OBJECT_H
 
-#include <algorithm>
-#include <vector>
+#include "common/algorithm.h"
+#include "common/std/vector.h"
+#include "common/util.h"
 
 #include "visionnaire/vsplayer/animation_game.h"
 #include "visionnaire/vsplayer/actions/tg_action_info.h"
@@ -51,7 +52,7 @@ int GetAngle(float dx, float dy);
 class TManagedObject : public TAnimationOwner {
 public:
 	/** The Lua function that draws the objects (registered by the script command registerHookFunction("renderObject", ...)). */
-	static std::string HookFunctionRender;
+	static Common::String HookFunctionRender;
 	TManagedObject() = default;
 	explicit TManagedObject(const TVisObjRef &objRef) : _objRef(objRef) {
 	}
@@ -127,7 +128,7 @@ public:
 	void AnimationStopped(TGAnimation *animation) override {
 		if (_currentAnimation == animation)
 			_currentAnimation = nullptr;
-		auto it = std::find(_animations.begin(), _animations.end(), animation);
+		auto it = Common::find(_animations.begin(), _animations.end(), animation);
 		if (it != _animations.end())
 			_animations.erase(it);
 	}
@@ -135,10 +136,10 @@ public:
 	// (Needs TGCharacter's full definition, so implemented in the .cpp.)
 	virtual void HandlePostExecution(TGEventInfo &info, const TGActionInfo &actionInfo);
 	// (Needs TGCharacter's/TTAction's full definitions, so implemented in the .cpp.)
-	virtual void ExecuteMatchingAction(TVList &candidates, std::vector<TypeActionExecution> &types,
+	virtual void ExecuteMatchingAction(TVList &candidates, Std::vector<TypeActionExecution> &types,
 	                                   const TGEventInfo &info, TGActionInfo &outAction);
 	// (Needs TGCharacter's full definition, so implemented in the .cpp.)
-	virtual void GetActionsToTest(TGEventInfo &info, std::vector<TypeActionExecution> &outTypes,
+	virtual void GetActionsToTest(TGEventInfo &info, Std::vector<TypeActionExecution> &outTypes,
 	                              TGActionInfo &outAction);
 	// Calls HandlePreExecution(), gets the candidates to test, optionally aligns the event's own character
 	// towards this object, then tries ExecuteMatchingAction() against this object's own action list.
@@ -214,7 +215,7 @@ public:
 	// Clamps target to [0,100], snapshots the current alpha as the fade's "from" value, and either arms a
 	// gradual fade (duration != 0, applied frame-by-frame via UpdateAlpha()) or.
 	void SetDestAlpha(int targetPercent, int durationMs) {
-		int clamped = std::max(std::min(targetPercent, 100), 0);
+		int clamped = MAX(MIN(targetPercent, 100), 0);
 		_alphaDurationMs = durationMs;
 		_alphaFrom = _alpha;
 		_alphaTarget = static_cast<float>(clamped) / 100.0f;
@@ -260,19 +261,17 @@ public:
 	}
 	// Floored at 0.
 	void DecreaseLifetime() {
-		_lifetime = std::max(_lifetime - 1, 0);
+		_lifetime = MAX(_lifetime - 1, 0);
 	}
 
 	// Rebuilds the hit-test polygon from a raw point list and refreshes the cached bounding rect from it; logs
 	// (not byte-exact, see CreatePolygonsFromPointList's own comment) when the point list couldn't be turned
 	// into a polygon.
-	void SetPolygon(std::vector<wxPoint> &points) {
+	void SetPolygon(Std::vector<wxPoint> &points) {
 		bool ok = CreatePolygonsFromPointList(points, _polygons);
-		if (!ok && wxLog::loglevel > 0) {
-			wxString fmt;
-			toUTF(&fmt, "Invalid polygon for object '%s' (id %d)");
-			wxLog::logexpanded(fmt.wc_str(), _objRef.GetNameWithParents(3).wc_str(), PackVisId(_objRef.GetId()));
-		}
+		if (!ok && wxLog::loglevel > 0)
+			wxLog::logexpanded("Invalid polygon for object '%s' (id %d)", _objRef.GetNameWithParents(3).mb_str().c_str(),
+			                   PackVisId(_objRef.GetId()));
 		_boundingRect = GetBoundingBox(_polygons);
 	}
 
@@ -288,7 +287,7 @@ public:
 			_currentAnimation = animation;
 			return;
 		}
-		if (std::find(_animations.begin(), _animations.end(), animation) == _animations.end())
+		if (Common::find(_animations.begin(), _animations.end(), animation) == _animations.end())
 			_animations.push_back(animation);
 	}
 
@@ -313,7 +312,7 @@ protected:
 
 	unsigned int _color = 0xFFFFFFFF;
 	int _lifetime = 0;
-	std::vector<TGAnimation *> _animations;
+	Std::vector<TGAnimation *> _animations;
 	TGText *_text = nullptr;
 	float _alpha = 1.0f;
 	float _alphaFrom = 0.0f;

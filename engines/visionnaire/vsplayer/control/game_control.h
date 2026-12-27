@@ -22,11 +22,12 @@
 #ifndef VISIONNAIRE_VSPLAYER_CONTROL_GAME_CONTROL_H
 #define VISIONNAIRE_VSPLAYER_CONTROL_GAME_CONTROL_H
 
-#include <list>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
+#include "common/std/utility.h"
+#include "common/std/vector.h"
+#include "common/str.h"
+#include "common/ustr.h"
 #include "visionnaire/stubs/sdl_stub.h"
 #include "visionnaire/vsplayer/t_console.h"
 #include "visionnaire/vsplayer/tg_character.h"
@@ -73,7 +74,7 @@ public:
 	TGCharacter *GetCharacter(const TVisObjRef &character);
 	TGCharacter *GetCharacterPointer(const TVisObjRef &character) const;
 	TGCharacter *GetCharacterPointerEx(const TVisObjRef &character) const;
-	std::vector<TGCharacter *> &GetAllCharacters();
+	Std::vector<TGCharacter *> &GetAllCharacters();
 	TGInterface *GetInterface(const TVisObjRef &interfaceObj) const;
 	TManagedObject *GetObject(const TVisObjRef &object) const;
 	TGObjectManager *GetObjectManager();
@@ -140,8 +141,8 @@ public:
 	void SetInterfaces();
 	void SetCharacterActiveCommand();
 	void ChangeCharacter(const TVisObjRef &character, bool immediate, const TVisObjRef &scene);
-	std::list<TGInterface *> GetActiveInterfaces() const;
-	std::list<TGInterface *> GetAllInterfaces() const;
+	Std::list<TGInterface *> GetActiveInterfaces() const;
+	Std::list<TGInterface *> GetAllInterfaces() const;
 	bool InitCharacters();
 	void InitGameActions();
 	bool Init();
@@ -149,13 +150,13 @@ public:
 	// resolved.
 	bool LoadAndInitGame(wxString &filePath, const wxString &extra, wxString language, bool isEditor);
 	bool ReplaceGame(wxFileName file, bool isEditor);
-	void HandleEngineEvent(const std::string &name, const std::string &arg);
+	void HandleEngineEvent(const Common::String &name, const Common::String &arg);
 	void HandleKeyEvent(TKeyboardMessageEnum msg, const wxString &key, int a, unsigned short b);
 	void HandleControllerAxis(SDL_GameControllerAxis axis, int value, int index);
 	void HandleControllerButtonRelease(SDL_ControllerButtonEvent button, int index);
 	void HandleControllerButtonHit(SDL_ControllerButtonEvent button, int index);
-	void PushEngineEvent(const std::string &name, const std::string &arg);
-	void SetDelay(double seconds, const std::string &name);
+	void PushEngineEvent(const Common::String &name, const Common::String &arg);
+	void SetDelay(double seconds, const Common::String &name);
 	void SetDelay(double seconds, int id);
 	void RegisterEventHandlerMainLoop(const wxString &name);
 	/** (Night of the Rabbit) The Lua function `name` is called when a character enters or leaves an action area. */
@@ -163,7 +164,7 @@ public:
 	bool UnregisterEventHandlerActionArea(const wxString &name);
 	/** The registered functions are called with "ENTER" (`enter`) or "LEAVE", the area and the character. */
 	void ActionAreaEvent(bool enter, TVisObjRef &area, TVisObjRef &character);
-	void GetWalkingSounds(std::vector<wxFileName> &outSounds);
+	void GetWalkingSounds(Std::vector<wxFileName> &outSounds);
 	void StartTween(const TVisObjTween &tween);
 	void LoadEventHandlers();
 	bool Load();
@@ -172,28 +173,28 @@ public:
 		return s_stopTime;
 	}
 	bool LoadGame(int slot);
-	void StartTween(const Tween &tween, const std::string &name);
+	void StartTween(const Tween &tween, const Common::String &name);
 
 protected:
 	TSceneControl _ownedSceneControl;
-	std::vector<Tween> _pendingTweens;
+	Std::vector<Tween> _pendingTweens;
 	// The real vector StartTween(const TVisObjTween&) operates on.
-	std::vector<TVisObjTween> _visObjTweens;
-	std::vector<std::string> _walkingSoundEventHandlers;
-	std::vector<std::pair<double, std::string>> _delaysByName;
-	std::vector<std::pair<double, int>> _delaysById;
+	Std::vector<TVisObjTween> _visObjTweens;
+	Std::vector<Common::String> _walkingSoundEventHandlers;
+	Std::vector<Std::pair<double, Common::String>> _delaysByName;
+	Std::vector<Std::pair<double, int>> _delaysById;
 	// Owning: ~TGameControl deletes every element.
-	std::vector<TGCharacter *> _characters;
-	// RegisterHookFunctionSceneMousePosition just assigns into a single wstring field via std::wstring::assign -
+	Std::vector<TGCharacter *> _characters;
+	// RegisterHookFunctionSceneMousePosition just assigns into a single string field -
 	// a plain "last registered hook name," not a map as first guessed.
-	std::wstring _sceneMousePositionHookName;
+	Common::U32String _sceneMousePositionHookName;
 	TGDialog _dialog;
 	TConsole _console;
 	TVisionaireGame *_visionaireGame = nullptr;
-	std::vector<SGameAction> _gameActions;
-	std::vector<std::wstring> _engineEventHandlerNamesMainLoop;
+	Std::vector<SGameAction> _gameActions;
+	Std::vector<Common::U32String> _engineEventHandlerNamesMainLoop;
 	/** The functions for the action area events; not saved with the other handlers. */
-	std::vector<std::wstring> _engineEventHandlerNamesActionArea;
+	Std::vector<Common::U32String> _engineEventHandlerNamesActionArea;
 	TGObjectManager _objectManager;
 	TGCharacter *_currentCharacter = nullptr;
 	wxFileName _gamePath;
@@ -207,11 +208,11 @@ protected:
 	TGCharacter *_previousCharacter = nullptr;
 	TGCharacter *_startingCharacter = nullptr;
 	TGCharacter *_lastInterfaceCharacter = nullptr;
-	std::unordered_map<int, TGCharacter *> _charactersByHash;
+	Std::unordered_map<int, TGCharacter *> _charactersByHash;
 	// Null when no text is currently displayed.
 	TGText *_currentText = nullptr;
-	std::list<TGText *> _activeTexts;
-	std::list<TGText *> _sceneTexts;
+	Std::list<TGText *> _activeTexts;
+	Std::list<TGText *> _sceneTexts;
 	wxPoint _savegameClickPos;
 	TVList _hoveredInterfaceObjects;
 	// Purpose beyond that isn't resolved.

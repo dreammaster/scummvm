@@ -25,8 +25,7 @@
 // The part of the sound engine that does not depend on how a sound is played: the list of the sounds
 // (TSoundItem), pausing, muting, stopping and asking them by id or by file, and the fades.
 
-#include <list>
-
+#include "common/std/list.h"
 #include "visionnaire/v503/t_sound_interface.h"
 #include "visionnaire/v503/t_sound_item.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -66,12 +65,12 @@ public:
 	void BusActivate(TVList *busses) override;
 	void BusValuesUpdate() override;
 	void FadeAll(int milliseconds, int percent) override;
-	void PrintSounds(std::list<wxString> &lines) const override;
+	void PrintSounds(Std::list<wxString> &lines) const override;
 
 	virtual bool SetStats(TSoundItem *item, int volume, int balance, TSoundTypeEnum type, bool loop, int offset) = 0;
 
 	/** The sounds. */
-	const std::list<TSoundItem *> &GetList() const {
+	const Std::list<TSoundItem *> &GetList() const {
 		return _items;
 	}
 
@@ -85,7 +84,7 @@ protected:
 	/** Stops the sound and lets it go. */
 	void DeleteSoundItem(TSoundItem *item);
 
-	std::list<TSoundItem *> _items;
+	Std::list<TSoundItem *> _items;
 	mutable wxCriticalSection _lock;
 };
 
