@@ -546,7 +546,7 @@ bool Sweep::Triangulate(SweepContext &tcx) {
 		return false;
 
 	FinalizationPolygon(tcx);
-	return true;
+	return !_error;
 }
 
 void Sweep::SweepPoints(SweepContext &tcx) {
@@ -564,8 +564,13 @@ void Sweep::FinalizationPolygon(SweepContext &tcx) {
 	Triangle *t = tcx.front()->head()->next->triangle;
 	Point *p = tcx.front()->head()->next->point;
 
-	while (!t->GetConstrainedEdgeCW(*p))
+	while (t && !t->GetConstrainedEdgeCW(*p))
 		t = t->NeighborCCW(*p);
+
+	if (!t) {
+		_error = "No interior triangle found";
+		return;
+	}
 
 	// collect the interior triangles bounded by constrained edges
 	tcx.MeshClean(*t);
