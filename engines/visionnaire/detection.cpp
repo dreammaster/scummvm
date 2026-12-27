@@ -38,8 +38,18 @@ const DebugChannelDef VisionnaireMetaEngineDetection::debugFlagList[] = {
 	DEBUG_CHANNEL_END
 };
 
+// The GOG releases for Linux have the game in data/noarch/game
+static const char *const directoryGlobs[] = {
+	"data",
+	"noarch",
+	"game",
+	nullptr
+};
+
 VisionnaireMetaEngineDetection::VisionnaireMetaEngineDetection() : AdvancedMetaEngineDetection(
 	Visionnaire::gameDescriptions, Visionnaire::visionnaireGames) {
+	_maxScanDepth = 4;
+	_directoryGlobs = directoryGlobs;
 }
 
 REGISTER_PLUGIN_STATIC(VISIONNAIRE_DETECTION, PLUGIN_TYPE_ENGINE_DETECTION, VisionnaireMetaEngineDetection);

@@ -52,7 +52,7 @@ const ADExtraGuiOptionsMap *VisionnaireMetaEngine::getAdvancedExtraGuiOptions() 
 	return Visionnaire::optionsList;
 }
 
-Common::Error VisionnaireMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
+Common::Error VisionnaireMetaEngine::createInstance(OSystem *syst, Engine **engine, const Visionnaire::VisionnaireGameDescription *desc) const {
 	*engine = new Visionnaire::VisionnaireEngine(syst, desc);
 	return Common::kNoError;
 }

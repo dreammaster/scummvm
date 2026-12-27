@@ -26,6 +26,7 @@
 
 #include <cstdio>
 
+#include "visionnaire/detection.h"
 #include "visionnaire/baselib/t_standard_paths.h"
 #include "visionnaire/graphicslib/vector3d.h"
 #include "visionnaire/stubs/sdl_stub.h"
@@ -37,20 +38,6 @@ class TMasterControl;
 
 extern SDL_Window *VSPlayerWindow;
 extern SDL_GLContext VSPlayerContext;
-
-/**
- * The engines whose behaviour this one codebase follows, oldest release first. The value of the game that is run
- * comes from the table of known games (detection_tables.h).
- */
-enum class EngineVersion {
-	k2009,     ///< 20 Jul 2009, MSVC 7.10: The Whispered World. Little endian container directory, keys from the MD5 of the UTF-16 password,
-	           ///< XML project with the names T<id> and the ids of 52 and up 48 less than in the later engines
-	k425,      ///< 4.2.5 / 1185 (2015): Deponia 2 and 3, The Whispered World Special Edition, Harvey's New Eyes
-	k501d2017, ///< 5.0.1 / 1189 built 2017 (-O0): Deponia 4
-	k501d2019, ///< 5.0.1 / 1189 built 8 Feb 2019: Deponia 1
-	k503,      ///< 5.0.3 / 1192: The Night of the Rabbit, Anna's Quest, Chains of Satinav
-	k53        ///< 5.3.x: Not Another Weekend, Nine Noir Lives, Dude, Where Is My Beer?
-};
 
 /** The engine whose behaviour is followed. */
 extern EngineVersion g_engineVersion;

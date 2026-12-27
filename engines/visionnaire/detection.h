@@ -34,15 +34,33 @@ enum VisionnaireDebugChannels {
 	kDebugScript,
 };
 
+/** The releases of the original engine whose behaviour differs, oldest first. */
+enum class EngineVersion {
+	k2009,     ///< The Whispered World
+	k425,      ///< 4.2.5: Deponia 2 and 3, The Whispered World Special Edition, Harvey's New Eyes
+	k501d2017, ///< 5.0.1 as built in 2017: Deponia 4
+	k501d2019, ///< 5.0.1 as built in 2019: Deponia 1, The Pillars of the Earth
+	k503,      ///< 5.0.3: The Night of the Rabbit, Anna's Quest, Chains of Satinav
+	k53        ///< 5.3.x: Not Another Weekend, Nine Noir Lives, Dude, Where Is My Beer?
+};
+
+struct VisionnaireGameDescription {
+	AD_GAME_DESCRIPTION_HELPERS(desc);
+
+	ADGameDescription desc;
+	EngineVersion engineVersion;
+	const char *archivePassword;
+};
+
 extern const PlainGameDescriptor visionnaireGames[];
 
-extern const ADGameDescription gameDescriptions[];
+extern const VisionnaireGameDescription gameDescriptions[];
 
 #define GAMEOPTION_ORIGINAL_SAVELOAD GUIO_GAMEOPTIONS1
 
 } // End of namespace Visionnaire
 
-class VisionnaireMetaEngineDetection : public AdvancedMetaEngineDetection<ADGameDescription> {
+class VisionnaireMetaEngineDetection : public AdvancedMetaEngineDetection<Visionnaire::VisionnaireGameDescription> {
 	static const DebugChannelDef debugFlagList[];
 
 public:

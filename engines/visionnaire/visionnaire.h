@@ -38,19 +38,18 @@
 
 namespace Visionnaire {
 
-struct VisionnaireGameDescription;
-
 class VisionnaireEngine : public Engine {
 private:
-	const ADGameDescription *_gameDescription;
+	const VisionnaireGameDescription *_gameDescription;
 	Common::RandomSource _randomSource;
 protected:
 	// Engine APIs
 	Common::Error run() override;
+	void initializePath(const Common::FSNode &gamePath) override;
 public:
 	Graphics::Screen *_screen = nullptr;
 public:
-	VisionnaireEngine(OSystem *syst, const ADGameDescription *gameDesc);
+	VisionnaireEngine(OSystem *syst, const VisionnaireGameDescription *gameDesc);
 	~VisionnaireEngine() override;
 
 	uint32 getFeatures() const;
@@ -59,6 +58,17 @@ public:
 	 * Returns the game Id
 	 */
 	Common::String getGameId() const;
+
+	EngineVersion getEngineVersion() const {
+		return _gameDescription->engineVersion;
+	}
+
+	/**
+	 * Returns the password that the game's archives are encrypted with
+	 */
+	const char *getArchivePassword() const {
+		return _gameDescription->archivePassword;
+	}
 
 	/**
 	 * Gets a random number

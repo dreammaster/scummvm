@@ -35,7 +35,7 @@ namespace Visionnaire {
 
 VisionnaireEngine *g_engine;
 
-VisionnaireEngine::VisionnaireEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
+VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescription *gameDesc) : Engine(syst),
 	_gameDescription(gameDesc), _randomSource("Visionnaire") {
 	g_engine = this;
 }
@@ -45,11 +45,16 @@ VisionnaireEngine::~VisionnaireEngine() {
 }
 
 uint32 VisionnaireEngine::getFeatures() const {
-	return _gameDescription->flags;
+	return _gameDescription->desc.flags;
 }
 
 Common::String VisionnaireEngine::getGameId() const {
-	return _gameDescription->gameId;
+	return _gameDescription->desc.gameId;
+}
+
+void VisionnaireEngine::initializePath(const Common::FSNode &gamePath) {
+	Engine::initializePath(gamePath);
+	SearchMan.addSubDirectoryMatching(gamePath, "data/noarch/game", 0, 4);
 }
 
 Common::Error VisionnaireEngine::run() {

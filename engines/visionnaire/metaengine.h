@@ -23,12 +23,13 @@
 #define VISIONNAIRE_METAENGINE_H
 
 #include "engines/advancedDetector.h"
+#include "visionnaire/detection.h"
 
-class VisionnaireMetaEngine : public AdvancedMetaEngine<ADGameDescription> {
+class VisionnaireMetaEngine : public AdvancedMetaEngine<Visionnaire::VisionnaireGameDescription> {
 public:
 	const char *getName() const override;
 
-	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
+	Common::Error createInstance(OSystem *syst, Engine **engine, const Visionnaire::VisionnaireGameDescription *desc) const override;
 
 	/**
 	 * Determine whether the engine supports the specified MetaEngine feature.
