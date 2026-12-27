@@ -22,14 +22,14 @@
 #ifndef VISIONNAIRE_BASELIB_BASE64_H
 #define VISIONNAIRE_BASELIB_BASE64_H
 
-#include <string>
+#include "common/str.h"
 
 namespace Visionnaire {
 
 /** The bytes of a base64 text (it ends at the first `=` or character that is not base64). */
-std::string base64_decode(const std::string &text);
+Common::String base64_decode(const Common::String &text);
 /** The base64 text of the bytes. */
-std::string base64_encode(const unsigned char *data, unsigned int length);
+Common::String base64_encode(const unsigned char *data, unsigned int length);
 
 } // End of namespace Visionnaire
 

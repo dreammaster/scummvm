@@ -25,10 +25,8 @@
 // A reader of Matroska files (EBML): the tracks and the index of the blocks of a movie, and the bytes of a block
 // on request.
 
-#include <cstdint>
-#include <fstream>
-#include <string>
-#include <vector>
+#include "common/std/vector.h"
+#include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
 
@@ -43,11 +41,11 @@ public:
 	struct Track {
 		int _number = 0;
 		int _type = 0;
-		std::string _codecId;          ///< "V_VP8", "A_VORBIS", "S_TEXT/ASS" ...
-		std::string _language;         ///< "ger", "fre" ... ("eng" when the file does not say)
-		std::string _name;
+		Common::String _codecId;          ///< "V_VP8", "A_VORBIS", "S_TEXT/ASS" ...
+		Common::String _language;         ///< "ger", "fre" ... ("eng" when the file does not say)
+		Common::String _name;
 		bool _isDefault = true;
-		std::vector<uint8_t> _codecPrivate;
+		Std::vector<uint8> _codecPrivate;
 		int _width = 0;                ///< of a video track
 		int _height = 0;
 		double _sampleRate = 0.0;      ///< of an audio track
@@ -62,7 +60,7 @@ public:
 		long long _durationMs = 0;     ///< 0 when the file does not say
 		bool _keyFrame = false;
 		long long _offset = 0;         ///< of the data in the file
-		uint32_t _size = 0;
+		uint32 _size = 0;
 	};
 
 	TMatroskaFile() = default;
@@ -70,43 +68,43 @@ public:
 	TMatroskaFile &operator=(const TMatroskaFile &) = delete;
 
 	/** Opens the file and reads the tracks and the headers of the blocks. False when it is not a Matroska file. */
-	bool Open(const std::string &path);
+	bool Open(const Common::String &path);
 	void Close();
 
-	const std::vector<Track> &GetTracks() const {
+	const Std::vector<Track> &GetTracks() const {
 		return _tracks;
 	}
-	const std::vector<Block> &GetBlocks() const {
+	const Std::vector<Block> &GetBlocks() const {
 		return _blocks;
 	}
 	/** The first track of a type (null if there is none). */
 	const Track *FindTrack(int type) const;
 	/** The track of a type whose language is `language` (the first one if it is empty or there is none like it). */
-	const Track *FindTrackByLanguage(int type, const std::string &language) const;
+	const Track *FindTrackByLanguage(int type, const Common::String &language) const;
 	/** The length of the movie in milliseconds (the one the file says, or the end of its last block). */
 	long long GetDurationMs() const {
 		return _durationMs;
 	}
 	/** Reads the data of a block. */
-	bool ReadBlock(const Block &block, std::vector<uint8_t> &data);
+	bool ReadBlock(const Block &block, Std::vector<uint8> &data);
 
 private:
 	bool openOgg();   // matroska_ogg.cpp
-	uint64_t readId(long long &pos);
+	uint64 readId(long long &pos);
 	long long readSize(long long &pos, bool &unknown);
 	void parseTracks(long long pos, long long end);
 	void parseTrackEntry(long long pos, long long end);
 	long long parseClusterEnd(long long pos, long long end, bool unknownSize);
 	void addBlock(long long pos, long long size, long long clusterTime, long long durationTicks, bool group, bool referenced);
-	uint64_t readUnsigned(long long pos, long long size);
+	uint64 readUnsigned(long long pos, long long size);
 
-	std::ifstream _file;
+	wxFile _file;
 	long long _fileSize = 0;
 	long long _timecodeScale = 1000000;
 	long long _durationMs = 0;
-	std::vector<Track> _tracks;
-	std::vector<Block> _blocks;
-	std::vector<uint8_t> _store;   ///< an Ogg file: the file (the blocks' offsets are in it) and, after it, the packets that were split in pages
+	Std::vector<Track> _tracks;
+	Std::vector<Block> _blocks;
+	Std::vector<uint8> _store;   ///< an Ogg file: the file (the blocks' offsets are in it) and, after it, the packets that were split in pages
 };
 
 } // End of namespace Visionnaire

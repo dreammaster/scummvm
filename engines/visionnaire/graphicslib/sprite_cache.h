@@ -25,10 +25,8 @@
 // The cache of the sprites (the textures of the pictures) that the graphics backend keeps, in the base class
 // TGraphicsInterface.
 
-#include <deque>
-#include <list>
-#include <map>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -51,7 +49,7 @@ public:
 	int GetUsedSize();
 	int GetUnusedSize();
 	/** The text lines of the debugger's "cache contents". */
-	void PrintCacheContents(std::list<wxString> &lines);
+	void PrintCacheContents(Std::list<wxString> &lines);
 	/** Takes the sprite out (it is let go of; at 0 references the backend frees it). */
 	bool RemoveFromCache(const wxString &name);
 	/** Throws out the oldest unused sprites when they take more than the cache; true if it did. */
@@ -67,13 +65,13 @@ private:
 			return a.CmpNoCase(b) < 0;
 		}
 	};
-	typedef std::map<wxString, TSpriteHandle *, PathLess> Map;
+	typedef Std::map<wxString, TSpriteHandle *, PathLess> Map;
 
 	void removeEntry(Map::iterator entry);
-	void eraseFromQueue(Map::iterator entry);
+	void eraseFromQueue(const wxString &name);
 
 	Map _sprites;
-	std::deque<Map::iterator> _queue;
+	Std::list<wxString> _queue;   ///< the names, newest first (iterators of the map do not last)
 	long long _usedSize = 0;
 	long long _cacheSize = 0x2800000;
 	long long _cacheLimitFifo = 0x1E00000;

@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_PARTICLE_SYSTEM_H
 #define VISIONNAIRE_GRAPHICSLIB_PARTICLE_SYSTEM_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/sort.h"
 #include "visionnaire/graphicslib/vector3d.h"
 
@@ -68,7 +67,7 @@ public:
 	bool IncTime();
 	/** The ranks of the particles, the farthest from the viewer first (z, smallest first); a rank is the index times the
 	 *  stride of `_particles`. */
-	const uint32_t *GetSorterIndices();
+	const uint32 *GetSorterIndices();
 	int Update() {
 		return 0;
 	}
@@ -140,8 +139,8 @@ public:
 	void SetWindowSize(int width, int height);
 	TVector3D GetWindowSize() const;
 
-	std::vector<TParticleEmitter *> _emitters;
-	std::vector<TPictureIO *> _textures;
+	Std::vector<TParticleEmitter *> _emitters;
+	Std::vector<TPictureIO *> _textures;
 	float _scrollX = 0.0f;
 	float _scrollY = 0.0f;
 	float _cameraZ = -3.0f;

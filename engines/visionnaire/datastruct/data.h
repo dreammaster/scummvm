@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_DATA_H
 #define VISIONNAIRE_DATASTRUCT_DATA_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/datastruct/t_sprite.h"
@@ -48,16 +47,16 @@ wxRect &GetRefRect(const void *value);
 wxPoint &GetRefPoint(const void *value);
 TSprite &GetRefSprite(const void *value);
 TLink &GetRefLink(const void *value);
-std::vector<TLink> &GetRefLinks(const void *value);
-std::vector<wxRect> &GetRefVRect(const void *value);
-std::vector<wxPoint> &GetRefVPoint(const void *value);
-std::vector<TCharHolder> &GetRefVPath(const void *value);
-std::vector<int> &GetRefVInt(const void *value);
-std::vector<float> &GetRefVFloat(const void *value);
-std::vector<bool> &GetRefVBool(const void *value);
-std::vector<TCharHolder> &GetRefVString(const void *value);
-std::vector<TSprite> &GetRefVSprite(const void *value);
-std::vector<TTextLanguage> &GetRefVText(const void *value);
+Std::vector<TLink> &GetRefLinks(const void *value);
+Std::vector<wxRect> &GetRefVRect(const void *value);
+Std::vector<wxPoint> &GetRefVPoint(const void *value);
+Std::vector<TCharHolder> &GetRefVPath(const void *value);
+Std::vector<int> &GetRefVInt(const void *value);
+Std::vector<float> &GetRefVFloat(const void *value);
+Std::vector<bool> &GetRefVBool(const void *value);
+Std::vector<TCharHolder> &GetRefVString(const void *value);
+Std::vector<TSprite> &GetRefVSprite(const void *value);
+Std::vector<TTextLanguage> &GetRefVText(const void *value);
 
 class TData {
 public:

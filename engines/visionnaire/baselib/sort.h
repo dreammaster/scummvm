@@ -22,7 +22,7 @@
 #ifndef VISIONNAIRE_BASELIB_SORT_H
 #define VISIONNAIRE_BASELIB_SORT_H
 
-#include <stdint.h>
+#include "common/scummsys.h"
 
 namespace Visionnaire {
 
@@ -41,7 +41,7 @@ public:
 	bool Sort(const float *input, unsigned count);
 
 	/** The ranks of the last sort. */
-	const uint32_t *GetRanks() const {
+	const uint32 *GetRanks() const {
 		return _ranks;
 	}
 
@@ -49,10 +49,10 @@ private:
 	unsigned _size;
 	unsigned _currentSize;
 	unsigned _stride;
-	uint32_t *_ranks;
-	uint32_t *_ranks2;
-	uint32_t _histogram[4][256];
-	uint32_t _offset[256];
+	uint32 *_ranks;
+	uint32 *_ranks2;
+	uint32 _histogram[4][256];
+	uint32 _offset[256];
 };
 
 } // End of namespace Visionnaire

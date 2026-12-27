@@ -27,6 +27,8 @@
 
 namespace Visionnaire {
 
+typedef double (*EasingFunction)(double);
+
 struct Easing {
 	static double BackIn(double t);
 	static double BackOut(double t);

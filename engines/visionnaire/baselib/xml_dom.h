@@ -25,28 +25,28 @@
 // A small XML document, standing in for rapidxml (the third-party library the original's TXMLProjectReader
 // parses with, rapidxml::xml_document<char>::parse<0>).
 
-#include <memory>
-#include <string>
-#include <vector>
+#include "common/std/vector.h"
+#include "common/str.h"
+#include "common/ptr.h"
 
 namespace Visionnaire {
 
 struct XmlAttribute {
-	std::string name;
-	std::string value;
+	Common::String name;
+	Common::String value;
 	XmlAttribute *next = nullptr;
 };
 
 struct XmlNode {
-	std::string name;       ///< empty for a data node
-	std::string value;      ///< the text of a data node
+	Common::String name;       ///< empty for a data node
+	Common::String value;      ///< the text of a data node
 	size_t namePos = 0;     ///< where the name starts in the text that was parsed (for the progress of the load)
 	bool isData = false;
 	XmlNode *firstChild = nullptr;
 	XmlNode *next = nullptr;
 	XmlAttribute *firstAttribute = nullptr;
 
-	std::vector<std::unique_ptr<XmlAttribute>> attributes;
+	Std::vector<Common::SharedPtr<XmlAttribute> > attributes;
 };
 
 struct XmlParseError {
@@ -67,7 +67,7 @@ public:
 private:
 	friend class XmlParser;
 
-	std::vector<std::unique_ptr<XmlNode>> _nodes;
+	Std::vector<Common::SharedPtr<XmlNode> > _nodes;
 	XmlNode *_firstNode = nullptr;
 };
 

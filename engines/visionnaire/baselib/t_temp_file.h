@@ -22,9 +22,7 @@
 #ifndef VISIONNAIRE_BASELIB_T_TEMP_FILE_H
 #define VISIONNAIRE_BASELIB_T_TEMP_FILE_H
 
-#include <string>
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -39,7 +37,7 @@ public:
 	static void DeleteTempFiles();
 
 private:
-	static std::vector<std::wstring> s_tempFiles;
+	static Std::vector<Common::U32String> s_tempFiles;
 };
 
 } // End of namespace Visionnaire

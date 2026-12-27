@@ -25,10 +25,8 @@
 // TFreetypeFont: a TrueType or OpenType font made with FreeType, as TCFont uses it for the fonts of the game
 // that have a font file (Chinese, Korean and Arabic).
 
-#include <map>
-#include <string>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 struct FT_FaceRec_;
@@ -66,13 +64,13 @@ public:
 	/** The glyph for a code point (made when it is not there yet). */
 	Character *GetChar(unsigned int code);
 	/** The width in pixels of a UTF-8 string. */
-	int StringLength(const std::string &utf8);
+	int StringLength(const Common::String &utf8);
 	/** Called every frame: starts a new glyph texture when the one in use is full (the sprites of the glyphs have no such limit). */
 	void CheckFillRate();
 
 	/** Draws `utf8` at (`x`, `y`), `scale` times as big (the top of the line is `y`). `firstLetter` and `lastLetter` (the
 	 *  game passes -1 for both) are the first and the last character to draw. `buffer` and `flag` are for the GL batches. */
-	void RenderString(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
+	void RenderString(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
 	                  GLCharBuffer *buffer, bool flag);
 
 	int _lineHeight = 30;
@@ -106,10 +104,10 @@ private:
 	/** The glyph of an index of the face (the character itself in the 2017 build), made and kept. */
 	Character *glyph(unsigned int index);
 	/** Put the glyphs of the string in `placed`: shaped with HarfBuzz (2019 build), or one character after the other (2017 build). */
-	void layoutShaped(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
-	                  std::vector<Placed> &placed);
-	void layoutPlain(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
-	                 std::vector<Placed> &placed);
+	void layoutShaped(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
+	                  Std::vector<Placed> &placed);
+	void layoutPlain(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
+	                 Std::vector<Placed> &placed);
 	/** The width of a character as the strings count it (the space and the tab are the font's own). */
 	int advanceOf(unsigned int code);
 	void clear();
@@ -131,7 +129,7 @@ private:
 	Character _space;          // the space and the tab have no glyph: only an advance
 	Character _tab;
 	Character _unknown;
-	std::map<unsigned int, Character> _glyphs;
+	Std::unordered_map<unsigned int, Character> _glyphs;   // (pointers to its values must stay valid)
 };
 
 } // End of namespace Visionnaire

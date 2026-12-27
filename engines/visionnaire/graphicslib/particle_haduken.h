@@ -22,10 +22,8 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_PARTICLE_HADUKEN_H
 #define VISIONNAIRE_GRAPHICSLIB_PARTICLE_HADUKEN_H
 
-#include <stdint.h>
-
-#include <string>
-#include <vector>
+#include "common/std/vector.h"
+#include "common/str.h"
 
 namespace Visionnaire {
 
@@ -38,21 +36,21 @@ struct vec2 {
 };
 
 /**
- * xorshift64* on `_state` (rand()), `_state` made from a seed with the 64-bit integer hash of Thomas Wang. The
+ * xorshift64* on `_state` (next()), `_state` made from a seed with the 64-bit integer hash of Thomas Wang. The
  * one that all of the emitters use is the global `generator`.
  */
 class RandomGenerator {
 public:
-	typedef uint64_t Seed;
+	typedef uint64 Seed;
 
 	RandomGenerator();
 
 	void setSeed(Seed seed);
 	/** The next 64 random bits. */
-	uint64_t rand();
+	uint64 next();
 
 	Seed _seed;
-	uint64_t _state;
+	uint64 _state;
 	double _spare;
 };
 
@@ -68,21 +66,21 @@ public:
 	 *  line of the first two points is followed backwards. After the last point it is the last value. */
 	float eval(float time) const;
 	/** `values` is time, value, time, value ... */
-	void ParseFloatArray(const std::vector<float> &values);
+	void ParseFloatArray(const Std::vector<float> &values);
 
-	std::vector<float> _values;
-	std::vector<float> _times;
+	Std::vector<float> _values;
+	Std::vector<float> _times;
 };
 
 /** The same with a colour (0xBBGGRR) at the times; the channels are mixed on their own. */
 class ColorCurveEvaluater {
 public:
-	uint32_t eval(float time) const;
+	uint32 eval(float time) const;
 	/** `values` is time, colour, time, colour ... (colours as numbers) */
-	void ParseFloatArray(const std::vector<float> &values);
+	void ParseFloatArray(const Std::vector<float> &values);
 
-	std::vector<float> _times;
-	std::vector<uint32_t> _colors;
+	Std::vector<float> _times;
+	Std::vector<uint32> _colors;
 };
 
 /** Points in a plane. */
@@ -90,8 +88,8 @@ class PointCurveEvaluater {
 public:
 	vec2 eval(float time) const;
 
-	std::vector<float> _times;
-	std::vector<vec2> _points;
+	Std::vector<float> _times;
+	Std::vector<vec2> _points;
 };
 
 /** A pair of curves: `eval(time, mix)` is the lower one at `time` times (1 - mix) plus the upper one times `mix`. */
@@ -100,7 +98,7 @@ public:
 	float eval(float time, float mix) const;
 	/** An odd number of values has -10000 between the array of the lower curve and the array of the upper one, an even
 	 *  number is cut in two. Each of them is time, value, time, value ... */
-	void ParseFloatArray(const std::vector<float> &values);
+	void ParseFloatArray(const Std::vector<float> &values);
 
 	FloatCurveEvaluater _min;
 	FloatCurveEvaluater _max;
@@ -113,10 +111,10 @@ struct Particle {
 	float _size = 0.0f;
 	float _rotation = 0.0f;
 	float _alpha = 0.0f;
-	uint8_t _r = 0;
-	uint8_t _g = 0;
-	uint8_t _b = 0;
-	uint8_t _pad17 = 0;
+	uint8 _r = 0;
+	uint8 _g = 0;
+	uint8 _b = 0;
+	uint8 _pad17 = 0;
 	float _age = 0.0f;
 	float _life = 0.0f;
 	float _frameTime = 0.0f;
@@ -129,7 +127,7 @@ struct Particle {
 	float _baseSize = 0.0f;
 	float _visibility = 0.0f;
 	float _pad44 = 0.0f;
-	int64_t _frame = 0;
+	int64 _frame = 0;
 };
 
 /** The picture of a particle in the texture of its container (0x24 bytes): where it is, in parts of the texture. */
@@ -245,18 +243,18 @@ public:
 		float _y;
 	};
 
-	std::vector<Point> _points;
-	std::vector<uint32_t> _colors;
+	Std::vector<Point> _points;
+	Std::vector<uint32> _colors;
 	int _width = 0;
 	int _height = 0;
 	int _imageType = 0;
-	std::string _path;
+	Common::String _path;
 };
 
 /** The value on the way from `a` to `b` when `f` (0 to 1) of it is gone. */
 float EaseLinear(float f, float a, float b);
 vec2 EaseLinear(float f, vec2 a, vec2 b);
-uint32_t EaseLinearColor(float f, uint32_t a, uint32_t b);
+uint32 EaseLinearColor(float f, uint32 a, uint32 b);
 
 class ParticleContainer {
 public:
@@ -276,11 +274,11 @@ public:
 	int _warmup = 0;
 	float _unknown10 = 1.0f;
 	Emitter *_emitter = nullptr;
-	std::vector<Particle> _particles;
-	std::vector<ParticleSprite> _sprites;
-	std::vector<ParticleContainer> _children;
-	std::vector<float> _vertices;
-	std::vector<std::string> _images;
+	Std::vector<Particle> _particles;
+	Std::vector<ParticleSprite> _sprites;
+	Std::vector<ParticleContainer> _children;
+	Std::vector<float> _vertices;
+	Std::vector<Common::String> _images;
 	TPictureIO *_picture = nullptr;
 	TSubSysTexture *_texture = nullptr;
 	bool _imageRandom = false;

@@ -25,8 +25,8 @@
 // Constrained Delaunay triangulation for the way system, a version of the poly2tri library
 // (https://github.com/jhasse/poly2tri, BSD 3-clause licence).
 
-#include <list>
-#include <vector>
+#include "common/std/list.h"
+#include "common/std/vector.h"
 
 namespace Visionnaire {
 
@@ -38,7 +38,7 @@ struct Point {
 	double x, y;
 
 	/** The edges that end in this point (the edges are owned by the context). */
-	std::vector<Edge *> edgeList;
+	Std::vector<Edge *> edgeList;
 
 	Point() : x(0.0), y(0.0) {
 	}
@@ -159,7 +159,7 @@ private:
 
 class SweepContext {
 public:
-	explicit SweepContext(std::vector<Point *> polyline);
+	explicit SweepContext(Std::vector<Point *> polyline);
 	~SweepContext();
 
 	/** What the current edge event works on (the edge and its direction). */
@@ -179,7 +179,7 @@ public:
 	EdgeEventState edgeEvent;
 	Basin basin;
 
-	void AddHole(std::vector<Point *> polyline);
+	void AddHole(Std::vector<Point *> polyline);
 	void AddPoint(Point *point);
 	AdvancingFront *front() {
 		return _front;
@@ -188,11 +188,11 @@ public:
 		return (int)_points.size();
 	}
 	Point *GetPoint(const int &index);
-	std::vector<Triangle *> GetTriangles();
-	std::list<Triangle *> GetMap();
+	Std::vector<Triangle *> GetTriangles();
+	Std::list<Triangle *> GetMap();
 
 	void InitTriangulation();
-	void CreateAdvancingFront(std::vector<Node *> nodes);
+	void CreateAdvancingFront(Std::vector<Node *> nodes);
 	void AddToMap(Triangle *triangle);
 	Node &LocateNode(Point &point);
 	void RemoveNode(Node *node);
@@ -201,12 +201,12 @@ public:
 	void MeshClean(Triangle &triangle);
 
 private:
-	void InitEdges(std::vector<Point *> polyline);
+	void InitEdges(Std::vector<Point *> polyline);
 
-	std::vector<Edge *> _edgeList;
-	std::vector<Triangle *> _triangles;
-	std::list<Triangle *> _map;
-	std::vector<Point *> _points;
+	Std::vector<Edge *> _edgeList;
+	Std::vector<Triangle *> _triangles;
+	Std::list<Triangle *> _map;
+	Std::vector<Point *> _points;
 	AdvancingFront *_front;
 	Point *_head;
 	Point *_tail;
@@ -251,20 +251,20 @@ private:
 	Point &NextFlipPoint(Point &ep, Point &eq, Triangle &ot, Point &op);
 	void FlipScanEdgeEvent(SweepContext &tcx, Point &ep, Point &eq, Triangle &flipTriangle, Triangle &t, Point &p);
 
-	std::vector<Node *> _nodes;
+	Std::vector<Node *> _nodes;
 };
 
 /** The constrained Delaunay triangulation of a polygon (and its holes). */
 class CDT {
 public:
-	explicit CDT(std::vector<Point *> polyline);
+	explicit CDT(Std::vector<Point *> polyline);
 	~CDT();
 
-	void AddHole(std::vector<Point *> polyline);
+	void AddHole(Std::vector<Point *> polyline);
 	void AddPoint(Point *point);
 	void Triangulate();
-	std::vector<Triangle *> GetTriangles();
-	std::list<Triangle *> GetMap();
+	Std::vector<Triangle *> GetTriangles();
+	Std::list<Triangle *> GetMap();
 
 private:
 	SweepContext *_sweepContext;

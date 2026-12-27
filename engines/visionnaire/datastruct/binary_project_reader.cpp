@@ -50,7 +50,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 static const int kProjectMarker = 0x06054AB6;
 
 TMemoryBuffer membuf;
-unsigned long offset = 0;
+static unsigned long offset = 0;
 bool g_binaryReadOverrun = false;
 float X_LoadProgress = 0.0f;
 
@@ -107,29 +107,29 @@ bool make_structure(bin_structure &out) {
 	return true;
 }
 
-void load(int &value, std::FILE * /*file*/) {
+void load(int &value) {
 	value = readInt();
 }
 
 // Only skips 8 bytes, the value is left alone.
-void load(long & /*value*/, std::FILE * /*file*/) {
+void load(long & /*value*/) {
 	offset += 8;
 }
 
-void load(bool &value, std::FILE * /*file*/) {
+void load(bool &value) {
 	value = readByte() != 0;
 }
 
-void load(char &value, std::FILE * /*file*/) {
+void load(char &value) {
 	value = (char)readByte();
 }
 
-void load(float &value, std::FILE * /*file*/) {
+void load(float &value) {
 	readBytes(&value, 4);
 }
 
 // Int length, then that many bytes (the length includes the terminator).
-void load(TCharHolder &value, std::FILE * /*file*/) {
+void load(TCharHolder &value) {
 	long length = readInt();
 	if (length < 0 || offset + length > membuf.GetLen()) {
 		g_binaryReadOverrun = true;
@@ -142,12 +142,12 @@ void load(TCharHolder &value, std::FILE * /*file*/) {
 		readBytes(const_cast<char *>(value.mb_str()), length);
 }
 
-void load(wxPoint &value, std::FILE * /*file*/) {
+void load(wxPoint &value) {
 	value.x = readInt();
 	value.y = readInt();
 }
 
-void load(wxRect &value, std::FILE * /*file*/) {
+void load(wxRect &value) {
 	value.x = readInt();
 	value.y = readInt();
 	value.width = readInt();
@@ -155,10 +155,10 @@ void load(wxRect &value, std::FILE * /*file*/) {
 }
 
 // path, pause, name, position, then the transparency mode and colour.
-void load(TSprite &value, std::FILE *file) {
-	load(value.GetPathNonConst(), file);
+void load(TSprite &value) {
+	load(value.GetPathNonConst());
 	int pause = readInt();
-	load(value.GetNameNonConst(), file);
+	load(value.GetNameNonConst());
 
 	wxPoint position;
 	position.x = readInt();
@@ -173,7 +173,7 @@ void load(TSprite &value, std::FILE *file) {
 
 // id, table, then the two flag bytes (the first is the "any" flag, the second the "parent" flag); `field` is the
 // description of the field the link is stored in.
-void load(TLink &value, int field, std::FILE * /*file*/) {
+void load(TLink &value, int field) {
 	int id = readInt();
 	int table = readInt();
 	bool any = readByte() != 0;
@@ -193,61 +193,61 @@ static unsigned long readCount() {
 	return (unsigned long)count;
 }
 
-void load(std::vector<TLink> &values, int field, std::FILE *file) {
+void load(std::vector<TLink> &values, int field) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], field, file);
+		load(values[i], field);
 }
 
-void load(std::vector<wxRect> &values, std::FILE *file) {
+void load(std::vector<wxRect> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
-void load(std::vector<wxPoint> &values, std::FILE *file) {
+void load(std::vector<wxPoint> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
-void load(std::vector<TSprite> &values, std::FILE *file) {
+void load(std::vector<TSprite> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
-void load(std::vector<TCharHolder> &values, std::FILE *file) {
+void load(std::vector<TCharHolder> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
-void load(std::vector<float> &values, std::FILE *file) {
+void load(std::vector<float> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
-void load(std::vector<bool> &values, std::FILE * /*file*/) {
+void load(std::vector<bool> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -256,30 +256,30 @@ void load(std::vector<bool> &values, std::FILE * /*file*/) {
 		values[i] = readByte() != 0;
 }
 
-void load(std::vector<int> &values, std::FILE *file) {
+void load(std::vector<int> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++)
-		load(values[i], file);
+		load(values[i]);
 }
 
 // text, audio file, language id.
-void load(std::vector<TTextLanguage> &values, std::FILE *file) {
+void load(std::vector<TTextLanguage> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
 	values.resize(count);
 	for (unsigned long i = 0; i < count; i++) {
-		load(values[i].text, file);
-		load(values[i].audioFile, file);
+		load(values[i].text);
+		load(values[i].audioFile);
 		values[i].languageId = readInt();
 	}
 }
 
 // A switch over the 19 kinds; kind 5 (and anything above 18) is asserted against.
-void loadObject(std::FILE *file, void *data, int type, int field) {
+void loadObject(void *data, int type, int field) {
 	switch (type) {
 	case 0:
 		GetRefBool(data) = readByte() != 0;
@@ -288,55 +288,55 @@ void loadObject(std::FILE *file, void *data, int type, int field) {
 		GetRefInt(data) = readInt();
 		break;
 	case 2:
-		load(GetRefString(data), file);
+		load(GetRefString(data));
 		break;
 	case 3:
-		load(GetRefPath(data), file);
+		load(GetRefPath(data));
 		break;
 	case 4:
 		readBytes(&GetRefFloat(data), 4);
 		break;
 	case 6:
-		load(GetRefVRect(data), file);
+		load(GetRefVRect(data));
 		break;
 	case 7:
-		load(GetRefVSprite(data), file);
+		load(GetRefVSprite(data));
 		break;
 	case 8:
-		load(GetRefVPoint(data), file);
+		load(GetRefVPoint(data));
 		break;
 	case 9:
-		load(GetRefVString(data), file);
+		load(GetRefVString(data));
 		break;
 	case 10:
-		load(GetRefVInt(data), file);
+		load(GetRefVInt(data));
 		break;
 	case 11:
-		load(GetRefVPath(data), file);
+		load(GetRefVPath(data));
 		break;
 	case 12:
-		load(GetRefVFloat(data), file);
+		load(GetRefVFloat(data));
 		break;
 	case 20:
-		load(GetRefVBool(data), file);
+		load(GetRefVBool(data));
 		break;
 	case 13:
-		load(GetRefPoint(data), file);
+		load(GetRefPoint(data));
 		break;
 	case 14:
-		load(GetRefRect(data), file);
+		load(GetRefRect(data));
 		break;
 	case 15:
-		load(GetRefSprite(data), file);
+		load(GetRefSprite(data));
 		break;
 	case 16:
-		load(GetRefLink(data), field, file);
+		load(GetRefLink(data), field);
 		break;
 	case 17:
-		load(GetRefLinks(data), field, file);
+		load(GetRefLinks(data), field);
 		break;
 	case 18:
-		load(GetRefVText(data), file);
+		load(GetRefVText(data));
 		break;
 	default:
 		x_assert(false, "false", kSourceFile, 0x24F);
@@ -417,7 +417,7 @@ static void loadFields(TVisionaire *visionaire, TVisionaireObject *object, TType
 		if (unloadLinks)
 			removeOldLinks(visionaire, object, type, data);
 
-		loadObject(nullptr, data, type, fileField.id);
+		loadObject(data, type, fileField.id);
 
 		if (alwaysAddLinks || unloadLinks)
 			addNewLinks(visionaire, object, type, data);
@@ -543,7 +543,7 @@ bool TVisionaire::BinaryLoad(TVedFile &file, TLoadingTypeEnum type, TSignalSlot 
 		int elements = readInt();
 		for (int element = 0; element < elements && !g_binaryReadOverrun; element++) {
 			TCharHolder name;
-			load(name, nullptr);
+			load(name);
 
 			int id = readInt();
 			int order = readInt();
@@ -620,7 +620,7 @@ static std::string narrow(const wxString &text) {
 }
 
 // The id, the number of children and the children.
-void writeStructure(bin_structure &structure, std::FILE *file) {
+void writeStructure(bin_structure &structure) {
 	unsigned short id = structure.id;
 	unsigned short count = static_cast<unsigned short>(structure.children.size());
 
@@ -628,42 +628,42 @@ void writeStructure(bin_structure &structure, std::FILE *file) {
 	append(&count, 2);
 
 	for (bin_structure &child : structure.children)
-		writeStructure(child, file);
+		writeStructure(child);
 }
 
 // The bytes of the string, without a length.
-void savec(const wxString &value, std::FILE * /*file*/) {
+void savec(const wxString &value) {
 	std::string text = narrow(value);
 
 	append(text.data(), text.size());
 }
 
-void save(int value, std::FILE * /*file*/) {
+void save(int value) {
 	append(&value, 4);
 }
 
-void save(long value, std::FILE * /*file*/) {
+void save(long value) {
 	long long wide = value;
 
 	append(&wide, 8);
 }
 
-void save(char value, std::FILE * /*file*/) {
+void save(char value) {
 	append(&value, 1);
 }
 
-void save(bool value, std::FILE * /*file*/) {
+void save(bool value) {
 	char byte = value ? 1 : 0;
 
 	append(&byte, 1);
 }
 
-void save(float value, std::FILE * /*file*/) {
+void save(float value) {
 	append(&value, 4);
 }
 
 // The length of the narrow string (without a terminator), then its bytes.
-void save(const wxString &value, std::FILE * /*file*/) {
+void save(const wxString &value) {
 	std::string text = narrow(value);
 	int length = static_cast<int>(text.size());
 
@@ -672,7 +672,7 @@ void save(const wxString &value, std::FILE * /*file*/) {
 }
 
 // The size (it includes the terminator) and the bytes.
-void save(TCharHolder &value, std::FILE * /*file*/) {
+void save(TCharHolder &value) {
 	int length = static_cast<int>(value.size());
 
 	append(&length, 4);
@@ -682,20 +682,20 @@ void save(TCharHolder &value, std::FILE * /*file*/) {
 }
 
 // The full path as a string.
-void save(wxFileName &value, std::FILE *file) {
-	save(value.GetFullPath(), file);
+void save(wxFileName &value) {
+	save(value.GetFullPath());
 }
 
-void save(wxFileName value, std::FILE *file, int /*byValue*/) {
-	save(value.GetFullPath(), file);
+void save(wxFileName value, int /*byValue*/) {
+	save(value.GetFullPath());
 }
 
-void save(const wxPoint &value, std::FILE * /*file*/) {
+void save(const wxPoint &value) {
 	append(&value.x, 4);
 	append(&value.y, 4);
 }
 
-void save(wxRect &value, std::FILE * /*file*/) {
+void save(wxRect &value) {
 	append(&value.x, 4);
 	append(&value.y, 4);
 	append(&value.width, 4);
@@ -703,167 +703,167 @@ void save(wxRect &value, std::FILE * /*file*/) {
 }
 
 // path, pause, name, position, transparency mode and colour (as load()).
-void save(TSprite &value, std::FILE *file) {
-	save(value.GetPathNonConst(), file);
-	save(value.GetPause(), file);
-	save(value.GetNameNonConst(), file);
+void save(TSprite &value) {
+	save(value.GetPathNonConst());
+	save(value.GetPause());
+	save(value.GetNameNonConst());
 
 	wxPoint position = value.GetPosition();
 
-	save(position.x, file);
-	save(position.y, file);
-	save(static_cast<int>(value.GetTransparency()), file);
-	save(static_cast<int>(value.GetTransparentColor()), file);
+	save(position.x);
+	save(position.y);
+	save(static_cast<int>(value.GetTransparency()));
+	save(static_cast<int>(value.GetTransparentColor()));
 }
 
 // Id (24 bits, signed), table (a signed byte), the "any" and "parent" flags.
-void save(TLink &value, std::FILE *file) {
+void save(TLink &value) {
 	const TId &id = value.GetId();
 
-	save(id.getId(), file);
-	save(static_cast<int>(static_cast<signed char>(id.getTable())), file);
-	save(value.IsAnyLink(), file);
-	save(value.IsParentLink(), file);
+	save(id.getId());
+	save(static_cast<int>(static_cast<signed char>(id.getTable())));
+	save(value.IsAnyLink());
+	save(value.IsParentLink());
 }
 
 // The vector savers: an int count, then the elements.
-void save(std::vector<TLink> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<TLink> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (TLink &link : values)
-		save(link, file);
+		save(link);
 }
 
-void save(std::vector<wxRect> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<wxRect> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (wxRect &rect : values)
-		save(rect, file);
+		save(rect);
 }
 
-void save(std::vector<wxPoint> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<wxPoint> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (wxPoint &point : values)
-		save(point, file);
+		save(point);
 }
 
-void save(std::vector<TSprite> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<TSprite> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (TSprite &sprite : values)
-		save(sprite, file);
+		save(sprite);
 }
 
-void save(std::vector<TCharHolder> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<TCharHolder> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (TCharHolder &text : values)
-		save(text, file);
+		save(text);
 }
 
-void save(std::vector<float> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<float> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (float value : values)
-		save(value, file);
+		save(value);
 }
 
-void save(std::vector<bool> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<bool> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (bool value : values)
-		save(value, file);
+		save(value);
 }
 
-void save(std::vector<int> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<int> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (int value : values)
-		save(value, file);
+		save(value);
 }
 
-void save(std::vector<wxString> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<wxString> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (wxString &text : values)
-		save(text, file);
+		save(text);
 }
 
 // text, audio file, language id (as load()).
-void save(std::vector<TTextLanguage> &values, std::FILE *file) {
-	save(static_cast<int>(values.size()), file);
+void save(std::vector<TTextLanguage> &values) {
+	save(static_cast<int>(values.size()));
 
 	for (TTextLanguage &entry : values) {
-		save(entry.text, file);
-		save(entry.audioFile, file);
-		save(entry.languageId, file);
+		save(entry.text);
+		save(entry.audioFile);
+		save(entry.languageId);
 	}
 }
 
 // As loadObject(); a path is normalised (the slashes) before it is written; the kind 5 and anything above 18 are
 // asserted against.
-void saveObject(std::FILE *file, void *data, int type) {
+void saveObject(void *data, int type) {
 	switch (type) {
 	case 0:
-		save(GetRefBool(data), file);
+		save(GetRefBool(data));
 		break;
 	case 1:
-		save(GetRefInt(data), file);
+		save(GetRefInt(data));
 		break;
 	case 2:
-		save(GetRefString(data), file);
+		save(GetRefString(data));
 		break;
 	case 3:
 		if (GetRefPath(data).size() != 0)
 			normalizepath(const_cast<char *>(GetRefPath(data).mb_str()));
 
-		save(GetRefPath(data), file);
+		save(GetRefPath(data));
 		break;
 	case 4:
-		save(GetRefFloat(data), file);
+		save(GetRefFloat(data));
 		break;
 	case 6:
-		save(GetRefVRect(data), file);
+		save(GetRefVRect(data));
 		break;
 	case 7:
-		save(GetRefVSprite(data), file);
+		save(GetRefVSprite(data));
 		break;
 	case 8:
-		save(GetRefVPoint(data), file);
+		save(GetRefVPoint(data));
 		break;
 	case 9:
-		save(GetRefVString(data), file);
+		save(GetRefVString(data));
 		break;
 	case 10:
-		save(GetRefVInt(data), file);
+		save(GetRefVInt(data));
 		break;
 	case 11:
-		save(GetRefVPath(data), file);
+		save(GetRefVPath(data));
 		break;
 	case 12:
-		save(GetRefVFloat(data), file);
+		save(GetRefVFloat(data));
 		break;
 	case 20:
-		save(GetRefVBool(data), file);
+		save(GetRefVBool(data));
 		break;
 	case 13:
-		save(GetRefPoint(data), file);
+		save(GetRefPoint(data));
 		break;
 	case 14:
-		save(GetRefRect(data), file);
+		save(GetRefRect(data));
 		break;
 	case 15:
-		save(GetRefSprite(data), file);
+		save(GetRefSprite(data));
 		break;
 	case 16:
-		save(GetRefLink(data), file);
+		save(GetRefLink(data));
 		break;
 	case 17:
-		save(GetRefLinks(data), file);
+		save(GetRefLinks(data));
 		break;
 	case 18:
-		save(GetRefVText(data), file);
+		save(GetRefVText(data));
 		break;
 	default:
 		x_assert(false, "false", kSourceFile, 0x226);
@@ -958,11 +958,11 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 		root.children.push_back(tableNode);
 	}
 
-	writeStructure(root, nullptr);
+	writeStructure(root);
 
-	save(_projectType, nullptr);
-	save(_revision, nullptr);
-	save(_version, nullptr);
+	save(_projectType);
+	save(_revision);
+	save(_version);
 
 	// the Game object
 	if (!_mainObject->IsEmpty()) {
@@ -972,7 +972,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 			typeGroup->SetupNeededTypes(saveGame, false, true);
 
 			for (TTypeData *field : typeGroup->GetNeededTypes())
-				saveObject(nullptr, _mainObject->GetData()->GetData(*field), static_cast<int>(field->GetType()));
+				saveObject(_mainObject->GetData()->GetData(*field), static_cast<int>(field->GetType()));
 		}
 	}
 
@@ -993,7 +993,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 		if (!typeGroup->IsFittingSaveGameType(saveGame))
 			continue;
 
-		save(0x06054AB5, nullptr);
+		save(0x06054AB5);
 
 		int count = 0;
 
@@ -1004,7 +1004,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 			}
 		}
 
-		save(count, nullptr);
+		save(count);
 
 		for (TVisionaireObject *object : table->GetObjects()) {
 			if (object->IsTemporary() || !object->GetData())
@@ -1012,13 +1012,13 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 
 			TDataGroup *record = object->GetData();
 
-			save(record->GetNameNonConst(), nullptr);
-			save(signExtend24(object->GetId24()), nullptr);
-			save(signExtend24(object->GetOrder()), nullptr);
-			save(signExtend24(static_cast<int>(record->GetLastModified())), nullptr);
+			save(record->GetNameNonConst());
+			save(signExtend24(object->GetId24()));
+			save(signExtend24(object->GetOrder()));
+			save(signExtend24(static_cast<int>(record->GetLastModified())));
 
 			for (TTypeData *field : typeGroup->GetNeededTypes())
-				saveObject(nullptr, record->GetData(*field), static_cast<int>(field->GetType()));
+				saveObject(record->GetData(*field), static_cast<int>(field->GetType()));
 		}
 
 		if (handler)

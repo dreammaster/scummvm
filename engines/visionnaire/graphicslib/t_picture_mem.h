@@ -22,8 +22,6 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_T_PICTURE_MEM_H
 #define VISIONNAIRE_GRAPHICSLIB_T_PICTURE_MEM_H
 
-#include <stdint.h>
-
 #include "visionnaire/datastruct/t_sprite.h"
 
 namespace Visionnaire {
@@ -31,9 +29,9 @@ namespace Visionnaire {
 /** A block of memory that pictures are put into one after the other (the engine's picture buffers; see
  *  TGraphicsInterface::GetMainMemBlock()). 0x18 bytes in the original. */
 struct TPictureMemBlock {
-	uint8_t *data = nullptr;
-	int64_t size = 0;
-	int64_t used = 0;
+	uint8 *data = nullptr;
+	int64 size = 0;
+	int64 used = 0;
 };
 
 class TPictureMEM : public TSprite {
@@ -142,7 +140,7 @@ protected:
 
 private:
 	TPictureMemBlock *_memBlock = nullptr;
-	uint8_t *_data = nullptr;
+	uint8 *_data = nullptr;
 	signed char _bytesPerPixel = 0;
 	int _pitch = 0;
 	bool _field70 = true;

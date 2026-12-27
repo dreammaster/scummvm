@@ -22,8 +22,6 @@
 #ifndef VISIONNAIRE_UTILS_DIAGNOSTICS_H
 #define VISIONNAIRE_UTILS_DIAGNOSTICS_H
 
-#include <string>
-
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -46,7 +44,7 @@ enum class ProfileArea {
 
 class TCPDebuggerClient {
 public:
-	void BeginArea(ProfileArea area, const std::string &name, int frame);
+	void BeginArea(ProfileArea area, const Common::String &name, int frame);
 	void EndArea(ProfileArea area, int frame);
 	void NextFrame();
 	void Activate(const char *address, int port);
@@ -54,7 +52,7 @@ public:
 
 extern TCPDebuggerClient debugger;
 
-extern std::string debugger_addr;
+extern Common::String debugger_addr;
 extern int debugger_port;
 extern bool profile;
 extern bool profileAreas;

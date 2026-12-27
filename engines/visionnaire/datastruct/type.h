@@ -22,6 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_TYPE_H
 #define VISIONNAIRE_DATASTRUCT_TYPE_H
 
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_enums.h"
 
 namespace Visionnaire {
@@ -48,7 +49,7 @@ enum class eTypeData : int {
 	kLinkList = 17,
 	kTextList = 18,
 	kUnused19 = 19,   // (size 0 in TData::GetDataSize, like kUnused5)
-	kBoolList = 20    // (new in Night of the Rabbit: a std::vector<bool>, 0x28 bytes; used by ConditionConditionsNegate)
+	kBoolList = 20    // (new in Night of the Rabbit: a Std::vector<bool>, 0x28 bytes; used by ConditionConditionsNegate)
 };
 
 class TTypeData {

@@ -22,9 +22,8 @@
 #ifndef VISIONNAIRE_VSPLAYER_CONTROL_GAME_CONTROLLER_H
 #define VISIONNAIRE_VSPLAYER_CONTROL_GAME_CONTROLLER_H
 
-#include <utility>
-#include <vector>
-
+#include "common/std/utility.h"
+#include "common/std/vector.h"
 #include "visionnaire/stubs/sdl_stub.h"
 #include "visionnaire/stubs/wx_stub.h"
 
@@ -79,7 +78,7 @@ public:
 	bool HapticStopAll();
 
 	/** The controllers that are open, with their haptic device (`system.controllerCount` ...). */
-	static const std::vector<std::pair<SDL_GameController *, SDL_Haptic *>> &GetGameControllers() {
+	static const Std::vector<Std::pair<SDL_GameController *, SDL_Haptic *>> &GetGameControllers() {
 		return _gamecontrollers;
 	}
 
@@ -111,11 +110,11 @@ public:
 	                            int attackLevel, int fadeLength, int fadeLevel);
 
 private:
-	static std::vector<std::pair<SDL_GameController *, SDL_Haptic *>> _gamecontrollers;
+	static Std::vector<Std::pair<SDL_GameController *, SDL_Haptic *>> _gamecontrollers;
 	// {handle, per-controller SDL effect index} - handle is a sequentially assigned id (current size + 1 at
 	// upload time) shared by every controller a given HapticNewEffect* call succeeded on; see
 	// HapticControllerEffectUpload.
-	static std::vector<std::pair<int, int>> _gamecontrollerHapticEffects;
+	static Std::vector<Std::pair<int, int>> _gamecontrollerHapticEffects;
 };
 
 } // End of namespace Visionnaire

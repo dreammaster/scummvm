@@ -24,7 +24,7 @@
 
 // The player of the combined engine.
 
-#include <string>
+#include "common/str.h"
 
 namespace Visionnaire {
 
@@ -34,7 +34,7 @@ namespace Visionnaire {
  * @param programName  the name the program was started with
  * @return the program's exit code
  */
-int runGame(const std::string &programName, const std::string &path);
+int runGame(const Common::String &programName, const Common::String &path);
 
 } // End of namespace Visionnaire
 

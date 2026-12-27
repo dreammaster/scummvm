@@ -25,7 +25,7 @@
 // A ref-counted handle to a cached GPU sprite/texture; TPictureIO holds one while it has a loaded image
 // resident.
 
-#include <vector>
+#include "common/std/vector.h"
 
 namespace Visionnaire {
 
@@ -57,7 +57,7 @@ public:
 	int bitmapRowBytes = 0;
 	int width = 0;
 	int height = 0;
-	std::vector<TSpritePartHandle *> parts;
+	Std::vector<TSpritePartHandle *> parts;
 
 private:
 	int _memorySize = 0;

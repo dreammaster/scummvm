@@ -25,10 +25,8 @@
 // The codecs of the movies of the game (what the player of t_movie_player_mkv.cpp reads out of a Matroska file):
 // the video decoders (VP8, Theora, H.264) and the audio decoders (Vorbis, AAC).
 
-#include <cstdint>
-#include <memory>
-#include <vector>
-
+#include "common/std/vector.h"
+#include "common/str.h"
 #include "visionnaire/baselib/matroska.h"
 
 namespace Visionnaire {
@@ -38,7 +36,7 @@ namespace Visionnaire {
 struct TMovieImage {
 	int _width = 0;
 	int _height = 0;
-	const uint8_t *_planes[3] = {nullptr, nullptr, nullptr};
+	const uint8 *_planes[3] = {nullptr, nullptr, nullptr};
 	int _strides[3] = {0, 0, 0};
 	int _chromaShiftX = 1;               ///< 1: 4:2:0 and 4:2:2, 0: 4:4:4
 	int _chromaShiftY = 1;               ///< 1: 4:2:0, 0: 4:2:2 and 4:4:4
@@ -56,7 +54,7 @@ public:
 	virtual int GetWidth() const = 0;
 	virtual int GetHeight() const = 0;
 	/** Gives the data of a block (in the order of the file) to the decoder; false when it could not be decoded. */
-	virtual bool Decode(const std::vector<uint8_t> &data, long long timeMs) = 0;
+	virtual bool Decode(const Std::vector<uint8> &data, long long timeMs) = 0;
 	/** The next picture that is ready, in the order of display (a picture can come after later blocks have been given: H.264 with
 	 *  B frames). With `flush` set the pictures that the decoder holds back are given too, when there are no more blocks. */
 	virtual bool GetImage(TMovieImage &image, bool flush) = 0;
@@ -73,14 +71,14 @@ public:
 	/** The sampling rate of what Decode() gives (an AAC with implicit SBR doubles the rate of the file: known after the first block). */
 	virtual int GetRate() const = 0;
 	/** Decodes a block; the samples (stereo, interleaved, -1 to 1) are added to `samples`. */
-	virtual void Decode(const std::vector<uint8_t> &data, std::vector<float> &samples) = 0;
+	virtual void Decode(const Std::vector<uint8> &data, Std::vector<float> &samples) = 0;
 	virtual void Reset() = 0;
 };
 
 /** The decoder for a codec id of Matroska ("V_VP8", "V_THEORA", "V_MPEG4/ISO/AVC"); null for another. */
-std::unique_ptr<TVideoDecoder> CreateVideoDecoder(const std::string &codecId);
+TVideoDecoder *CreateVideoDecoder(const Common::String &codecId);
 /** The decoder for an audio codec id ("A_VORBIS", "A_AAC"); null for another. */
-std::unique_ptr<TAudioDecoder> CreateAudioDecoder(const std::string &codecId);
+TAudioDecoder *CreateAudioDecoder(const Common::String &codecId);
 
 } // End of namespace Visionnaire
 

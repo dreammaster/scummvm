@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_TYPE_GRP_H
 #define VISIONNAIRE_DATASTRUCT_TYPE_GRP_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/type.h"
 #include "visionnaire/datastruct/vis_enums.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -87,10 +86,10 @@ public:
 	// keeping g_lookupTable in step - used to hide the file layout.
 	void SetScrambled(int seed);
 
-	const std::vector<TTypeData *> &GetTypes() const {
+	const Std::vector<TTypeData *> &GetTypes() const {
 		return _types;
 	}
-	const std::vector<TTypeData *> &GetNeededTypes() const {
+	const Std::vector<TTypeData *> &GetNeededTypes() const {
 		return _neededTypes;
 	}
 	eVisionaireTable GetTypeElement() const {
@@ -124,8 +123,8 @@ public:
 	int GetTypeLink(int description) const;
 
 private:
-	std::vector<TTypeData *> _types;
-	std::vector<TTypeData *> _neededTypes;
+	Std::vector<TTypeData *> _types;
+	Std::vector<TTypeData *> _neededTypes;
 	int _sizeData = 0;
 	int _sizeTempData = 0;
 	int _versionLow = 0;

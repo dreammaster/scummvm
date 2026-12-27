@@ -24,8 +24,7 @@
 
 // Global state referenced by main().
 
-#include <cstdio>
-
+#include "common/std/vector.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/baselib/t_standard_paths.h"
 #include "visionnaire/graphicslib/vector3d.h"
@@ -62,14 +61,12 @@ extern TStandardPaths standardPaths;
 // wxFileName, not wxString: main() calls GetFullPath() on it, which is a wxFileName member.
 extern wxFileName g_logfile;
 
-extern std::FILE *LogFile;
-
 // The scripts that draw (luaDrawBeforeScene and the others) are lists of the names of Lua functions that
 // TMasterControl::Draw() runs before the scene, after it and after the interfaces.
-extern std::vector<float> matrix1;
-extern std::vector<float> matrix2;
-extern std::vector<float> textMatrix;
-extern std::vector<float> invMatrix1;
+extern Std::vector<float> matrix1;
+extern Std::vector<float> matrix2;
+extern Std::vector<float> textMatrix;
+extern Std::vector<float> invMatrix1;
 
 /** The point, moved through invMatrix1 (as the row vector x, y, 1 times the matrix; the numbers cut to whole ones). Not
  *  called unless invMatrix1 is set - the callers test hasInverseMatrix(). */
@@ -80,16 +77,16 @@ bool hasInverseMatrix();
 bool hasMatrix();
 /** The point, moved through matrix1 (as transformByInverseMatrix(), for the drawing; the numbers are not cut). */
 idVec3 transformByMatrix(const wxPoint &point);
-extern std::vector<int> fontShaderIndizes;
+extern Std::vector<int> fontShaderIndizes;
 extern int fontShader;
-extern std::vector<std::string> luaDrawBeforeScene;
-extern std::vector<std::string> luaDrawAfterScene;
-extern std::vector<std::string> luaDrawAfterInterfaces;
+extern Std::vector<Common::String> luaDrawBeforeScene;
+extern Std::vector<Common::String> luaDrawAfterScene;
+extern Std::vector<Common::String> luaDrawAfterInterfaces;
 /**
  * The Lua code that `graphics.setDrawFunc(code)` of engine 4.2.5 (Deponia 2/3, The Whispered World Special
  * Edition) sets; run after every drawn scene (TMasterControl::Draw), "" for none.
  */
-extern std::string drawLua;
+extern Common::String drawLua;
 extern float b2xoffset;
 extern float b2yoffset;
 
@@ -109,7 +106,7 @@ extern wxRect g_displayedArea;
 extern int GameMinDownTime;
 extern int g_traceFlags;
 
-extern const wchar_t *g_loadingState;
+extern const char *g_loadingState;
 
 extern wxString passwd;
 
@@ -144,8 +141,8 @@ extern bool MainLoopsPaused;
 
 extern bool CanLoseFocus;
 extern bool g_bMoviePauseAllowed;
-extern std::string protectedEngineEventHandler;
-extern std::string subtitleHook;
+extern Common::String protectedEngineEventHandler;
+extern Common::String subtitleHook;
 
 extern wxCriticalSection g_loadingScreenLock;
 extern unsigned int lastFrameEnd;

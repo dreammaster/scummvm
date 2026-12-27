@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_COMPARE_INFO_H
 #define VISIONNAIRE_DATASTRUCT_COMPARE_INFO_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -35,7 +34,7 @@ struct TDataCompareInfo {
 };
 
 struct TVisObjectCompareInfo {
-	std::vector<TDataCompareInfo> differences;
+	Std::vector<TDataCompareInfo> differences;
 };
 
 } // End of namespace Visionnaire

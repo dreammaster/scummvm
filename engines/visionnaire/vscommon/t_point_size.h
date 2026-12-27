@@ -22,9 +22,8 @@
 #ifndef VISIONNAIRE_VSCOMMON_T_POINT_SIZE_H
 #define VISIONNAIRE_VSCOMMON_T_POINT_SIZE_H
 
-#include <utility>
-#include <vector>
-
+#include "common/std/utility.h"
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -44,7 +43,7 @@ public:
 	void UpdateSizeSystem(TVList &points);
 
 private:
-	std::vector<std::pair<int, short> > _sizes;  // (y, size), sorted by y
+	Std::vector<Std::pair<int, short> > _sizes;  // (y, size), sorted by y
 };
 
 } // End of namespace Visionnaire

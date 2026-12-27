@@ -30,8 +30,6 @@ class TCharHolder {
 public:
 	TCharHolder() = default;
 	TCharHolder(const TCharHolder &other);
-	// narrow-converts via wxString::mb_str() before copying, exactly like the wxString overload below.
-	explicit TCharHolder(const wchar_t *value);
 	explicit TCharHolder(const char *value);
 	TCharHolder(const char *first, const char *last);
 	explicit TCharHolder(const wxFileName &value);
@@ -89,7 +87,6 @@ public:
 	bool operator==(const TCharHolder &other) const;
 	// narrow-converts `other` first, then compares byte-for-byte with the same null-is-never-equal rule.
 	bool operator==(const wxString &other) const;
-	bool operator==(const wchar_t *other) const;
 	// Compares directly against a raw C string, where a literal nullptr `other` counts as "no value" too (unlike
 	// the TCharHolder/wxString overloads, whose argument can never itself be null).
 	bool operator==(const char *other) const;

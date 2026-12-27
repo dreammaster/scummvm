@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_BASELIB_T_COMPOSED_FILE_MANAGER_H
 #define VISIONNAIRE_BASELIB_T_COMPOSED_FILE_MANAGER_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/composed_file.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -47,7 +46,7 @@ public:
 
 	// Rebuilds s_manualContainers from `strings`, each initialized with offset -2 - `file` itself is read but
 	// never used (a dead parameter in the original).
-	static void Init(const wxFileName &file, const wxString &password, const std::vector<TCharHolder> &strings);
+	static void Init(const wxFileName &file, const wxString &password, const Std::vector<TCharHolder> &strings);
 	static void Init(const wxFileName &file, const wxString &password, int size1, const wxFileName &path1, int size2,
 	                 const wxFileName &path2, int size3, const wxFileName &path3, int size4, const wxFileName &path4,
 	                 int size5, const wxFileName &path5);
@@ -95,14 +94,14 @@ public:
 
 private:
 	static bool s_bCompiledGame;
-	static std::vector<TComposedFile> s_manualContainers;
+	static Std::vector<TComposedFile> s_manualContainers;
 	static TComposedFile s_mainContainer;
 	static TComposedFile s_savegameContainer;
 	static TComposedFile s_gameContainer;
-	static std::vector<TComposedFile> s_sceneContainers;
-	static std::vector<TComposedFile> s_characterContainers;
-	static std::vector<TComposedFile> s_interfaceContainers;
-	static std::wstring s_movieComposedFile;
+	static Std::vector<TComposedFile> s_sceneContainers;
+	static Std::vector<TComposedFile> s_characterContainers;
+	static Std::vector<TComposedFile> s_interfaceContainers;
+	static Common::U32String s_movieComposedFile;
 };
 
 } // End of namespace Visionnaire

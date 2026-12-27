@@ -26,10 +26,10 @@
 // bytes: "OggS" with an Opus header is an Ogg Opus, other "OggS" an Ogg Vorbis, "RIFF" a wave, anything else
 // FFmpeg's.
 
-#include <cstddef>
-
 struct OggOpusFile;
 struct OggVorbis_File;
+
+#include "common/scummsys.h"
 
 namespace Visionnaire {
 

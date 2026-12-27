@@ -22,11 +22,8 @@
 #ifndef VISIONNAIRE_BASELIB_COMPOSED_FILE_H
 #define VISIONNAIRE_BASELIB_COMPOSED_FILE_H
 
-#include <functional>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_memory_buffer.h"
 #include "visionnaire/stubs/wx_stub.h"
 
@@ -52,7 +49,7 @@ enum class TContainerTypeEnum {
 // 48 bytes in the original (0x30): the entry's file name, a pointer to in-memory source data, the entry's byte
 // offset, its stored byte size, its uncompressed length and its content flags.
 struct SEntryInfo {
-	std::wstring filename;
+	Common::U32String filename;
 	TMemoryBuffer *memoryData = nullptr;
 	long long containerOffset = 0;
 	long long byteSize = 0;
@@ -62,17 +59,17 @@ struct SEntryInfo {
 	long container = 1;
 };
 
-typedef std::unordered_map<std::wstring, std::wstring> StringHashMap;
+typedef Std::unordered_map<Common::U32String, Common::U32String> StringHashMap;
 
 class TComposedFile {
 public:
 	TComposedFile();
 	~TComposedFile();
 
-	static std::function<void()> onRetryLoad;
+	static void (*onRetryLoad)();
 	// Registered by TGameControl's constructor with a handler that logs the failing archive's exe-filename plus
 	// an error string.
-	static std::function<void(TComposedFile *, std::string)> onError;
+	static void (*onError)(TComposedFile *file, const Common::String &message);
 
 	void InitForWrite(long offset, TContainerTypeEnum containerType, bool flag);
 	void InitForWrite(long offset, const wxFileName &exeFile, bool flag, bool useAltContainerType);
@@ -81,7 +78,7 @@ public:
 
 	int GetNumberOfEntries() const;
 	SEntryInfo *GetEntry(int index);
-	const std::wstring &GetComposedFilePath() const {
+	const Common::U32String &GetComposedFilePath() const {
 		return _composedFilePath;
 	}
 	// VIS5 (engine 5.3): whether the directory read was of that kind, the hashes of the names of the entries (ascending, one for each
@@ -89,7 +86,7 @@ public:
 	bool IsVis5() const {
 		return _vis5;
 	}
-	const std::vector<unsigned int> &GetHashes() const {
+	const Std::vector<unsigned int> &GetHashes() const {
 		return _hashes;
 	}
 	int FindEntryByHash(unsigned int hash) const;
@@ -98,11 +95,11 @@ public:
 	static const SEntryInfo *GetSharedEntry(long index);
 	static int GetNumberOfSharedEntries();
 	static void ClearSharedEntries();
-	int FindEntry(const std::wstring &path) const;
+	int FindEntry(const Common::U32String &path) const;
 	// The hash the directory of a VIS5 container is sorted by: Jenkins' one-at-a-time hash of the characters of
 	// the path with the backslashes turned into slashes, computed in 64 bits (the shifts to the right pull in
 	// the bits above the 32nd; only the low 32 are kept at the end).
-	static unsigned int HashName(const std::wstring &path);
+	static unsigned int HashName(const Common::U32String &path);
 	wxString GetComposedFileExtension() const;
 	wxString GetContainerFileExtension(wxString base, long index) const;
 
@@ -124,22 +121,22 @@ public:
 	int AddFile(wxFileName file, wxFileName &outName, StringHashMap &names, int flags);
 	// Appends the path a composed file would be written to (name + container
 	// extension) to `outList`.
-	bool AddComposedFile(const wxFileName &file, std::vector<wxFileName> &outList);
+	bool AddComposedFile(const wxFileName &file, Std::vector<wxFileName> &outList);
 
 private:
 	bool InitEntries();
 	// The entry `index` of this container: its own, or (VIS5, none of its own) the one of the shared table; null when there is none.
 	const SEntryInfo *entryFor(long index) const;
 
-	static std::vector<unsigned int> s_sharedHashes;
-	static std::vector<SEntryInfo> s_sharedEntries;
+	static Std::vector<unsigned int> s_sharedHashes;
+	static Std::vector<SEntryInfo> s_sharedEntries;
 
-	std::vector<SEntryInfo> _entries;
-	std::vector<unsigned int> _hashes;  // VIS5: the hash of each entry's name
+	Std::vector<SEntryInfo> _entries;
+	Std::vector<unsigned int> _hashes;  // VIS5: the hash of each entry's name
 	bool _vis5 = false;
-	std::wstring _composedFilePath;
-	std::wstring _exeFile;
-	std::wstring _encryptionKey;
+	Common::U32String _composedFilePath;
+	Common::U32String _exeFile;
+	Common::U32String _encryptionKey;
 	long _offset = 0;
 	TContainerTypeEnum _containerType = TContainerTypeEnum::kType0;
 	bool _flag34 = false;

@@ -68,7 +68,7 @@ void RandomGenerator::setSeed(Seed seed) {
 	_state = mixSeed(seed);
 }
 
-uint64_t RandomGenerator::rand() {
+uint64_t RandomGenerator::next() {
 	uint64_t x = _state;
 
 	x ^= x >> 12;
@@ -80,7 +80,7 @@ uint64_t RandomGenerator::rand() {
 
 /** The next random number of the global generator, from 0 up to 1 (as the emitters have it inline). */
 static double nextDouble() {
-	return static_cast<double>(generator.rand()) * 5.421010862427522e-20;  // 2^-64
+	return static_cast<double>(generator.next()) * 5.421010862427522e-20;  // 2^-64
 }
 
 /** The same as a float. */

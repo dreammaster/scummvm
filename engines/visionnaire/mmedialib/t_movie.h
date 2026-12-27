@@ -22,8 +22,9 @@
 #ifndef VISIONNAIRE_MMEDIALIB_T_MOVIE_H
 #define VISIONNAIRE_MMEDIALIB_T_MOVIE_H
 
-#include <functional>
-#include <vector>
+#include "common/std/vector.h"
+#include "common/func.h"
+#include "common/ptr.h"
 
 #include "visionnaire/stubs/wx_stub.h"
 
@@ -50,13 +51,15 @@ struct TMovieSettings {
 /** The player of one movie: the part of the original that is its ffplay. */
 class TMoviePlayer {
 public:
+	typedef Common::Functor1<void *, void> EventFunction;
+
 	virtual ~TMoviePlayer() {}
 
 	/** Starts the movie in `path` (a file the player can read). False when it cannot. */
 	virtual bool Open(const wxString &path, const TMovieSettings &settings) = 0;
 	/** One turn of the loop of the movie: reads the input, decodes and shows what is due. The mouse, touch and controller
 	 *  events are given to `eventFunction` (null: nobody wants them). False when the movie is over. */
-	virtual bool Frame(const std::function<void(void *)> &eventFunction) = 0;
+	virtual bool Frame(EventFunction *eventFunction) = 0;
 	/** Closes the movie (the player can be thrown away then). */
 	virtual void Close() = 0;
 	virtual void Pause() = 0;
@@ -120,9 +123,9 @@ public:
 	void SetInScene() {}
 
 	/** Called for each frame to draw what is around the picture. */
-	std::function<void()> _drawFunction;
+	Common::SharedPtr<Common::Functor0<void> > _drawFunction;
 	/** Called with the SDL event for a mouse, touch or controller event. */
-	std::function<void(void *)> _eventFunction;
+	Common::SharedPtr<TMoviePlayer::EventFunction> _eventFunction;
 	/** The Lua stack at the time a script opened the movie, for graphics.openedVideos(). */
 	wxString _callstack;
 
@@ -131,7 +134,7 @@ public:
 	wxFileName _file;
 
 	/** All the movies that exist (`openMovies`). */
-	static std::vector<TMovie *> s_openMovies;
+	static Std::vector<TMovie *> s_openMovies;
 
 private:
 	bool _preview = false;

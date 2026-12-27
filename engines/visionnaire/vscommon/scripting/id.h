@@ -25,6 +25,8 @@
 // TId is a 4-byte value - a signed 24-bit object id in bytes 0-2 (little-endian) and a one-byte "table" in byte
 // 3 (see UnpackId/PackId below, which fold the pair into a single 32-bit long).
 
+#include "common/scummsys.h"
+
 namespace Visionnaire {
 
 class TId {

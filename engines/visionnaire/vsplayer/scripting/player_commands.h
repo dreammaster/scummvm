@@ -24,12 +24,12 @@
 
 // The commands of the scripts that only the player has.
 
-#include <functional>
+#include "visionnaire/utils/easing.h"
 
 namespace Visionnaire {
 
 /** The easing of the scripts' number (0 to 32, the globals `easeBackIn` ... of SetEnums); an unknown number is linear. */
-std::function<double(double)> easingByNumber(int number);
+EasingFunction easingByNumber(int number);
 
 void Register_CmdCreateEvent();
 void Register_CmdCreateHapticEffectCondition();

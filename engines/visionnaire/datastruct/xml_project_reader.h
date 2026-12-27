@@ -24,8 +24,7 @@
 
 // The original parses with rapidxml; baselib/xml_dom.h stands in for it.
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/baselib/xml_dom.h"
@@ -73,16 +72,16 @@ public:
 	const char *text = nullptr;
 	size_t textLength = 0;
 	// The lists of the field that is read: they keep their elements from field to field (index counts the ones in use).
-	std::vector<TTextLanguage> texts;
-	std::vector<int> ints;
-	std::vector<float> floats;
-	std::vector<bool> bools;                // (Night of the Rabbit: the booleans of a kBoolList field)
-	std::vector<wxPoint> points;
-	std::vector<wxRect> rects;
-	std::vector<TCharHolder> strings;
-	std::vector<TSprite> sprites;
-	std::vector<TCharHolder> paths;
-	std::vector<TLink> links;
+	Std::vector<TTextLanguage> texts;
+	Std::vector<int> ints;
+	Std::vector<float> floats;
+	Std::vector<bool> bools;                // (Night of the Rabbit: the booleans of a kBoolList field)
+	Std::vector<wxPoint> points;
+	Std::vector<wxRect> rects;
+	Std::vector<TCharHolder> strings;
+	Std::vector<TSprite> sprites;
+	Std::vector<TCharHolder> paths;
+	Std::vector<TLink> links;
 	int index = 0;
 	TSprite *sprite = nullptr;
 	TSignalSlot *slot;

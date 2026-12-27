@@ -27,11 +27,7 @@
  * (up to the engine of 5.0.1) and Lua 5.4 (from 5.0.3 on).
  */
 
-#include <cstddef>
-#include <cstdarg>
-#include <cstdio>
-#include <string>
-
+#include "common/str.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 
 #define LUA_REGISTRYINDEX (::Visionnaire::luaBackend().registryIndex())
@@ -66,7 +62,7 @@ struct lua_Debug {
 /** A string buffer (only what the engine uses of luaL_Buffer: to collect the bytes of lua_dump). */
 struct luaL_Buffer {
 	lua_State *state;
-	std::string data;
+	Common::String data;
 };
 
 constexpr int LUA_MULTRET = -1;
@@ -121,7 +117,7 @@ inline int lua_upvalueindex(int index) { return luaBackend().upvalueIndex(index)
 
 inline int lua_type(lua_State *s, int index) { return luaBackend().type(s, index); }
 inline const char *lua_typename(lua_State *s, int type) { return luaBackend().typeName(s, type); }
-inline int lua_isnumber(lua_State *s, int index) { return luaBackend().isnumber(s, index); }
+inline int lua_isnumber(lua_State *s, int index) { return luaBackend().isNumber(s, index); }
 inline int lua_isstring(lua_State *s, int index) { return luaBackend().isstring(s, index); }
 inline int lua_iscfunction(lua_State *s, int index) { return luaBackend().iscfunction(s, index); }
 inline bool lua_isnil(lua_State *s, int index) { return lua_type(s, index) == LUA_TNIL; }
@@ -250,9 +246,9 @@ inline void luaL_buffinit(lua_State *s, luaL_Buffer *buffer) {
 	buffer->state = s;
 	buffer->data.clear();
 }
-inline void luaL_addlstring(luaL_Buffer *buffer, const char *data, size_t size) { buffer->data.append(data, size); }
+inline void luaL_addlstring(luaL_Buffer *buffer, const char *data, size_t size) { buffer->data += Common::String(data, size); }
 inline void luaL_pushresult(luaL_Buffer *buffer) {
-	lua_pushlstring(buffer->state, buffer->data.data(), buffer->data.size());
+	lua_pushlstring(buffer->state, buffer->data.c_str(), buffer->data.size());
 }
 
 } // End of namespace Visionnaire

@@ -22,7 +22,7 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_PRELOADED_PIC_MANAGER_H
 #define VISIONNAIRE_GRAPHICSLIB_PRELOADED_PIC_MANAGER_H
 
-#include <vector>
+#include "common/std/vector.h"
 
 namespace Visionnaire {
 
@@ -36,10 +36,10 @@ public:
 	void StopPreloading(TPictureIO *picture);
 	void ReleasePicture(TPictureIO *picture);
 	void PreloadPicture(TPictureIO *picture);
-	void StopPreloading(std::vector<TPictureIO *> &pictures);
-	void PreloadPictures(std::vector<TPictureIO *> pictures);
+	void StopPreloading(Std::vector<TPictureIO *> &pictures);
+	void PreloadPictures(Std::vector<TPictureIO *> pictures);
 	bool HasQueuedPictures() const;
-	std::vector<TPictureIO *> GetPreloadedPictures();
+	Std::vector<TPictureIO *> GetPreloadedPictures();
 };
 
 } // End of namespace Visionnaire

@@ -31,7 +31,7 @@ LUA_BACKEND_FUNCTION(void, insert, (lua_State *s, int index), lua_insert(S(s), i
 LUA_BACKEND_FUNCTION(void, replace, (lua_State *s, int index), lua_replace(S(s), index))
 LUA_BACKEND_FUNCTION(int, type, (lua_State *s, int index), lua_type(S(s), index))
 LUA_BACKEND_FUNCTION(const char *, typeName, (lua_State *s, int type), lua_typename(S(s), type))
-LUA_BACKEND_FUNCTION(int, isnumber, (lua_State *s, int index), lua_isnumber(S(s), index))
+LUA_BACKEND_FUNCTION(int, isNumber, (lua_State *s, int index), lua_isnumber(S(s), index))
 LUA_BACKEND_FUNCTION(int, isstring, (lua_State *s, int index), lua_isstring(S(s), index))
 LUA_BACKEND_FUNCTION(int, iscfunction, (lua_State *s, int index), lua_iscfunction(S(s), index))
 LUA_BACKEND_FUNCTION(int, rawequal, (lua_State *s, int first, int second), lua_rawequal(S(s), first, second))

@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_LINK_H
 #define VISIONNAIRE_DATASTRUCT_LINK_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/vscommon/scripting/id.h"
 
 namespace Visionnaire {
@@ -68,7 +67,7 @@ public:
 	 *  its links as a `Link`). */
 	void Serialize(TProjectFileWriter &writer, int name);
 	/** Writes a list of links under one element. */
-	static bool Serialize(TProjectFileWriter &writer, int name, std::vector<TLink> &links);
+	static bool Serialize(TProjectFileWriter &writer, int name, Std::vector<TLink> &links);
 
 private:
 	enum {

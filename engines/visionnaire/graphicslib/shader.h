@@ -22,11 +22,13 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_SHADER_H
 #define VISIONNAIRE_GRAPHICSLIB_SHADER_H
 
-#include <list>
-#include <string>
-#include <vector>
+#include "common/std/list.h"
+#include "common/std/vector.h"
+#include "common/str.h"
 
 namespace Visionnaire {
+
+class TFramebuffer;
 
 /**
  * One pass of a render configuration (shaderSetOptions): a shader draws the picture of the buffer `source` into
@@ -51,9 +53,9 @@ class TShader {
 public:
 	virtual ~TShader() {}
 
-	virtual void Compile(const std::string &source) = 0;
-	virtual void CompileFromMemory(const std::string &data, const char *name) = 0;
-	virtual void Compile(const std::string &second, const std::string &first, int param1, int param2) = 0;
+	virtual void Compile(const Common::String &source) = 0;
+	virtual void CompileFromMemory(const Common::String &data, const char *name) = 0;
+	virtual void Compile(const Common::String &second, const Common::String &first, int param1, int param2) = 0;
 	virtual void Use() = 0;
 	virtual void AfterUse() = 0;
 	virtual void SetUniform(const char *name, int value) = 0;
@@ -64,18 +66,18 @@ public:
 	virtual void SetUniformMatrix3(const char *name, const float *values) = 0;
 	virtual void SetUniformMatrix4(const char *name, const float *values) = 0;
 	virtual void SetUniformTexture(const char *name, const char *path) = 0;
-	virtual void SetUniformFramebuffer(const char *name, class TFramebuffer *framebuffer) = 0;
+	virtual void SetUniformFramebuffer(const char *name, TFramebuffer *framebuffer) = 0;
 	virtual int GetAttrib(const char *name) = 0;
 
 	/** The Lua functions that the shader calls (graphics.shaderDrawCallback and shaderCallback). */
-	std::string _drawCallback;
-	std::string _callback;
+	Common::String _drawCallback;
+	Common::String _callback;
 };
 
 /** The shaders that the scripts made (`shader_list`); the number a script knows is the position in it, from 1. */
-extern std::list<TShader *> shader_list;
+extern Std::list<TShader *> shader_list;
 /** The render configurations of shaderSetOptions (`shader_renderpasses`). */
-extern std::vector<std::vector<TRenderPass> > shader_renderpasses;
+extern Std::vector<Std::vector<TRenderPass> > shader_renderpasses;
 /** `shader_buffers`: the number of the buffers of the render configurations ("renderbuffers" of shaderSetOptions). */
 extern int shader_buffers;
 /** `shader_transition`: the "transition" option of shaderSetOptions (-1 without one). */

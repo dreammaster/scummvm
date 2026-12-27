@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_SUB_SYS_H
 #define VISIONNAIRE_GRAPHICSLIB_SUB_SYS_H
 
-#include <string>
-
+#include "common/str.h"
 #include "visionnaire/graphicslib/shader.h"
 
 namespace Visionnaire {
@@ -40,7 +39,7 @@ public:
 
 	virtual TShader *CreateShader() = 0;
 	virtual void WindowResized(int width, int height, bool fullscreen) = 0;
-	virtual std::string GetGPUName() = 0;
+	virtual Common::String GetGPUName() = 0;
 
 	bool _isUpsideDown = false;
 };

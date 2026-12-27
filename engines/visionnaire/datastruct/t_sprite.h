@@ -22,8 +22,6 @@
 #ifndef VISIONNAIRE_DATASTRUCT_T_SPRITE_H
 #define VISIONNAIRE_DATASTRUCT_T_SPRITE_H
 
-#include <cstdint>
-
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/stubs/wx_stub.h"
 
@@ -149,7 +147,7 @@ public:
 		if (mirrored)
 			_flags |= kMirroredFlag;
 		else
-			_flags &= static_cast<std::uint8_t>(~kMirroredFlag);
+			_flags &= static_cast<uint8>(~kMirroredFlag);
 	}
 
 	// Bit 0 of the flags byte: the picture is a loaded image, with an alpha channel in memory.
@@ -169,8 +167,8 @@ public:
 	}
 
 private:
-	static constexpr std::uint8_t kLoadedImageFlag = 0x01;
-	static constexpr std::uint8_t kMirroredFlag = 0x02;
+	static constexpr uint8 kLoadedImageFlag = 0x01;
+	static constexpr uint8 kMirroredFlag = 0x02;
 
 	TCharHolder _name;
 	int _imageWidth = 0;
@@ -178,7 +176,7 @@ private:
 	wxPoint _position;
 	unsigned int _transparentColor = 0;
 	TCharHolder _path;
-	std::uint8_t _flags = 0;
+	uint8 _flags = 0;
 	eTransparencyMode _transparencyMode = eTransparencyMode::kAlpha;
 	float _scale = 100.0f;
 	short _pause = -1;

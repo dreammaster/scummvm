@@ -24,8 +24,7 @@
 
 // Rectangle packing for font glyphs, after Jukka Jylanki's public domain MaxRects bin packer.
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -50,8 +49,8 @@ public:
 	int _binWidth = 0;
 	int _binHeight = 0;
 	bool _allowFlip = false;
-	std::vector<wxRect> _used;
-	std::vector<wxRect> _free;
+	Std::vector<wxRect> _used;
+	Std::vector<wxRect> _free;
 
 private:
 	/** The free rectangle `freeNode` is cut up round `usedNode` (the pieces are added to _free); false if they do not touch. */

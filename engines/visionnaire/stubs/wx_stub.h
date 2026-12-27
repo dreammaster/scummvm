@@ -80,6 +80,12 @@ public:
 		lhs += rhs;
 		return lhs;
 	}
+	bool operator==(const wxString &other) const {
+		return _data == other._data;
+	}
+	bool operator!=(const wxString &other) const {
+		return _data != other._data;
+	}
 	bool Contains(const wxString &other) const {
 		return Find(other) != -1;
 	}
