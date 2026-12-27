@@ -25,17 +25,17 @@
 // A graphics backend that draws into a picture in memory, for running the game without a window (the tests, the
 // checks of the real data): TGraphicsInterface with a software renderer in place of the OpenGL backend.
 
-#include <cstdint>
-#include <functional>
-#include <map>
-#include <vector>
-
+#include "common/hash-ptr.h"
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/graphicslib/graphics.h"
 
 namespace Visionnaire {
 
 class TSoftwareGraphics : public TGraphicsInterface {
 public:
+	typedef void (*ShownCallback)(const TSoftwareGraphics &graphics);
+
 	TSoftwareGraphics(int width, int height);
 
 	bool CreateSprite(TSpriteHandle **sprite, const char *data, int width, int height, int bytesPerPixel, int pitch,
@@ -52,7 +52,7 @@ public:
 	void SetOffset(float x, float y) override;
 	void AfterDrawScene(bool a, bool b) override;
 	void Swap() override;
-	bool ReadScreen(std::vector<unsigned char> &rgb, int &width, int &height) override;
+	bool ReadScreen(Std::vector<unsigned char> &rgb, int &width, int &height) override;
 
 	int GetFrameWidth() const {
 		return _frameWidth;
@@ -61,11 +61,11 @@ public:
 		return _frameHeight;
 	}
 	/** The frame that was shown last (Swap()), RGBA, `GetFrameWidth()` pixels to a line. */
-	const std::vector<uint8_t> &GetFrame() const {
+	const Std::vector<uint8> &GetFrame() const {
 		return _shown;
 	}
 	/** The frame so far (what is drawn since the last Swap()). */
-	const std::vector<uint8_t> &GetCurrentFrame() const {
+	const Std::vector<uint8> &GetCurrentFrame() const {
 		return _frame;
 	}
 	/** How many pictures were drawn in the last frame that was shown. */
@@ -77,7 +77,7 @@ public:
 		_rendering = rendering;
 	}
 	/** Called when a frame is shown (the frames of a transition too, which are drawn inside one call of the game). */
-	void SetShownCallback(const std::function<void(const TSoftwareGraphics &)> &callback) {
+	void SetShownCallback(ShownCallback callback) {
 		_onShown = callback;
 	}
 	/** Writes the last frame that was shown as a PNG, made `reduce` times smaller (1: as it is). */
@@ -87,22 +87,22 @@ private:
 	struct Pixels {
 		int width = 0;
 		int height = 0;
-		std::vector<uint8_t> rgba;
+		Std::vector<uint8> rgba;
 	};
 
 	void blend(int x, int y, float r, float g, float b, float a);
 
 	int _frameWidth;
 	int _frameHeight;
-	std::vector<uint8_t> _frame;
-	std::vector<uint8_t> _shown;
-	std::map<TSpriteHandle *, Pixels> _sprites;
+	Std::vector<uint8> _frame;
+	Std::vector<uint8> _shown;
+	Std::unordered_map<TSpriteHandle *, Pixels> _sprites;
 	float _offsetX = 0.0f;
 	float _offsetY = 0.0f;
 	int _drawn = 0;
 	bool _dirty = false;
 	bool _rendering = true;
-	std::function<void(const TSoftwareGraphics &)> _onShown;
+	ShownCallback _onShown = nullptr;
 	int _shownDrawn = 0;
 };
 

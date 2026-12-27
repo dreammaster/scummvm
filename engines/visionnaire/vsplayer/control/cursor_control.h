@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_CONTROL_CURSOR_CONTROL_H
 #define VISIONNAIRE_VSPLAYER_CONTROL_CURSOR_CONTROL_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/scripting/id.h"
@@ -71,8 +70,8 @@ private:
 
 	void setActiveCursorImage(bool useActiveImage);
 
-	std::vector<SCursor *> _cursors;
-	std::vector<SCursor *>::iterator _activeCursor = _cursors.end();
+	Std::vector<SCursor *> _cursors;
+	Std::vector<SCursor *>::iterator _activeCursor = _cursors.end();
 	wxPoint _position;
 	TGAnimation *_currentAnimation = nullptr;
 	TGItem *_heldItem = nullptr;

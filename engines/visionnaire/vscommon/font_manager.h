@@ -22,10 +22,9 @@
 #ifndef VISIONNAIRE_VSCOMMON_FONT_MANAGER_H
 #define VISIONNAIRE_VSCOMMON_FONT_MANAGER_H
 
-#include <list>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -54,16 +53,16 @@ public:
 
 	void PrintText(const wxString &text, TextAlignmentEnum alignment, const wxPoint &pos, float scale,
 	               GLCharBuffer *buffer = nullptr);
-	void PrintTextLines(const std::list<wxString> &lines, const std::vector<int> &lineWidths,
+	void PrintTextLines(const Std::list<wxString> &lines, const Std::vector<int> &lineWidths,
 	                    TextAlignmentEnum alignment, const wxPoint &pos, float scale, bool wrap,
-	                    std::vector<GLCharBuffer *> *buffers);
+	                    Std::vector<GLCharBuffer *> *buffers);
 	void GetTextDimension(const wxString &text, wxPoint &outSize) const;
-	void GetTextDimension(const std::list<wxString> &lines, wxPoint &outSize) const;
+	void GetTextDimension(const Std::list<wxString> &lines, wxPoint &outSize) const;
 	int GetLineHeight() const;
-	void PerformAutoLineBreak(const wxString &text, std::list<wxString> &outLines);
+	void PerformAutoLineBreak(const wxString &text, Std::list<wxString> &outLines);
 
 	/** All the fonts (ShowFrame asks each one every frame whether its Freetype font has to be made again). */
-	const std::vector<TCFont *> &GetFonts() const {
+	const Std::vector<TCFont *> &GetFonts() const {
 		return _fonts;
 	}
 
@@ -74,13 +73,13 @@ public:
 	// re-splits every string in `texts` that doesn't already fit within `maxWidth`, replacing a single entry
 	// with however many lines TCFont::SplitIntoLines() produces for it (an entry that already fits - 0 or 1
 	// resulting lines - is left alone).
-	void SplitTexts(std::list<wxString> &texts, int maxWidth);
+	void SplitTexts(Std::list<wxString> &texts, int maxWidth);
 
 	void Signal(const TSignalData &signal, TSignalData &result);
 
 private:
-	std::vector<TCFont *> _fonts;
-	std::unordered_map<int, TCFont *> _fontsById;
+	Std::vector<TCFont *> _fonts;
+	Std::unordered_map<int, TCFont *> _fontsById;
 	TCFont *_currentFont = nullptr;
 };
 

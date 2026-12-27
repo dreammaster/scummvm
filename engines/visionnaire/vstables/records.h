@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSTABLES_RECORDS_H
 #define VISIONNAIRE_VSTABLES_RECORDS_H
 
-#include <list>
-
+#include "common/std/list.h"
 #include "visionnaire/datastruct/type_grp.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 
@@ -166,7 +165,7 @@ class TVisionaireGame;
 class TTCharacter : public TVisObjRef {
 public:
 	/** The lines of the console's list of the characters (by name). */
-	static void PrintCharacters(std::list<wxString> &lines, TVisionaireGame &game);
+	static void PrintCharacters(Std::list<wxString> &lines, TVisionaireGame &game);
 	TTCharacter() = default;
 	explicit TTCharacter(const TVisObjRef &ref) : TVisObjRef(ref) {
 	}
@@ -231,7 +230,7 @@ public:
 class TTCondition : public TVisObjRef {
 public:
 	/** The lines of the console's list of the conditions (by name). */
-	static void PrintConditions(std::list<wxString> &lines, TVisionaireGame &game);
+	static void PrintConditions(Std::list<wxString> &lines, TVisionaireGame &game);
 	TTCondition() = default;
 	explicit TTCondition(const TVisObjRef &ref) : TVisObjRef(ref) {
 	}
@@ -535,7 +534,7 @@ public:
 class TTValue : public TVisObjRef {
 public:
 	/** The lines of the console's list of the values (by name). */
-	static void PrintValues(std::list<wxString> &lines, TVisionaireGame &game);
+	static void PrintValues(Std::list<wxString> &lines, TVisionaireGame &game);
 	TTValue() = default;
 	explicit TTValue(const TVisObjRef &ref) : TVisObjRef(ref) {
 	}

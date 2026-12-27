@@ -24,8 +24,7 @@
 
 // How the values of the game's data go to Lua and come back.
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/datastruct/t_sprite.h"
@@ -44,14 +43,14 @@ void ConvertToLua(const wxPoint &point);
 void ConvertToLua(const wxRect &rect);
 void ConvertToLua(const TSprite &sprite);
 void ConvertToLua(const TTextLanguage &text);
-void ConvertToLua(const std::vector<int> &values);
-void ConvertToLua(const std::vector<bool> &values);
-void ConvertToLua(const std::vector<float> &values);
-void ConvertToLua(const std::vector<wxPoint> &values);
-void ConvertToLua(const std::vector<TTextLanguage> &values);
-void ConvertToLua(const std::vector<wxRect> &values);
-void ConvertToLua(const std::vector<TCharHolder> &values);
-void ConvertToLua(const std::vector<TSprite> &values);
+void ConvertToLua(const Std::vector<int> &values);
+void ConvertToLua(const Std::vector<bool> &values);
+void ConvertToLua(const Std::vector<float> &values);
+void ConvertToLua(const Std::vector<wxPoint> &values);
+void ConvertToLua(const Std::vector<TTextLanguage> &values);
+void ConvertToLua(const Std::vector<wxRect> &values);
+void ConvertToLua(const Std::vector<TCharHolder> &values);
+void ConvertToLua(const Std::vector<TSprite> &values);
 
 bool ConvertFromLua(TVisObjRef &object, int index);
 /** The objects of a table, numbered from 1; each is an object or the name or id of one. */
@@ -60,14 +59,14 @@ bool ConvertFromLua(wxPoint &point, int index);
 bool ConvertFromLua(wxRect &rect, int index);
 bool ConvertFromLua(TSprite &sprite, int index);
 bool ConvertFromLua(TTextLanguage &text, int index);
-bool ConvertFromLua(std::vector<wxPoint> &values, int index);
-bool ConvertFromLua(std::vector<wxRect> &values, int index);
-bool ConvertFromLua(std::vector<TSprite> &values, int index);
-bool ConvertFromLua(std::vector<int> &values, int index);
-bool ConvertFromLua(std::vector<bool> &values, int index);
-bool ConvertFromLua(std::vector<float> &values, int index);
-bool ConvertFromLua(std::vector<TCharHolder> &values, int index);
-bool ConvertFromLua(std::vector<TTextLanguage> &values, int index);
+bool ConvertFromLua(Std::vector<wxPoint> &values, int index);
+bool ConvertFromLua(Std::vector<wxRect> &values, int index);
+bool ConvertFromLua(Std::vector<TSprite> &values, int index);
+bool ConvertFromLua(Std::vector<int> &values, int index);
+bool ConvertFromLua(Std::vector<bool> &values, int index);
+bool ConvertFromLua(Std::vector<float> &values, int index);
+bool ConvertFromLua(Std::vector<TCharHolder> &values, int index);
+bool ConvertFromLua(Std::vector<TTextLanguage> &values, int index);
 
 } // End of namespace Visionnaire
 

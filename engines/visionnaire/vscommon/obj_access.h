@@ -24,9 +24,6 @@
 
 // How the game's data objects are named and found.
 
-#include <cstdint>
-#include <string>
-
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vscommon/scripting/id.h"
@@ -48,9 +45,9 @@ TTypeGroup *GetTypeGroup(int table);
 wxString IdStr(const TId &id);
 wxString IdStr(const TVisionaireObject &object);
 wxString IdStr(const TVisObjRef &object);
-std::string IdStrStd(const TId &id);
+Common::String IdStrStd(const TId &id);
 /** The same for the 4 raw bytes of an id (TVisionaireObject::GetId()). */
-std::string IdStrStd(const std::uint8_t *id);
+Common::String IdStrStd(const uint8 *id);
 
 /** Follows the rest of a path (what comes after the object that `object` is now: dot, field,
  *  maybe a bracketed name, and so on) and leaves the object it ends at in `object`. A message tells

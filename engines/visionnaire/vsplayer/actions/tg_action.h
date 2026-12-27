@@ -25,12 +25,9 @@
 // The running scripted actions of the game - the cutscenes, the answers of the dialogs, what the commands of the
 // interface do.
 
-#include <list>
-#include <map>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/datastruct/v_list.h"
@@ -108,7 +105,7 @@ public:
 	static bool WaitOnAnimation(TVisObjRef &animation);
 
 	// The running actions.
-	static std::vector<TGAction *> &GetRunningActions();
+	static Std::vector<TGAction *> &GetRunningActions();
 	/** (Night of the Rabbit) The running action whose data object is `data` (null: it is not running, or `data` is empty). */
 	static TGAction *GetRunningAction(const TVisObjRef &data);
 	/** Starts the action `action`, once: the one that is running already is returned when it is
@@ -133,7 +130,7 @@ public:
 	static TVisObjRef GetActionById(int id);
 	static void GetActions(TVList &outActions);
 	/** For the console: the running actions, and the action part each is at. */
-	static void PrintRunningActions(std::list<wxString> &outLines);
+	static void PrintRunningActions(Std::list<wxString> &outLines);
 	/** The player skips the cutscene that is running. */
 	static void SkipCutscene();
 	/** All running actions save their state (the saved game), and are made again (a loaded game). */
@@ -158,12 +155,12 @@ protected:
 public:
 	/** (Night of the Rabbit, the global ActionPartToLuaRef) The Lua function (a reference in the registry) that a plugin registered for a
 	 *  command that the engine does not know, by the number of the command. */
-	static std::map<int, int> ActionPartToLuaRef;
+	static Std::unordered_map<int, int> ActionPartToLuaRef;
 
 	/** (Night of the Rabbit, TGAction::actionPartHook) The Lua function that is asked before an action part of a command is
 	 *  executed, by the number of the command: a true answer means that the script has done the part. Set with
 	 *  system.registerActionPartHook(command, "functionName"); an empty name takes it away. */
-	static std::map<int, std::string> actionPartHook;
+	static Std::unordered_map<int, Common::String> actionPartHook;
 
 private:
 	/** (5.3, TGAction::SkipToNextExecutable) The part that follows the one at `position` (an if that is not true, or an else that was
@@ -173,8 +170,8 @@ private:
 	 *  @return the position that Execute() goes on at (the parts' end when the if has no end) */
 	size_t skipToNextExecutable(const TVList &parts, size_t position, bool toEnd, bool &branchFound);
 
-	static std::vector<TGAction *> s_runningActions;
-	static std::unordered_map<int, int> s_actionIdToRunningAction;
+	static Std::vector<TGAction *> s_runningActions;
+	static Std::unordered_map<int, int> s_actionIdToRunningAction;
 	static bool s_deletedActions;
 	static TVisObjRef s_saveAction;
 

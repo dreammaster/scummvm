@@ -22,9 +22,7 @@
 #ifndef VISIONNAIRE_BASELIB_XML_WRITER_H
 #define VISIONNAIRE_BASELIB_XML_WRITER_H
 
-#include <string>
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/baselib/t_field_value.h"
 #include "visionnaire/baselib/t_memory_buffer.h"
@@ -53,19 +51,22 @@ public:
 	virtual void Serialize(int name, const wxPoint &value) = 0;
 	virtual void Serialize(int name, const wxRect &value) = 0;
 	virtual void Serialize(int name, const TSprite &value) = 0;
-	virtual void Serialize(int name, const std::vector<wxRect> &values) = 0;
-	virtual void Serialize(int name, const std::vector<TSprite> &values) = 0;
-	virtual void Serialize(int name, const std::vector<TCharHolder> &values) = 0;
-	virtual void Serialize(int name, const std::vector<wxPoint> &values) = 0;
-	virtual void Serialize(int name, const std::vector<int> &values) = 0;
-	virtual void Serialize(int name, const std::vector<float> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<wxRect> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<TSprite> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<TCharHolder> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<wxPoint> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<int> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<float> &values) = 0;
 	/** (Night of the Rabbit has a writer for it that was not read: here the values are written as a list of ints.) */
-	virtual void Serialize(int name, const std::vector<bool> &values) {
-		std::vector<int> ints(values.begin(), values.end());
+	virtual void Serialize(int name, const Std::vector<bool> &values) {
+		Std::vector<int> ints;
+
+		for (bool value : values)
+			ints.push_back(value);
 
 		Serialize(name, ints);
 	}
-	virtual void Serialize(int name, const std::vector<TTextLanguage> &values) = 0;
+	virtual void Serialize(int name, const Std::vector<TTextLanguage> &values) = 0;
 	virtual void StartTagS(const char *name) = 0;
 };
 
@@ -97,20 +98,20 @@ public:
 	void Serialize(int name, const wxPoint &value) override;
 	void Serialize(int name, const wxRect &value) override;
 	void Serialize(int name, const TSprite &value) override;
-	void Serialize(int name, const std::vector<wxRect> &values) override;
-	void Serialize(int name, const std::vector<TSprite> &values) override;
-	void Serialize(int name, const std::vector<TCharHolder> &values) override;
-	void Serialize(int name, const std::vector<wxPoint> &values) override;
-	void Serialize(int name, const std::vector<int> &values) override;
-	void Serialize(int name, const std::vector<float> &values) override;
-	void Serialize(int name, const std::vector<TTextLanguage> &values) override;
+	void Serialize(int name, const Std::vector<wxRect> &values) override;
+	void Serialize(int name, const Std::vector<TSprite> &values) override;
+	void Serialize(int name, const Std::vector<TCharHolder> &values) override;
+	void Serialize(int name, const Std::vector<wxPoint> &values) override;
+	void Serialize(int name, const Std::vector<int> &values) override;
+	void Serialize(int name, const Std::vector<float> &values) override;
+	void Serialize(int name, const Std::vector<TTextLanguage> &values) override;
 	void StartTagS(const char *name) override;
 
 	void AddAttribute(int name, unsigned int value);
 	void WriteXMLHeader();
 	void StartTagWithoutAttributesS(const char *name);
 	void AddAttributeS(const char *name, const wxString &value);
-	void AddAttributeS(const char *name, const std::string &value);
+	void AddAttributeS(const char *name, const Common::String &value);
 	void FinishWithContent(int name, const wxString &content);
 	void FinishWithContent(const wxString &name, const wxString &content);
 	void AddContent(const wxString &content);

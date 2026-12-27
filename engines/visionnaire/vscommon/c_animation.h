@@ -24,8 +24,7 @@
 
 // An animation being played. TODO: 3D model and Spine animations are not implemented.
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -124,7 +123,7 @@ protected:
 
 	TVisObjRef _state;
 	TVisObjRef _data;
-	std::vector<TPictureIO *> _sprites;
+	Std::vector<TPictureIO *> _sprites;
 	TPictureIO *_currentSprite;
 	bool _isOutfit;
 	bool _paused;

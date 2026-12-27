@@ -22,9 +22,8 @@
 #ifndef VISIONNAIRE_DATASTRUCT_TABLE_H
 #define VISIONNAIRE_DATASTRUCT_TABLE_H
 
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/compare_info.h"
 #include "visionnaire/datastruct/type_grp.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
@@ -70,7 +69,7 @@ public:
 		return _objects.size();
 	}
 	/** All the objects, ordered by id (the references are the table's own). */
-	const std::vector<TVisionaireObject *> &GetObjects() const {
+	const Std::vector<TVisionaireObject *> &GetObjects() const {
 		return _objects;
 	}
 	/** The object at a position of the id-ordered list. */
@@ -155,9 +154,9 @@ private:
 	int _identifier;
 	wxString _name;
 	TTypeGroup *_typeGroup;
-	std::vector<TVisionaireObject *> _objects;
-	std::unordered_map<int, int> _index;
-	mutable std::vector<TVisionaireObject *> _byName;
+	Std::vector<TVisionaireObject *> _objects;
+	Std::unordered_map<int, int> _index;
+	mutable Std::vector<TVisionaireObject *> _byName;
 	mutable bool _nameIndexBuilt;
 	int _activeLinkField;
 	bool _flag;

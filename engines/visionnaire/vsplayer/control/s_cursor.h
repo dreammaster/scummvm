@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_CONTROL_S_CURSOR_H
 #define VISIONNAIRE_VSPLAYER_CONTROL_S_CURSOR_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 
 namespace Visionnaire {
@@ -33,7 +32,7 @@ public:
 	TVisObjRef downImage;
 	TVisObjRef upImage;
 	bool active = false;
-	std::vector<int> linkedIds;
+	Std::vector<int> linkedIds;
 	int id = 0;
 };
 

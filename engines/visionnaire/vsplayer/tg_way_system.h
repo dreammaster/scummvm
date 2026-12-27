@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_WAY_SYSTEM_H
 #define VISIONNAIRE_VSPLAYER_TG_WAY_SYSTEM_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/stubs/glm_stub.h"
 #include "visionnaire/vscommon/t_point_size.h"
 #include "visionnaire/baselib/t_polygon_list.h"
@@ -67,7 +66,7 @@ public:
 	 *  else the destination ((-1, -1) when the way is empty). */
 	wxPoint GetDestination() const;
 	/** (Night of the Rabbit) The way is the list of points that a script gave: they are walked to from the first. */
-	void SetPath(const std::vector<wxPoint> &path);
+	void SetPath(const Std::vector<wxPoint> &path);
 	/** The direction (degrees) from `position` to the destination. */
 	int GetDirectionToNextDestination(const wxPoint &position) const;
 	bool IsWalkingToWayPoint() const;
@@ -101,16 +100,16 @@ private:
 
 	TPolygonList _borders;
 	TVList _wayPoints;
-	std::vector<wxPoint> _path;
+	Std::vector<wxPoint> _path;
 	int _pathIndex;
 	bool _angleKnown;
 	int _bestLength;
 	int _currentLength;
 	TVisObjRef _targetWayPoint;
 	TVList _route;
-	std::vector<p2t::CDT *> _triangulations;
-	std::vector<p2t::Triangle *> _triangles;
-	std::vector<std::vector<p2t::Point *> > _trianglePoints;
+	Std::vector<p2t::CDT *> _triangulations;
+	Std::vector<p2t::Triangle *> _triangles;
+	Std::vector<Std::vector<p2t::Point *> > _trianglePoints;
 	wxPoint _destination;
 	bool _headingForDestination;
 	bool _walkingToWayPoint;
@@ -118,7 +117,7 @@ private:
 
 /** Positions of the candidates CalculateWayTriangles() considered (a debug aid:
  *  the overlay draws them). */
-extern std::vector<wxPoint> drawPoints;
+extern Std::vector<wxPoint> drawPoints;
 
 /** A float pair (the original's `point`). */
 struct point {
@@ -140,7 +139,7 @@ bool circleLineSegmentIntersection(const glm::vec2 &first, const glm::vec2 &seco
 /** The difference of two directions in degrees (0 to 180). */
 int angleDist(int first, int second);
 /** The indices of the values in ascending order of the values. */
-void argsort(const std::vector<int> &values, std::vector<size_t> &indices);
+void argsort(const Std::vector<int> &values, Std::vector<size_t> &indices);
 
 } // End of namespace Visionnaire
 

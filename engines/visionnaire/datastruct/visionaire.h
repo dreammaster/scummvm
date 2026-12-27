@@ -22,10 +22,9 @@
 #ifndef VISIONNAIRE_DATASTRUCT_VISIONAIRE_H
 #define VISIONNAIRE_DATASTRUCT_VISIONAIRE_H
 
-#include <map>
-#include <string>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
+#include "common/ustr.h"
 #include "visionnaire/baselib/xml_writer.h"
 #include "visionnaire/datastruct/compare_info.h"
 #include "visionnaire/datastruct/type_grp.h"
@@ -199,7 +198,7 @@ public:
 	void AddLink(const TId &from, const TId &to, int field, bool sorted);
 	bool RemoveLink(const TId &from, const TId &to, int field);
 	void AddParentLink(const TId &parent, const TId &child, int field);
-	void GetObjectsLinkedTo(const TId &id, std::vector<TLinkRef> &out) const;
+	void GetObjectsLinkedTo(const TId &id, Std::vector<TLinkRef> &out) const;
 	void StoreLinksCount();
 	/** Gives the loaded objects the parents the temporary links recorded. */
 	void SetupParents();
@@ -255,26 +254,26 @@ protected:
 	int _version;
 	int _projectType;
 	int _revision;
-	std::vector<TLinkRef> _tempParentLinks;
-	std::vector<TLinkRef> _links;
+	Std::vector<TLinkRef> _tempParentLinks;
+	Std::vector<TLinkRef> _links;
 	long _linksCount;
-	std::vector<TMappedId> _mappedIds;
+	Std::vector<TMappedId> _mappedIds;
 	bool _hasIdMapping;
 	wxFileName _loadedFile;
 	wxFileName _path;
 	bool _modified;
 	bool _shuttingDown;
 	bool _destroying;
-	std::vector<TTable *> _tables;
-	std::vector<TTable *> _tableList;
+	Std::vector<TTable *> _tables;
+	Std::vector<TTable *> _tableList;
 	TVisionaireObject *_mainObject;
 	const TTypeGroup *_gameTypeGroup;
 	TVisionaireObject *_emptyObject;
 	TVisionaireObject *_anyObject;
-	std::map<std::wstring, int> _visNameIds;
-	std::map<std::wstring, int> _singularIds;
-	std::map<std::wstring, int> _pluralIds;
-	std::vector<TTableNamesEntry *> _tableNames;
+	Std::unordered_map<Common::U32String, int> _visNameIds;
+	Std::unordered_map<Common::U32String, int> _singularIds;
+	Std::unordered_map<Common::U32String, int> _pluralIds;
+	Std::vector<TTableNamesEntry *> _tableNames;
 	int _poolSize;
 };
 

@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_DIALOG_H
 #define VISIONNAIRE_VSPLAYER_TG_DIALOG_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/datastruct/v_list.h"
@@ -65,7 +64,7 @@ public:
 		return _hovered != -1;
 	}
 	/** Where the lines of the dialog are on the screen (the ones that are shown now). */
-	const std::vector<wxRect> &GetLineRects() const {
+	const Std::vector<wxRect> &GetLineRects() const {
 		return _lineRects;
 	}
 	/** (Night of the Rabbit) The first line that is shown (the scroll position of the lines). */
@@ -90,9 +89,9 @@ private:
 	/** The available parts of `dialog` as the player sees them: is one there? */
 	static bool HasAvailablePart(const TVisObjRef &dialog);
 
-	std::vector<wxString> _lines;
-	std::vector<wxRect> _lineRects;
-	std::vector<int> _lineParts;
+	Std::vector<wxString> _lines;
+	Std::vector<wxRect> _lineRects;
+	Std::vector<int> _lineParts;
 	TVList _parts;
 	int _hovered;
 	bool _canScrollUp;

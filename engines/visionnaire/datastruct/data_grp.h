@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_DATA_GRP_H
 #define VISIONNAIRE_DATASTRUCT_DATA_GRP_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/datastruct/compare_info.h"
 #include "visionnaire/datastruct/data.h"
@@ -113,7 +112,7 @@ public:
 	/** Copies the fields (and the name) of another record, except those listed
 	 *  in `skip`; links are re-registered, mapped to new ids when the
 	 *  visionaire has an id mapping. Parent links are only copied if `copyParents`. */
-	void CopyContent(const TDataGroup &source, bool copyParents, std::vector<int> *skip);
+	void CopyContent(const TDataGroup &source, bool copyParents, Std::vector<int> *skip);
 
 	/** The record's own data: its id and order (stored in the owner) and its
 	 *  last-modified stamp (24 bits) and name. */
@@ -181,7 +180,7 @@ private:
 	char *_data;
 	char *_tempData;
 	TVisionaireObject *_owner;
-	std::vector<TEventHandlerAndField *> _handlers;
+	Std::vector<TEventHandlerAndField *> _handlers;
 	const TTypeGroup *_typeGroup;
 	int _lastModified;
 	unsigned char _flags;

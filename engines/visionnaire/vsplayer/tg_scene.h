@@ -22,11 +22,9 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_SCENE_H
 #define VISIONNAIRE_VSPLAYER_TG_SCENE_H
 
-#include <cstdint>
-#include <list>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/vsplayer/particles_game.h"
 #include "visionnaire/graphicslib/particle_haduken.h"
 #include "visionnaire/vsplayer/t_paint_control.h"
@@ -80,14 +78,14 @@ public:
 	unsigned int GetTint(const TVisObjRef &object, const wxPoint &pos) const;
 
 	/** The name of the Lua function that may change the colour of a lightmap pixel (empty: none). */
-	static std::string LuaLightmapCallback;
+	static Common::String LuaLightmapCallback;
 
 	// Looks the object up by id in the draw-order index.
 	TManagedObject *GetObject(const TVisObjRef &object) const;
 	// The topmost object under a screen position.
 	TManagedObject *GetObject(const wxPoint &pos) const;
 
-	std::vector<TGCharacter *> &GetCharacters();
+	Std::vector<TGCharacter *> &GetCharacters();
 	void SetCharacters();
 	void SetCharacter(const TVisObjRef &character, const TVisObjRef &scene, const wxPoint &pos, int direction);
 	void SetCharacter(const TVisObjRef &character, const TVisObjRef &scene, int direction);
@@ -130,19 +128,19 @@ public:
 	// Modeled as static, same pattern as TGAction/ TGAnimation's entry points.
 	static void InitActionAreas();
 	static void ClearActionAreas();
-	static std::list<TSceneActionArea *> *GetActionAreas(const TVisObjRef &scene);
+	static Std::list<TSceneActionArea *> *GetActionAreas(const TVisObjRef &scene);
 
 protected:
 	TVisObjRef _ref;
 	float _brightness = 1.0f;
 
 private:
-	static std::uint32_t objectKey(const TVisObjRef &ref);
+	static uint32 objectKey(const TVisObjRef &ref);
 	int visibleSavegameEnd() const;
 	void appendToDrawList(TManagedObject *object);
 	void setSavegamesActive();
 
-	static std::unordered_map<int, std::list<TSceneActionArea *> *> s_sceneActionAreas;
+	static Std::unordered_map<int, Std::list<TSceneActionArea *> *> s_sceneActionAreas;
 
 	TPictureIO _background;
 	TPictureIO _lightmap;
@@ -154,13 +152,13 @@ private:
 	ParticleContainer *_particleContainer = nullptr;
 	TTimer _particleTimer;
 
-	std::vector<TManagedObject *> _objects;
-	std::vector<TGCharacter *> _characters;
-	std::vector<TManagedObject *> _drawList;
-	std::unordered_map<std::uint32_t, int> _drawIndex;
+	Std::vector<TManagedObject *> _objects;
+	Std::vector<TGCharacter *> _characters;
+	Std::vector<TManagedObject *> _drawList;
+	Std::unordered_map<uint32, int> _drawIndex;
 
-	std::vector<TMSavegame *> _savegames;
-	std::vector<TMSavegameArea *> _savegameAreas;
+	Std::vector<TMSavegame *> _savegames;
+	Std::vector<TMSavegameArea *> _savegameAreas;
 	int _slotWidth = 0;
 	int _slotHeight = 0;
 	int _selectedSavegame = 0;

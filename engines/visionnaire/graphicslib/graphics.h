@@ -22,8 +22,8 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_GRAPHICS_H
 #define VISIONNAIRE_GRAPHICSLIB_GRAPHICS_H
 
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/graphicslib/t_sprite_handle.h"
 #include "visionnaire/graphicslib/sprite_cache.h"
@@ -32,6 +32,7 @@
 
 namespace Visionnaire {
 
+class TPictureIO;
 class TPreloadedPicManager;
 class TSignalSlot;
 struct TPictureMemBlock;
@@ -52,7 +53,7 @@ public:
 	}
 	TSpriteHandle *GetSpriteFromCache(const wxString &name);
 	void AddToCache(const wxString &name, TSpriteHandle *sprite);
-	void PrintCacheContents(std::list<wxString> &lines);
+	void PrintCacheContents(Std::list<wxString> &lines);
 	void ClearCache();
 	TPictureMemBlock *GetLightMapMemBlock();
 	bool RemoveFromCache(const wxString &name);
@@ -66,7 +67,7 @@ public:
 	virtual TPictureMEM *GetSnapshotForSavegame();
 	// The snapshot that the next savegames show is made by MakeSnapshotForSavegame and let go by
 	// ClearSnapshotForSavegame.
-	virtual bool CaptureScreen(class TPictureIO &picture);
+	virtual bool CaptureScreen(TPictureIO &picture);
 	/** Takes the picture of the game as it was last shown, unless a kept one is there and `keep` is false; `keep` keeps it. */
 	virtual void MakeSnapshotForSavegame(bool keep);
 	/** Lets the snapshot go, unless it is kept and `keep` is false; `keep` also lets go of the keeping. */
@@ -75,7 +76,7 @@ public:
 	 * What a backend gives to the snapshots: the picture of the game that was shown last, as 3 bytes (red,
 	 * green, blue) to a pixel, the lines from the top.
 	 */
-	virtual bool ReadScreen(std::vector<unsigned char> &rgb, int &width, int &height);
+	virtual bool ReadScreen(Std::vector<unsigned char> &rgb, int &width, int &height);
 	virtual void CalculateDisplayedArea(const wxSize &windowSize, const wxSize &renderSize, wxRect *displayedArea);
 	/** False when it cannot. Here only the area is worked out. */
 	virtual bool InitGraphics(const wxSize &windowSize, wxSize &renderSize, wxRect *displayedArea);

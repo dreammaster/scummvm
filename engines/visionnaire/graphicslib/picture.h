@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_PICTURE_H
 #define VISIONNAIRE_GRAPHICSLIB_PICTURE_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
@@ -161,7 +160,7 @@ private:
 	/** Notes the picture for RetryFailedPicturesLoad() (once). */
 	void noteFailedLoad();
 
-	static std::vector<TPictureIO *> _loadFailedPics;
+	static Std::vector<TPictureIO *> _loadFailedPics;
 	static wxCriticalSection RetryFailedPicturesSection;
 	static wxCriticalSection _mutexStatus;
 	static bool s_bTestCacheFileTime;

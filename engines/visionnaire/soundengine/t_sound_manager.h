@@ -24,8 +24,7 @@
 
 // The sound system as the engine sees it.
 
-#include <list>
-
+#include "common/std/list.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -103,7 +102,7 @@ public:
 	virtual bool IsLoop(int /*id*/) const { return false; }
 	virtual wxString GetExistingSoundFromID(int /*id*/) const { return wxString(); }
 	virtual float GetSampleAvg(int /*id*/) const { return 0.0f; }
-	virtual void PrintSounds(std::list<wxString> &/*lines*/) const {}
+	virtual void PrintSounds(Std::list<wxString> &/*lines*/) const {}
 	virtual void Update() {}
 	virtual bool IsSoundSystemReady() const { return false; }
 	virtual void AdjustVolume(int /*music*/, int /*sound*/, int /*speech*/, int /*movie*/, int /*global*/) {}

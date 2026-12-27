@@ -24,10 +24,9 @@
 
 // The tweens (the changes of a number over a time) of the scripts and of the action parts that move objects.
 
-#include <functional>
-#include <string>
-
+#include "common/str.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
+#include "visionnaire/utils/easing.h"
 
 namespace Visionnaire {
 
@@ -36,7 +35,7 @@ public:
 	Tween() : Tween(0.0, 0.0, 0.0, nullptr, false, false) {
 	}
 	/** `duration`: milliseconds (a duration that is not above 0 is taken as 1). */
-	Tween(double begin, double end, double duration, std::function<double(double)> easing, bool loop, bool pingPong);
+	Tween(double begin, double end, double duration, EasingFunction easing, bool loop, bool pingPong);
 
 	/** The tween goes on by `deltaMs` milliseconds. */
 	void Update(float deltaMs);
@@ -46,8 +45,8 @@ public:
 		return _value;
 	}
 
-	// The name a script gave a tween (TGameControl::StartTween(const Tween &, const std::string &)).
-	std::string name;
+	// The name a script gave a tween (TGameControl::StartTween(const Tween &, const Common::String &)).
+	Common::String name;
 
 private:
 	double _elapsed;
@@ -57,7 +56,7 @@ private:
 	double _value;
 	bool _loop;
 	bool _pingPong;
-	std::function<double(double)> _easing;
+	EasingFunction _easing;
 };
 
 struct TVisObjTween {

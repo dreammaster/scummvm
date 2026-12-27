@@ -22,8 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_V_LIST_H
 #define VISIONNAIRE_DATASTRUCT_V_LIST_H
 
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/datastruct/vis_obj_ref.h"
 
 namespace Visionnaire {
@@ -32,8 +31,8 @@ class TVisionaireObject;
 
 class TVList {
 public:
-	typedef std::vector<TVisionaireObject *>::iterator iterator;
-	typedef std::vector<TVisionaireObject *>::const_iterator const_iterator;
+	typedef Std::vector<TVisionaireObject *>::iterator iterator;
+	typedef Std::vector<TVisionaireObject *>::const_iterator const_iterator;
 
 	TVList() = default;
 	TVList(const TVList &other);
@@ -66,13 +65,13 @@ public:
 	const_iterator end() const {
 		return items.end();
 	}
-	std::vector<TVisionaireObject *>::reverse_iterator rbegin() {
+	Std::vector<TVisionaireObject *>::reverse_iterator rbegin() {
 		return items.rbegin();
 	}
-	std::vector<TVisionaireObject *>::reverse_iterator rend() {
+	Std::vector<TVisionaireObject *>::reverse_iterator rend() {
 		return items.rend();
 	}
-	std::size_t size() const {
+	size_t size() const {
 		return items.size();
 	}
 	bool empty() const {
@@ -88,7 +87,7 @@ public:
 	/** Makes this list hold references to the same objects as `other`. */
 	void copy(const TVList &other);
 
-	std::vector<TVisionaireObject *> items;
+	Std::vector<TVisionaireObject *> items;
 };
 
 } // End of namespace Visionnaire

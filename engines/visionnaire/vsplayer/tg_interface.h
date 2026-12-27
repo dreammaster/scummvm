@@ -22,10 +22,8 @@
 #ifndef VISIONNAIRE_VSPLAYER_TG_INTERFACE_H
 #define VISIONNAIRE_VSPLAYER_TG_INTERFACE_H
 
-#include <cstdint>
-#include <unordered_map>
-#include <vector>
-
+#include "common/std/map.h"
+#include "common/std/vector.h"
 #include "visionnaire/vsplayer/t_paint_control.h"
 #include "visionnaire/baselib/t_polygon_list.h"
 #include "visionnaire/baselib/t_timer.h"
@@ -75,7 +73,7 @@ public:
 	 *  command button). */
 	void InitActiveCommand();
 	/** The border polygon is made from these points (and the bounds from it). */
-	void SetPolygon(const std::vector<wxPoint> &points);
+	void SetPolygon(const Std::vector<wxPoint> &points);
 
 	// The button or item with that id.
 	TManagedObject *GetObject(const TVisObjRef &object) const;
@@ -131,21 +129,21 @@ protected:
 	wxRect _bounds;
 	TPolygonList _polygons;
 	TPictureIO _background;
-	std::vector<TGActionArea *> _actionAreas;
-	std::vector<TGCommand *> _commands;
-	std::vector<THItem *> _items;
+	Std::vector<TGActionArea *> _actionAreas;
+	Std::vector<TGCommand *> _commands;
+	Std::vector<THItem *> _items;
 	TGScrollButton *_scrollBack;
 	TGScrollButton *_scrollForward;
-	std::vector<TGPlaceHolder *> _placeHolders;
-	std::vector<TMButton *> _buttons;
-	std::unordered_map<std::uint32_t, int> _buttonIndex;
-	std::unordered_map<std::uint32_t, int> _itemIndex;
+	Std::vector<TGPlaceHolder *> _placeHolders;
+	Std::vector<TMButton *> _buttons;
+	Std::unordered_map<uint32, int> _buttonIndex;
+	Std::unordered_map<uint32, int> _itemIndex;
 	TGCommand *_activeCommand;
 	int _activePlaceHolders;
 
 private:
 	/** The key of an id in the indexes above. */
-	static std::uint32_t idKey(const TVisObjRef &object);
+	static uint32 idKey(const TVisObjRef &object);
 	/** Adds a button to the list of all of them and to their index. */
 	void addButton(TMButton *button);
 };

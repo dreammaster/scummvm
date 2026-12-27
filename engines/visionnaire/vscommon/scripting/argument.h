@@ -22,8 +22,8 @@
 #ifndef VISIONNAIRE_VSCOMMON_SCRIPTING_ARGUMENT_H
 #define VISIONNAIRE_VSCOMMON_SCRIPTING_ARGUMENT_H
 
-#include <variant>
-#include <vector>
+#include "common/std/vector.h"
+#include "common/textconsole.h"
 
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/datastruct/t_sprite.h"
@@ -65,6 +65,74 @@ enum class TArgType {
 	kFlags = 21,
 };
 
+/** Holds a copy of one value of any type (nothing at first). */
+class TArgumentValue {
+public:
+	TArgumentValue() = default;
+	TArgumentValue(const TArgumentValue &other) : _holder(other._holder ? other._holder->clone() : nullptr) {
+	}
+	~TArgumentValue() {
+		delete _holder;
+	}
+
+	TArgumentValue &operator=(const TArgumentValue &other) {
+		if (this != &other)
+			replace(other._holder ? other._holder->clone() : nullptr);
+		return *this;
+	}
+	template<typename T>
+	TArgumentValue &operator=(const T &value) {
+		replace(new Holder<T>(value));
+		return *this;
+	}
+
+	void clear() {
+		replace(nullptr);
+	}
+
+	/** The value, which has to be of the type T. */
+	template<typename T>
+	T &get() {
+		return holder<T>()->_value;
+	}
+	template<typename T>
+	const T &get() const {
+		return holder<T>()->_value;
+	}
+
+private:
+	struct HolderBase {
+		virtual ~HolderBase() {}
+		virtual HolderBase *clone() const = 0;
+	};
+
+	template<typename T>
+	struct Holder : public HolderBase {
+		explicit Holder(const T &value) : _value(value) {
+		}
+		HolderBase *clone() const override {
+			return new Holder<T>(_value);
+		}
+
+		T _value;
+	};
+
+	template<typename T>
+	Holder<T> *holder() const {
+		Holder<T> *result = dynamic_cast<Holder<T> *>(_holder);
+		if (!result)
+			error("TArgumentValue: the value is of another type");
+		return result;
+	}
+
+	void replace(HolderBase *newHolder) {
+		delete _holder;
+		_holder = newHolder;
+	}
+
+	HolderBase *_holder = nullptr;
+};
+
 class TArgument {
 public:
 	TArgument() = default;
@@ -88,14 +156,14 @@ public:
 	void Set(const TVisObjRef &value);
 	void Set(TVisionaireObject *value);
 	void Set(const TVList &value);
-	void Set(const std::vector<int> &value);
-	void Set(const std::vector<float> &value);
-	void Set(const std::vector<wxPoint> &value);
-	void Set(const std::vector<wxRect> &value);
-	void Set(const std::vector<TSprite> &value);
-	void Set(const std::vector<TCharHolder> &value);
-	void SetPaths(const std::vector<TCharHolder> &value);
-	void Set(const std::vector<TTextLanguage> &value);
+	void Set(const Std::vector<int> &value);
+	void Set(const Std::vector<float> &value);
+	void Set(const Std::vector<wxPoint> &value);
+	void Set(const Std::vector<wxRect> &value);
+	void Set(const Std::vector<TSprite> &value);
+	void Set(const Std::vector<TCharHolder> &value);
+	void SetPaths(const Std::vector<TCharHolder> &value);
+	void Set(const Std::vector<TTextLanguage> &value);
 
 	void Add(const TVisObjRef &value);
 	void Add(int value);
@@ -116,15 +184,15 @@ public:
 	const TSprite &GetSprite() const;
 	const TTextLanguage &GetText() const;
 	TVisObjRef GetObject() const;
-	const std::vector<int> &GetIntList() const;
-	const std::vector<float> &GetFloatList() const;
-	const std::vector<wxPoint> &GetPointList() const;
-	const std::vector<wxRect> &GetRectList() const;
-	const std::vector<TCharHolder> &GetStringList() const;
-	const std::vector<TCharHolder> &GetPathList() const;
-	const std::vector<TSprite> &GetSpriteList() const;
+	const Std::vector<int> &GetIntList() const;
+	const Std::vector<float> &GetFloatList() const;
+	const Std::vector<wxPoint> &GetPointList() const;
+	const Std::vector<wxRect> &GetRectList() const;
+	const Std::vector<TCharHolder> &GetStringList() const;
+	const Std::vector<TCharHolder> &GetPathList() const;
+	const Std::vector<TSprite> &GetSpriteList() const;
 	const TVList &GetObjectList() const;
-	const std::vector<TTextLanguage> &GetTextList() const;
+	const Std::vector<TTextLanguage> &GetTextList() const;
 
 	// Only succeeds (returns true) when currently kFloat, converting in place to kInt; otherwise leaves this
 	// unchanged and returns false.
@@ -146,18 +214,13 @@ public:
 	}
 
 private:
-	using Payload = std::variant<std::monostate, bool, int, double, wxPoint, wxRect, wxString, TSprite, TVisObjRef,
-	      TTextLanguage, std::vector<int>, std::vector<float>, std::vector<wxPoint>,
-	      std::vector<wxRect>, std::vector<TCharHolder>, std::vector<TSprite>, TVList,
-	      std::vector<TTextLanguage>>;
-
 	template<typename T>
 	const T &GetOr(TArgType type, const T &defaultValue) const {
-		return _type == type ? std::get<T>(_value) : defaultValue;
+		return _type == type ? _value.get<T>() : defaultValue;
 	}
 
 	TArgType _type = TArgType::kNone;
-	Payload _value;
+	TArgumentValue _value;
 };
 
 } // End of namespace Visionnaire

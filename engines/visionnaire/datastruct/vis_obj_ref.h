@@ -22,10 +22,7 @@
 #ifndef VISIONNAIRE_DATASTRUCT_VIS_OBJ_REF_H
 #define VISIONNAIRE_DATASTRUCT_VIS_OBJ_REF_H
 
-#include <cstdint>
-#include <string>
-#include <vector>
-
+#include "common/std/vector.h"
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/baselib/t_text_language.h"
@@ -83,7 +80,7 @@ public:
 	TVisObjRef GetParent() const;
 	int GetParentField() const;
 	/** The object's id as its 4 raw bytes (an empty TId(-1,-1) when empty). */
-	const std::uint8_t *GetId() const;
+	const uint8 *GetId() const;
 	long GetOrder() const;
 	bool ChangeOrder(TMoveOrderEnum move);
 	void SetName(const TCharHolder &name);
@@ -104,17 +101,17 @@ public:
 	const TSprite &GetSprite(int fieldId) const;
 	TVisObjRef GetLink(int fieldId) const;
 	void GetLinks(int fieldId, TypeOrder order, TVList &outLinks) const;
-	void GetPoints(int fieldId, std::vector<wxPoint> &outPoints) const;
-	void GetRects(int fieldId, std::vector<wxRect> &outRects) const;
-	void GetSprites(int fieldId, std::vector<TSprite> &outSprites) const;
-	void GetStrings(int fieldId, std::vector<TCharHolder> &outStrings) const;
-	void GetPaths(int fieldId, std::vector<TCharHolder> **outPaths) const;
-	void GetPaths(int fieldId, std::vector<TCharHolder> &outPaths) const;
-	void GetInts(int fieldId, std::vector<int> &outInts) const;
-	void GetBools(int fieldId, std::vector<bool> &outBools) const;
-	void GetFloats(int fieldId, std::vector<float> &outFloats) const;
-	void GetTexts(int fieldId, std::vector<TTextLanguage> **outTexts) const;
-	void GetTextsCopy(int fieldId, std::vector<TTextLanguage> &outTexts) const;
+	void GetPoints(int fieldId, Std::vector<wxPoint> &outPoints) const;
+	void GetRects(int fieldId, Std::vector<wxRect> &outRects) const;
+	void GetSprites(int fieldId, Std::vector<TSprite> &outSprites) const;
+	void GetStrings(int fieldId, Std::vector<TCharHolder> &outStrings) const;
+	void GetPaths(int fieldId, Std::vector<TCharHolder> **outPaths) const;
+	void GetPaths(int fieldId, Std::vector<TCharHolder> &outPaths) const;
+	void GetInts(int fieldId, Std::vector<int> &outInts) const;
+	void GetBools(int fieldId, Std::vector<bool> &outBools) const;
+	void GetFloats(int fieldId, Std::vector<float> &outFloats) const;
+	void GetTexts(int fieldId, Std::vector<TTextLanguage> **outTexts) const;
+	void GetTextsCopy(int fieldId, Std::vector<TTextLanguage> &outTexts) const;
 	void GetList(int fieldId, TVList &outList) const;
 	unsigned long GetLinksListSize(int fieldId) const;
 	int GetLinksHighestOrder(int fieldId) const;
@@ -129,25 +126,25 @@ public:
 	void SetValue(int fieldId, const wxString &value, TSendEventEnum event);
 	void SetValue(int fieldId, const TSprite &value, TSendEventEnum event);
 	void SetValue(int fieldId, const TVList &value, bool notify);
-	void SetValue(int fieldId, const std::vector<wxRect> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<TSprite> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<wxPoint> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<TCharHolder> &value, TSendEventEnum event);
-	void SetPathList(int fieldId, const std::vector<TCharHolder> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<int> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<bool> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<float> &value, TSendEventEnum event);
-	void SetValue(int fieldId, const std::vector<TTextLanguage> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<wxRect> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<TSprite> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<wxPoint> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<TCharHolder> &value, TSendEventEnum event);
+	void SetPathList(int fieldId, const Std::vector<TCharHolder> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<int> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<bool> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<float> &value, TSendEventEnum event);
+	void SetValue(int fieldId, const Std::vector<TTextLanguage> &value, TSendEventEnum event);
 
 	void SetLinkAnyObject(int fieldId, bool notify);
 	void SetLink(int fieldId, const TVisObjRef &value, bool notify);
 	void RemoveLink(int fieldId, const TId &id, bool notify);
 	void ClearLink(int fieldId, bool notify);
-	void GetObjectsLinkedTo(TVList &out, std::vector<int> &fields) const;
-	bool ContainsLinkTo(const TVisObjRef &other, std::vector<int> &fields, std::vector<bool> &isList,
-	                    std::vector<bool> &isParent);
+	void GetObjectsLinkedTo(TVList &out, Std::vector<int> &fields) const;
+	bool ContainsLinkTo(const TVisObjRef &other, Std::vector<int> &fields, Std::vector<bool> &isList,
+	                    Std::vector<bool> &isParent);
 	unsigned long GetSizeMemory(bool deep, bool unused) const;
-	void CopyContent(const TVisObjRef &source, bool copyParents, std::vector<int> *skip);
+	void CopyContent(const TVisObjRef &source, bool copyParents, Std::vector<int> *skip);
 	void SetTemporary(bool temporary);
 	long GetLastModified() const;
 	void SetLastModified(long stamp);

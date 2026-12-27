@@ -24,9 +24,8 @@
 
 // An animation shown in the game. TODO: 3D model and Spine animations are not implemented.
 
-#include <list>
-#include <vector>
-
+#include "common/std/list.h"
+#include "common/std/vector.h"
 #include "visionnaire/vsplayer/managed/t_animation_owner.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/datastruct/v_list.h"
@@ -64,7 +63,7 @@ public:
 	/** Draws the current sprite with the properties of the owning object. */
 	void Draw(float alpha, unsigned int color, int frame);
 	/** Draws the skeleton of a Spine animation mixed with those of `overlays`; does nothing without one. */
-	void DrawMixed(float alpha, unsigned int color, const std::vector<TGAnimation *> &overlays);
+	void DrawMixed(float alpha, unsigned int color, const Std::vector<TGAnimation *> &overlays);
 	void DrawWithLightMap(float alpha, void *lightMap, int frame);
 
 	/** After the game was paused (a menu) the timer is moved on by the time it was
@@ -147,29 +146,29 @@ public:
 	static wxString GetEventHandlerAnimStopped();
 
 	/** The lines of text the debugger shows for the animation at `position` of the running ones (added to `lines`). */
-	static void GetAnimationDetails(std::list<TGAnimation *>::iterator position, std::list<wxString> &lines);
+	static void GetAnimationDetails(Std::list<TGAnimation *>::iterator position, Std::list<wxString> &lines);
 	/** The details of all running animations (with `onlyPreloaded` only the preloaded ones that are not cursors). */
-	static void PrintRunningAnimations(std::list<wxString> &lines, bool onlyPreloaded);
+	static void PrintRunningAnimations(Std::list<wxString> &lines, bool onlyPreloaded);
 	/** Draws the running animation number `index` in a 256 by 256 frame at `position` (and moves that down by a frame)
 	 *  and adds its details to `lines`. */
-	static void DrawAnimation(int index, wxPoint &position, unsigned int color, float alpha, std::list<wxString> &lines,
+	static void DrawAnimation(int index, wxPoint &position, unsigned int color, float alpha, Std::list<wxString> &lines,
 	                          bool drawFirstSprite);
 
 	static unsigned long GetAnimationCount();
 	/** The memory the pictures of all running animations take. */
 	static long GetSizeOfAllAnimations();
-	static std::list<TGAnimation *> &GetRunningAnimations();
+	static Std::list<TGAnimation *> &GetRunningAnimations();
 
 private:
 	/** The shared tail of the hide functions: ends the animation at `position` of
 	 *  the list (and removes it unless it is preloaded). */
-	static void hideAnimation(std::list<TGAnimation *>::iterator position, const TVisObjRef &dataObject);
+	static void hideAnimation(Std::list<TGAnimation *>::iterator position, const TVisObjRef &dataObject);
 
-	std::vector<TAnimationOwner *> _owners;
+	Std::vector<TAnimationOwner *> _owners;
 	TVList _frames;
 	TVisObjRef _ownerObject;
 
-	static std::list<TGAnimation *> RunningAnimations;
+	static Std::list<TGAnimation *> RunningAnimations;
 	static wxString EventHandlerAnimStarted;
 	static wxString EventHandlerAnimStopped;
 };
