@@ -19,44 +19,41 @@
  *
  */
 
-// The global `graphics` of the scripts, and the sprites, framebuffers, buffers and movies that it makes (the
-// metatables "Visionaire.TGraphics", "Visionaire.Sprite", "Visionaire.TFramebuffer", "Visionaire.TBuffer" and
-// "Visionaire.TMovie").
-#include <string.h>
+// The global `graphics` of the scripts, and the sprites, framebuffers, buffers and movies that it makes.
 
-#include <algorithm>
-#include <functional>
+#include "visionnaire/vsplayer/scripting/lua_system.h"
 
-#include "visionnaire/vsplayer/main/app_globals.h"
-#include "visionnaire/utils/diagnostics.h"
-#include "visionnaire/stubs/sdl_stub.h"
-#include "visionnaire/graphicslib/t_framebuffer.h"
-#include "visionnaire/vsplayer/tg_character.h"
-#include "visionnaire/vsplayer/tg_scene.h"
-#include "visionnaire/mmedialib/t_movie.h"
-#include "visionnaire/vsplayer/t_paint_control.h"
-#include "visionnaire/graphicslib/t_picture_format.h"
-#include "visionnaire/utils/easing.h"
-#include "visionnaire/utils/tween.h"
-#include "visionnaire/vscommon/scripting/lua_api.h"
+#include "common/algorithm.h"
+#include "common/system.h"
+
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/noise1234.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/shader.h"
 #include "visionnaire/graphicslib/sub_sys.h"
+#include "visionnaire/graphicslib/t_framebuffer.h"
+#include "visionnaire/graphicslib/t_picture_format.h"
+#include "visionnaire/mmedialib/t_movie.h"
+#include "visionnaire/stubs/sdl_stub.h"
+#include "visionnaire/utils/diagnostics.h"
+#include "visionnaire/utils/easing.h"
+#include "visionnaire/utils/tween.h"
 #include "visionnaire/vscommon/c_font.h"
 #include "visionnaire/vscommon/obj_access.h"
+#include "visionnaire/vscommon/scripting/lua_api.h"
 #include "visionnaire/vscommon/scripting/lua_conversion.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
 #include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 #include "visionnaire/vsplayer/animation_game.h"
 #include "visionnaire/vsplayer/control/game_control.h"
-#include "visionnaire/vsplayer/scripting/lua_system.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/scripting/player_commands.h"
+#include "visionnaire/vsplayer/t_paint_control.h"
+#include "visionnaire/vsplayer/tg_character.h"
+#include "visionnaire/vsplayer/tg_scene.h"
 
 namespace Visionnaire {
 
-// TGameControl implements every accessor used below, but g_pGameControl is only declared as TMasterControl*.
 static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
@@ -64,14 +61,14 @@ static TGameControl *gameControl() {
 static const char *const kGraphicsMetatable = "Visionaire.TGraphics";
 static const char *const kFramebufferMetatable = "Visionaire.TFramebuffer";
 
-static void notReconstructed(const char *name) {
+static void notSupported(const char *name) {
 	if (wxLog::loglevel > 0)
-		wxLog::logexpanded(L"graphics.%s needs the video card backend, which is not reconstructed", wxString(name).wc_str());
+		wxLog::logexpanded("graphics.%s is not supported", name);
 }
 
 #define BACKEND_FUNCTION(name) \
 	static int graphics_##name(lua_State *) { \
-		notReconstructed(#name); \
+		notSupported(#name); \
 		return 0; \
 	}
 
@@ -84,7 +81,6 @@ BACKEND_FUNCTION(bindFramebuffer)
 BACKEND_FUNCTION(clear)
 BACKEND_FUNCTION(createBox2DDebugRender)
 
-// The methods of the sprite, framebuffer, buffer and movie objects, which are the backend's.
 BACKEND_FUNCTION(framebuffer_bind)
 BACKEND_FUNCTION(buffer_bind)
 BACKEND_FUNCTION(buffer_update)
@@ -257,14 +253,12 @@ static int graphics_drawSpriteWithNineRect(lua_State *state) {
 	wxRect dest;
 	wxRect nine;
 
-	if (!ConvertFromLua(dest, 2))
-		{
+	if (!ConvertFromLua(dest, 2)) {
 		lua_pushstring(state, "destRect invalid");
 		return lua_error(state);
 	}
 
-	if (!ConvertFromLua(nine, 3))
-		{
+	if (!ConvertFromLua(nine, 3)) {
 		lua_pushstring(state, "ninerect invalid");
 		return lua_error(state);
 	}
@@ -285,8 +279,8 @@ static int graphics_drawSpriteWithNineRect(lua_State *state) {
 	// the middle part of the picture, and of the destination (never negative)
 	const int middleWidth = width - right - left;
 	const int middleHeight = height - bottom - top;
-	const int destMiddleWidth = std::max(0, dest.width - (left + right));
-	const int destMiddleHeight = std::max(0, dest.height - (top + bottom));
+	const int destMiddleWidth = MAX(0, dest.width - (left + right));
+	const int destMiddleHeight = MAX(0, dest.height - (top + bottom));
 
 	// the edges of the destination: after the left border, after the middle, after the top border, after the middle
 	const int destX1 = dest.x + left;
@@ -370,10 +364,10 @@ static int graphics_loadFromFile(lua_State *state) {
 
 	toUTF(&path, luaL_checklstring(state, 1, nullptr));
 
-	if (path.StartsWith(wxString(L"vispath:")))
+	if (path.StartsWith("vispath:"))
 		path = path.Mid(8, -1);
 
-	wxFileName file(path.ToStdWstring());
+	wxFileName file(path.ToU32String());
 
 	file.NormalizePath();
 
@@ -435,7 +429,7 @@ static int graphics_drawAnimation(lua_State *state) {
 	} else if (wxLog::loglevel >= 0) {
 		wxString id = IdStr(*object->object);
 
-		wxLog::logexpanded(L"graphics_drawAnimation: Animation %s not found", id.wc_str());
+		wxLog::logexpanded("graphics_drawAnimation: Animation %s not found", id.mb_str().c_str());
 	}
 
 	return 0;
@@ -458,7 +452,7 @@ static int graphics_instantiateAnimation(lua_State *state) {
 	if (wxLog::loglevel >= 0) {
 		wxString id = IdStr(ref);
 
-		wxLog::logexpanded(L"Can't start animation %s", id.wc_str());
+		wxLog::logexpanded("Can't start animation %s", id.mb_str().c_str());
 	}
 
 	return 0;
@@ -497,7 +491,7 @@ static int graphics_movieOpen(lua_State *state) {
 	toUTF(&path, name);
 	movie->Initialize(false);
 
-	if (path.StartsWith(wxString(L"vispath:")))
+	if (path.StartsWith("vispath:"))
 		path = path.Mid(8, -1);
 
 	TVisObjRef subtitleFont = game.GetLink(kGameVideoSubtitleFont);
@@ -509,7 +503,7 @@ static int graphics_movieOpen(lua_State *state) {
 	settings.fontId = PackVisId(subtitleFont.GetId());
 	settings.fontManager = gameControl()->GetFontManager();
 
-	wxFileName file(path.ToStdWstring());
+	wxFileName file(path.ToU32String());
 
 	file.NormalizePath();
 	movie->PlayCutScene(file, settings, false, false);
@@ -604,7 +598,7 @@ static int graphics_movie_getTime(lua_State *state) {
 	return 1;
 }
 
-// The original answers 1 value, whatever is on top of the stack (the movie itself).
+// The answer is the movie itself
 static int graphics_movie_pause(lua_State *state) {
 	TMovie **movie = checkMovie(state, 1);
 
@@ -689,14 +683,15 @@ static int graphics_movie_newindex(lua_State *state) {
 	return 0;
 }
 
-/** The shader of the script's number (from 1), null when there is none. */
-static TShader *shaderByNumber(lua_Integer number) {
+TShader *shaderByNumber(lua_Integer number) {
 	if (number < 1 || static_cast<size_t>(number) > shader_list.size())
 		return nullptr;
 
-	auto it = shader_list.begin();
+	Std::list<TShader *>::iterator it = shader_list.begin();
 
-	std::advance(it, number - 1);
+	while (--number)
+		++it;
+
 	return *it;
 }
 
@@ -736,8 +731,12 @@ static int graphics_newindex(lua_State *state) {
 		break;
 
 	case LUA_TSTRING:
-		if (!strcmp(name, "clipboard"))
-			SDL_SetClipboardText(lua_tolstring(state, 3, nullptr));
+		if (!strcmp(name, "clipboard")) {
+			wxString text;
+
+			toUTF(&text, lua_tolstring(state, 3, nullptr));
+			g_system->setTextInClipboard(text.ToU32String());
+		}
 
 		break;
 
@@ -819,7 +818,8 @@ static int graphics_getAnimationInnerSize(lua_State *state) {
 	TVisObjRef ref = objectOrCharacterAnimation(state);
 	TGAnimation *animation = animationOfObject(ref);
 
-	if (!animation)
+	// (an animation that has just started has no picture)
+	if (!animation || !animation->GetCurrentSprite())
 		return 0;
 
 	TPictureIO *sprite = animation->GetCurrentSprite();
@@ -844,7 +844,8 @@ static int graphics_getAnimationSize(lua_State *state) {
 	TVisObjRef ref = objectOrCharacterAnimation(state);
 	TGAnimation *animation = animationOfObject(ref);
 
-	if (!animation)
+	// (an animation that has just started has no picture)
+	if (!animation || !animation->GetCurrentSprite())
 		return 0;
 
 	TPictureIO *sprite = animation->GetCurrentSprite();
@@ -861,7 +862,8 @@ static int graphics_getCurrentSpritePath(lua_State *state) {
 	TVisObjRef ref = objectOrCharacterAnimation(state);
 	TGAnimation *animation = animationOfObject(ref);
 
-	if (!animation)
+	// (an animation that has just started has no picture)
+	if (!animation || !animation->GetCurrentSprite())
 		return 0;
 
 	lua_pushstring(state, animation->GetCurrentSprite()->GetPathNonConst().mb_str());
@@ -977,10 +979,7 @@ static int graphics_isUpsideDown(lua_State *state) {
 }
 
 static int graphics_clipboard(lua_State *state) {
-	char *text = SDL_GetClipboardText();
-
-	lua_pushstring(state, text);
-	SDL_free(text);
+	lua_pushstring(state, wxString::encodeUtf8(g_system->getTextFromClipboard()).c_str());
 	return 1;
 }
 
@@ -996,11 +995,9 @@ static void pushAspectEvent() {
 	SDL_Event event;
 
 	memset(&event, 0, sizeof(event));
-	event.type = 0x200;
-	event.window.event = 6;
-
-	if (SDL_PushEvent(&event) == -1 && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"Event can't be pushed: %s", wxString(SDL_GetError()).wc_str());
+	event.type = SDL_WINDOWEVENT;
+	event.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+	pushedEvents.push(event);
 }
 
 static int graphics_lockAspectRatio(lua_State *) {
@@ -1034,8 +1031,7 @@ static int graphics_shaderDrawCallback(lua_State *state) {
 	return 0;
 }
 
-// graphics.lightmapCallback("name") is the Lua function that may change the colour of a lightmap pixel
-// (TGScene::GetTint).
+// The Lua function that may change the colour of a lightmap pixel.
 static int graphics_lightmapCallback(lua_State *state) {
 	TGScene::LuaLightmapCallback = luaL_checklstring(state, 1, nullptr);
 	return 0;
@@ -1056,8 +1052,7 @@ static int graphics_shaderUse(lua_State *state) {
 // "i_..." an integer), a table of 2, 3, 4, 9 or 16 numbers (a vector or a matrix), a string with the path of a
 // texture ("_t_..."), or the framebuffer object ("_t_...").
 static int graphics_shaderUniform(lua_State *state) {
-	static std::vector<float> values;
-
+	Std::vector<float> values;
 	const char *name = luaL_checklstring(state, 2, nullptr);
 	lua_Integer number = luaL_checkinteger(state, 1);
 	bool integer = false;
@@ -1106,9 +1101,7 @@ static int graphics_shaderUniform(lua_State *state) {
 			break;
 		}
 
-	// (a table does not stop at the "_t_" check: the original goes on with it)
 	// fall through
-
 	case LUA_TUSERDATA:
 		if (length > 3 && name[0] == '_' && name[1] == 't' && name[2] == '_') {
 			TFramebuffer **framebuffer = static_cast<TFramebuffer **>(luaL_checkudata(state, 3, kFramebufferMetatable));
@@ -1127,7 +1120,7 @@ static int graphics_shaderUniform(lua_State *state) {
 
 			toUTF(&path, luaL_checklstring(state, 3, nullptr));
 
-			if (path.StartsWith(wxString(L"vispath:")))
+			if (path.StartsWith("vispath:"))
 				path = path.Mid(8, -1);
 
 			shader->SetUniformTexture(name + 3, path.mb_str());
@@ -1137,7 +1130,7 @@ static int graphics_shaderUniform(lua_State *state) {
 
 	default:
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"invalid argument to fastShaderUniform");
+			wxLog::logexpanded("invalid argument to fastShaderUniform");
 
 		return 0;
 	}
@@ -1178,12 +1171,12 @@ static int graphics_drawFont(lua_State *state) {
 static int graphics_performLinebreaks(lua_State *state) {
 	const char *text = luaL_checklstring(state, 1, nullptr);
 	wxString converted;
-	std::list<wxString> lines;
+	Std::list<wxString> lines;
 
 	toUTF(&converted, text);
 	g_pGameControl->GetFontManager()->PerformAutoLineBreak(converted, lines);
 
-	std::vector<TCharHolder> holders;
+	Std::vector<TCharHolder> holders;
 
 	for (const wxString &line : lines)
 		holders.push_back(TCharHolder(line.mb_str()));
@@ -1199,7 +1192,7 @@ static int graphics_evalTween(lua_State *state) {
 	double end = luaL_checknumber(state, 2);
 	double part = luaL_checknumber(state, 3);
 	int easing = static_cast<int>(luaL_checkinteger(state, 4));
-	std::function<double(double)> chosen = easingByNumber(easing);
+	EasingFunction chosen = easingByNumber(easing);
 
 	if (!chosen)
 		chosen = Easing::LinearInOut;
@@ -1221,9 +1214,9 @@ static int graphics_evalTween(lua_State *state) {
 // the scene (where 0, the default), after the interfaces (1) or before the scene (-1); a name is only in a list
 // once.
 static int graphics_addDrawFunc(lua_State *state) {
-	std::string name = luaL_checklstring(state, 1, nullptr);
+	Common::String name = luaL_checklstring(state, 1, nullptr);
 	lua_Integer where = luaL_optinteger(state, 2, 0);
-	std::vector<std::string> *list = nullptr;
+	Std::vector<Common::String> *list = nullptr;
 
 	if (where == 0)
 		list = &luaDrawAfterScene;
@@ -1232,7 +1225,7 @@ static int graphics_addDrawFunc(lua_State *state) {
 	else if (where == -1)
 		list = &luaDrawBeforeScene;
 
-	if (list && std::find(list->begin(), list->end(), name) == list->end())
+	if (list && Common::find(list->begin(), list->end(), name) == list->end())
 		list->push_back(name);
 
 	return 0;
@@ -1246,12 +1239,16 @@ static int graphics_setDrawFunc(lua_State *state) {
 
 // The name leaves all of the three lists.
 static int graphics_removeDrawFunc(lua_State *state) {
-	std::string name = luaL_checklstring(state, 1, nullptr);
+	Common::String name = luaL_checklstring(state, 1, nullptr);
 
-	for (std::vector<std::string> *list : {
-	            &luaDrawAfterInterfaces, &luaDrawAfterScene, &luaDrawBeforeScene
-	        })
-		list->erase(std::remove(list->begin(), list->end(), name), list->end());
+	Std::vector<Common::String> *const lists[] = {&luaDrawAfterInterfaces, &luaDrawAfterScene, &luaDrawBeforeScene};
+
+	for (Std::vector<Common::String> *list : lists) {
+		Std::vector<Common::String>::iterator it = Common::find(list->begin(), list->end(), name);
+
+		if (it != list->end())
+			list->erase(it);
+	}
 
 	return 0;
 }

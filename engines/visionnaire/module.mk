@@ -136,6 +136,10 @@ MODULE_OBJS = \
 	vsplayer/managed/tm_character.o \
 	vsplayer/managed/tm_object.o \
 	vsplayer/managed/tm_savegame.o \
+	vsplayer/scripting/lua_graphics.o \
+	vsplayer/scripting/lua_system.o \
+	vsplayer/scripting/player_commands.o \
+	vsplayer/scripting/scripting_utils.o \
 	vstables/record_callbacks.o \
 	vstables/record_callbacks_manual.o \
 	vstables/record_prints.o \

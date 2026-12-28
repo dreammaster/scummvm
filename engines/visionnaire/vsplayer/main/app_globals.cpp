@@ -76,6 +76,8 @@ Std::vector<Common::String> luaDrawAfterInterfaces;
 Common::String drawLua;
 float b2xoffset = 0.0f;
 float b2yoffset = 0.0f;
+float windowBrightness = 1.0f;
+Common::Queue<SDL_Event> pushedEvents;
 
 wxString passw("AGAME4VISPL4");
 unsigned int Vflags = 0;

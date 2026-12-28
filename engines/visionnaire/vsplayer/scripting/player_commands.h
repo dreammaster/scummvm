@@ -28,7 +28,7 @@
 
 namespace Visionnaire {
 
-/** The easing of the scripts' number (0 to 32, the globals `easeBackIn` ... of SetEnums); an unknown number is linear. */
+/** The easing of the scripts' number (0 to 32, eEaseBackIn ...), null for another number. */
 EasingFunction easingByNumber(int number);
 
 void Register_CmdCreateEvent();

@@ -28,6 +28,8 @@
 
 namespace Visionnaire {
 
+class TShader;
+
 /** Makes the global `system` (metatable "Visionaire.TSystem"). */
 void lua_open_system(lua_State *state);
 /** The `__gc` of the objects of the scripts that need none: it does nothing. */
@@ -42,10 +44,10 @@ unsigned long getProcessMem();
 void luaopen_Graphics(lua_State *state);
 void luaopen_GraphicsObject(lua_State *state);
 
-/**
- * The Lua side of the drawing: the classes of the drawing, `sha1`, `graphics`, `system`, `setDelay`. The Box2D
- * bindings (tolua_b2_open, a third-party library) are not here.
- */
+/** The shader of the scripts' number (from 1), null when there is none. */
+TShader *shaderByNumber(lua_Integer number);
+
+/** The Lua side of the drawing: the classes of the drawing, `sha1`, `graphics`, `system`, `setDelay`. */
 void InitDrawLua(lua_State *state);
 int lua_sha1(lua_State *state);
 int lua_setDelay(lua_State *state);

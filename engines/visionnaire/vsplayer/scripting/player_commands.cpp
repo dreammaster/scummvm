@@ -19,38 +19,38 @@
  *
  */
 
-// The commands of the scripts that only the player has ("VisPlayerCmds" in the help of the editor), with
-// InitPlayerCommands() that registers them.
-#include <cmath>
-#include <cstring>
-#include <functional>
+// The commands of the scripts that only the player has.
 
-#include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vsplayer/scripting/player_commands.h"
+
+#include "common/compression/deflate.h"
+#include "common/endian.h"
+#include "common/system.h"
+
+#include "visionnaire/baselib/base64.h"
+#include "visionnaire/baselib/t_polygon_list.h"
+#include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/graphicslib/picture.h"
+#include "visionnaire/graphicslib/shader.h"
+#include "visionnaire/graphicslib/sub_sys.h"
+#include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/stubs/sdl_stub.h"
+#include "visionnaire/utils/easing.h"
+#include "visionnaire/vscommon/obj_access.h"
+#include "visionnaire/vscommon/scripting/command.h"
+#include "visionnaire/vscommon/scripting/lua_conversion.h"
+#include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
+#include "visionnaire/vsplayer/animation_game.h"
+#include "visionnaire/vsplayer/control/game_control.h"
+#include "visionnaire/vsplayer/control/game_controller.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vsplayer/managed/t_managed_object.h"
+#include "visionnaire/vsplayer/scripting/lua_system.h"
 #include "visionnaire/vsplayer/t_game_client_sdk.h"
 #include "visionnaire/vsplayer/tg_character.h"
 #include "visionnaire/vsplayer/tg_object_manager.h"
 #include "visionnaire/vsplayer/tg_text.h"
-#include "visionnaire/baselib/t_polygon_list.h"
-#include "visionnaire/utils/easing.h"
-#include "visionnaire/vsplayer/managed/t_managed_object.h"
-#include "visionnaire/soundengine/t_sound_manager.h"
-#include "visionnaire/vscommon/scripting/command.h"
-#include "visionnaire/vscommon/obj_access.h"
-#include "visionnaire/vscommon/scripting/lua_conversion.h"
-#include "visionnaire/vscommon/scripting/vis_lua_objects.h"
-#include "visionnaire/vsplayer/animation_game.h"
-#include "visionnaire/graphicslib/graphics.h"
-#include "visionnaire/graphicslib/picture.h"
-#include "visionnaire/baselib/base64.h"
-#include "visionnaire/graphicslib/shader.h"
-#include "visionnaire/graphicslib/sub_sys.h"
-#include "visionnaire/baselib/zlibShim.h"
-#include "visionnaire/vsplayer/control/game_control.h"
-#include "visionnaire/vsplayer/control/game_controller.h"
-#include "visionnaire/vsplayer/scripting/lua_system.h"
-#include "visionnaire/vsplayer/scripting/player_commands.h"
 #include "visionnaire/vstables/visionaire_game.h"
 
 namespace Visionnaire {
@@ -218,7 +218,7 @@ bool CmdGetVolume::Do() {
 
 	if (_type > kGlobalVolume) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Invalid sound type %d.", static_cast<int>(_type));
+			wxLog::logexpanded("Invalid sound type %d.", static_cast<int>(_type));
 
 		return false;
 	}
@@ -278,7 +278,7 @@ bool CmdSetVolume::Do() {
 
 	if (_type > kGlobalVolume) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Invalid sound type %d.", static_cast<int>(_type));
+			wxLog::logexpanded("Invalid sound type %d.", static_cast<int>(_type));
 
 		return false;
 	}
@@ -288,7 +288,7 @@ bool CmdSetVolume::Do() {
 
 	if (_volume > 100) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Invalid volume %d. Volume must be between 0 and 100.", static_cast<int>(_volume));
+			wxLog::logexpanded("Invalid volume %d. Volume must be between 0 and 100.", static_cast<int>(_volume));
 
 		return false;
 	}
@@ -332,7 +332,7 @@ public:
 };
 
 static void CmdGetCursorPos_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"3.3"));
+	syntax.SetMinVersion("3.3");
 }
 
 bool CmdGetCursorPos::Do() {
@@ -355,7 +355,7 @@ public:
 };
 
 static void CmdSetCursorPos_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"3.3"));
+	syntax.SetMinVersion("3.3");
 	syntax.AddArg(TArgType::kPoint, true);
 }
 
@@ -368,8 +368,7 @@ bool CmdSetCursorPos::Do() {
 	return Redo();
 }
 
-// The position is scaled from the resolution of the game to the displayed area of the window, the cursor of the
-// window is warped there, and a mouse motion event with the position is pushed so that the game sees the move.
+// The position is scaled to the displayed area, and an event lets the game see the move.
 bool CmdSetCursorPos::Redo() {
 	TVisObjRef game = gameControl()->GetVisionaire()->GetGame();
 	const wxPoint *resolution = game.GetPoint(kGameWindowResolution);
@@ -378,14 +377,15 @@ bool CmdSetCursorPos::Redo() {
 	int x = static_cast<int>(g_displayedArea.GetWidth() * scaleX) + g_displayedArea.x;
 	int y = static_cast<int>(g_displayedArea.GetHeight() * scaleY) + g_displayedArea.y;
 
-	SDL_WarpMouseInWindow(VSPlayerWindow, x, y);
+	g_system->warpMouse(x, y);
 
 	SDL_Event event;
 
+	memset(&event, 0, sizeof(event));
 	event.type = SDL_MOUSEMOTION;
 	event.motion.x = x;
 	event.motion.y = y;
-	SDL_PushEvent(&event);
+	pushedEvents.push(event);
 	return true;
 }
 
@@ -407,22 +407,22 @@ enum {
 /** The code of an event handler's event from its name, or -1 (the first four are only for registering). */
 static int eventFromName(const wxString &name, bool all) {
 	static const struct {
-		const wchar_t *name;
+		const char *name;
 		int code;
 	} kEvents[] = {
-		{L"animationStarted", kEventAnimationStarted},
-		{L"animationStopped", kEventAnimationStopped},
-		{L"textStarted", kEventTextStarted},
-		{L"textStopped", kEventTextStopped},
-		{L"mainLoop", kEventMainLoop},
-		{L"mouseEvent", kEventMouse},
-		{L"keyEvent", kEventKey},
-		{L"engineEvent", kEventEngine},
-		{L"actionArea", kEventActionArea},
+		{"animationStarted", kEventAnimationStarted},
+		{"animationStopped", kEventAnimationStopped},
+		{"textStarted", kEventTextStarted},
+		{"textStopped", kEventTextStopped},
+		{"mainLoop", kEventMainLoop},
+		{"mouseEvent", kEventMouse},
+		{"keyEvent", kEventKey},
+		{"engineEvent", kEventEngine},
+		{"actionArea", kEventActionArea},
 	};
 
 	for (const auto &event : kEvents) {
-		if ((all || event.code >= kEventMainLoop) && name.ToStdWstring() == event.name)
+		if ((all || event.code >= kEventMainLoop) && name == wxString(event.name))
 			return event.code;
 	}
 
@@ -437,11 +437,11 @@ public:
 
 	int _event = 0;
 	wxString _handler;
-	std::vector<int> _flags;
+	Std::vector<int> _flags;
 };
 
 static void CmdRegisterEventHandler_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"3.6"));
+	syntax.SetMinVersion("3.6");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kIntList, false);
@@ -461,7 +461,7 @@ bool CmdRegisterEventHandler::Do() {
 
 	if (_event < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported event '%s'.", event.wc_str());
+			wxLog::logexpanded("Unsupported event '%s'.", event.mb_str().c_str());
 
 		return false;
 	}
@@ -469,7 +469,7 @@ bool CmdRegisterEventHandler::Do() {
 	if (_parser.GetArgument(2, &argument)) {
 		if (_event != kEventMouse) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"The parameter \"eventFlags\" cannot be specified for the event '%s'.", event.wc_str());
+				wxLog::logexpanded("The parameter \"eventFlags\" cannot be specified for the event '%s'.", event.mb_str().c_str());
 
 			return false;
 		}
@@ -534,7 +534,7 @@ public:
 };
 
 static void CmdUnregisterEventHandler_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kString, true);
 }
@@ -553,7 +553,7 @@ bool CmdUnregisterEventHandler::Do() {
 
 	if (_event < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported event '%s'.", event.wc_str());
+			wxLog::logexpanded("Unsupported event '%s'.", event.mb_str().c_str());
 
 		return false;
 	}
@@ -612,16 +612,16 @@ static void CmdRegisterHookFunction_GetSyntax(TArgSyntax &syntax) {
 
 bool CmdRegisterHookFunction::Do() {
 	static const struct {
-		const wchar_t *name;
+		const char *name;
 		int code;
 	} kHooks[] = {
-		{L"setTextPosition", kHookSetTextPosition},
-		{L"getActionText", kHookGetActionText},
-		{L"getCharacterAnimationIndex", kHookGetCharacterAnimationIndex},
-		{L"sceneMousePosition", kHookSceneMousePosition},
-		{L"textRender", kHookTextRender},
-		{L"textText", kHookTextText},
-		{L"renderObject", kHookRenderObject},
+		{"setTextPosition", kHookSetTextPosition},
+		{"getActionText", kHookGetActionText},
+		{"getCharacterAnimationIndex", kHookGetCharacterAnimationIndex},
+		{"sceneMousePosition", kHookSceneMousePosition},
+		{"textRender", kHookTextRender},
+		{"textText", kHookTextText},
+		{"renderObject", kHookRenderObject},
 	};
 	const TArgument *argument = nullptr;
 	wxString hook;
@@ -635,13 +635,13 @@ bool CmdRegisterHookFunction::Do() {
 	_hook = -1;
 
 	for (const auto &entry : kHooks) {
-		if (hook.ToStdWstring() == entry.name)
+		if (hook == wxString(entry.name))
 			_hook = entry.code;
 	}
 
 	if (_hook < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported hook '%s'.", hook.wc_str());
+			wxLog::logexpanded("Unsupported hook '%s'.", hook.mb_str().c_str());
 
 		return false;
 	}
@@ -670,7 +670,7 @@ bool CmdRegisterHookFunction::Redo() {
 		TGText::RegisterHookFunctionText(_function);
 		break;
 	case kHookRenderObject:
-		TManagedObject::HookFunctionRender = std::string(_function.mb_str());
+		TManagedObject::HookFunctionRender = Common::String(_function.mb_str());
 		break;
 	default:
 		break;
@@ -691,9 +691,9 @@ public:
 };
 
 static void CmdCreateScreenshot_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"3.7"));
+	syntax.SetMinVersion("3.7");
 	syntax.AddArg(TArgType::kString, false);
-	syntax.AddFlag(wxString(L"clr"), wxString(L"clear"), TArgType::kBool, false);
+	syntax.AddFlag("clr", "clear", TArgType::kBool, false);
 }
 
 bool CmdCreateScreenshot::Do() {
@@ -706,27 +706,27 @@ bool CmdCreateScreenshot::Do() {
 
 		wxString path = argument->GetString();
 
-		_path = wxFileName(path.ToStdWstring());
+		_path = wxFileName(path);
 
 		if (!_path.IsOk()) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"'%s' is not a valid path.", path.wc_str());
+				wxLog::logexpanded("'%s' is not a valid path.", path.mb_str().c_str());
 
 			return false;
 		}
 
-		if (_path.GetExt().CmpNoCase(wxString(L"png")) != 0) {
+		if (_path.GetExt().CmpNoCase(wxString("png")) != 0) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Screenshot can only be saved to a file with .png file extension.");
+				wxLog::logexpanded("Screenshot can only be saved to a file with .png file extension.");
 
 			return false;
 		}
 	}
 
-	if (_parser.GetFlagArgument(wxString(L"clear"), &argument)) {
+	if (_parser.GetFlagArgument("clear", &argument)) {
 		if (_saveToFile) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"When the flag '%s' is specified the 'saveTo' Parameter is not allowed.", L"clear");
+				wxLog::logexpanded("When the flag '%s' is specified the 'saveTo' Parameter is not allowed.", "clear");
 
 			return false;
 		}
@@ -753,13 +753,13 @@ bool CmdCreateScreenshot::Redo() {
 
 	if (!graphics->CaptureScreen(picture)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Creating screenshot failed.");
+			wxLog::logexpanded("Creating screenshot failed.");
 
 		return true;
 	}
 
 	if (!picture.SavePicture(_path, false) && wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"Saving screenshot failed.");
+		wxLog::logexpanded("Saving screenshot failed.");
 
 	return true;
 }
@@ -795,7 +795,7 @@ public:
 };
 
 static void CmdCreateEvent_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kPoint, false);
 	syntax.AddArg(TArgType::kInt, false);
@@ -804,24 +804,24 @@ static void CmdCreateEvent_GetSyntax(TArgSyntax &syntax) {
 
 bool CmdCreateEvent::Do() {
 	static const struct {
-		const wchar_t *name;
+		const char *name;
 		int code;
 	} kEvents[] = {
-		{L"eEvtMouseLeftButtonDown", kCreateMouseLeftButtonDown},
-		{L"eEvtMouseLeftButtonUp", kCreateMouseLeftButtonUp},
-		{L"eEvtMouseMiddleButtonDown", kCreateMouseMiddleButtonDown},
-		{L"eEvtMouseMiddleButtonUp", kCreateMouseMiddleButtonUp},
-		{L"eEvtMouseRightButtonDown", kCreateMouseRightButtonDown},
-		{L"eEvtMouseRightButtonUp", kCreateMouseRightButtonUp},
-		{L"eEvtMouseWheelDown", kCreateMouseWheelDown},
-		{L"eEvtMouseWheelUp", kCreateMouseWheelUp},
-		{L"eEvtControllerAxisMouseMove", kCreateControllerAxisMouseMove},
-		{L"eEvtControllerAxisCharacterMove", kCreateControllerAxisCharacterMove},
-		{L"eEvtKeyDown", kCreateKeyDown},
-		{L"eEvtKeyUp", kCreateKeyUp},
-		{L"eEvtControllerKeyDown", kCreateControllerKeyDown},
-		{L"eEvtControllerKeyUp", kCreateControllerKeyUp},
-		{L"eEvtControllerAxis", kCreateControllerAxis},
+		{"eEvtMouseLeftButtonDown", kCreateMouseLeftButtonDown},
+		{"eEvtMouseLeftButtonUp", kCreateMouseLeftButtonUp},
+		{"eEvtMouseMiddleButtonDown", kCreateMouseMiddleButtonDown},
+		{"eEvtMouseMiddleButtonUp", kCreateMouseMiddleButtonUp},
+		{"eEvtMouseRightButtonDown", kCreateMouseRightButtonDown},
+		{"eEvtMouseRightButtonUp", kCreateMouseRightButtonUp},
+		{"eEvtMouseWheelDown", kCreateMouseWheelDown},
+		{"eEvtMouseWheelUp", kCreateMouseWheelUp},
+		{"eEvtControllerAxisMouseMove", kCreateControllerAxisMouseMove},
+		{"eEvtControllerAxisCharacterMove", kCreateControllerAxisCharacterMove},
+		{"eEvtKeyDown", kCreateKeyDown},
+		{"eEvtKeyUp", kCreateKeyUp},
+		{"eEvtControllerKeyDown", kCreateControllerKeyDown},
+		{"eEvtControllerKeyUp", kCreateControllerKeyUp},
+		{"eEvtControllerAxis", kCreateControllerAxis},
 	};
 	const TArgument *argument = nullptr;
 	wxString event;
@@ -835,13 +835,13 @@ bool CmdCreateEvent::Do() {
 	_event = -1;
 
 	for (const auto &entry : kEvents) {
-		if (event.ToStdWstring() == entry.name)
+		if (event == wxString(entry.name))
 			_event = entry.code;
 	}
 
 	if (_event < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported event '%s'.", event.wc_str());
+			wxLog::logexpanded("Unsupported event '%s'.", event.mb_str().c_str());
 
 		return false;
 	}
@@ -859,15 +859,10 @@ bool CmdCreateEvent::Do() {
 }
 
 bool CmdCreateEvent::Redo() {
-	// (the result of the command is whether it worked)
-	auto finish = [](bool success) {
-		Result.Set(success);
-		Result.ToLua();
-		return true;
-	};
 	SDL_Event sdlEvent;
 
-	std::memset(&sdlEvent, 0, sizeof(sdlEvent));
+	memset(&sdlEvent, 0, sizeof(sdlEvent));
+	Result.Set(true);
 
 	switch (_event) {
 	case kCreateMouseLeftButtonDown:
@@ -892,10 +887,12 @@ bool CmdCreateEvent::Redo() {
 		break;
 	case kCreateControllerAxisMouseMove:
 		TGameController::ControllerAxisMouseMove(_position, _param1, _param2);
-		return finish(true);
+		Result.ToLua();
+		return true;
 	case kCreateControllerAxisCharacterMove:
 		TGameController::ControllerAxisCharacterMove(_position, _param1);
-		return finish(true);
+		Result.ToLua();
+		return true;
 	case kCreateKeyDown:
 	case kCreateKeyUp:
 		sdlEvent.type = (_event == kCreateKeyDown) ? SDL_KEYDOWN : SDL_KEYUP;
@@ -915,17 +912,12 @@ bool CmdCreateEvent::Redo() {
 		sdlEvent.caxis.which = _param2;
 		break;
 	default:
-		return finish(false);
+		return false;
 	}
 
-	if (SDL_PushEvent(&sdlEvent) == -1) {
-		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"SDL_PushEvent failed: %s", wxString(SDL_GetError()).wc_str());
-
-		return finish(false);
-	}
-
-	return finish(true);
+	pushedEvents.push(sdlEvent);
+	Result.ToLua();
+	return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -947,12 +939,12 @@ public:
 };
 
 static void CmdStartSound_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kPath, true);
-	syntax.AddFlag(wxString(L"vol"), wxString(L"volume"), TArgType::kInt, false);
-	syntax.AddFlag(wxString(L"bal"), wxString(L"balance"), TArgType::kInt, false);
-	syntax.AddFlag(wxString(L"lop"), wxString(L"loop"), TArgType::kBool, false);
-	syntax.AddFlag(wxString(L"ofs"), wxString(L"offset"), TArgType::kInt, false);
+	syntax.AddFlag("vol", "volume", TArgType::kInt, false);
+	syntax.AddFlag("bal", "balance", TArgType::kInt, false);
+	syntax.AddFlag("lop", "loop", TArgType::kBool, false);
+	syntax.AddFlag("ofs", "offset", TArgType::kInt, false);
 }
 
 bool CmdStartSound::Do() {
@@ -965,23 +957,23 @@ bool CmdStartSound::Do() {
 
 	if (!_parser.GetArgument(0, &argument)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"startSound without sounditem");
+			wxLog::logexpanded("startSound without sounditem");
 
 		return false;
 	}
 
-	_sound = wxFileName(argument->GetPath().ToStdWstring());
+	_sound = wxFileName(argument->GetPath());
 
-	if (_parser.GetFlagArgument(wxString(L"vol"), &argument))
+	if (_parser.GetFlagArgument("vol", &argument))
 		_volume = argument->GetInt();
 
-	if (_parser.GetFlagArgument(wxString(L"bal"), &argument))
+	if (_parser.GetFlagArgument("bal", &argument))
 		_balance = argument->GetInt();
 
-	if (_parser.GetFlagArgument(wxString(L"lop"), &argument))
+	if (_parser.GetFlagArgument("lop", &argument))
 		_loop = argument->GetBool();
 
-	if (_parser.GetFlagArgument(wxString(L"ofs"), &argument))
+	if (_parser.GetFlagArgument("ofs", &argument))
 		_offset = argument->GetInt();
 
 	return Redo();
@@ -993,7 +985,7 @@ bool CmdStartSound::Redo() {
 	// The script gives the volume as a percent, the engine takes decibels: 20 * log10(percent / 100) (nothing at
 	// 0)
 	if (g_engineVersion >= EngineVersion::k503) {
-		const int decibels = (_volume > 0) ? static_cast<int>(std::log10(_volume / 100.0) * 20.0) : -100;
+		const int decibels = (_volume > 0) ? static_cast<int>(log10(_volume / 100.0) * 20.0) : -100;
 
 		Result.Set(sound->Play(_sound, TVisObjRef(), decibels, _balance, _loop, TSoundTypeEnum::kSound, 0, _offset));
 	} else {
@@ -1013,7 +1005,7 @@ public:
 };
 
 static void CmdStopSound_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
 }
 
@@ -1049,7 +1041,7 @@ public:
 };
 
 static void CmdGetSoundId_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kPath, true);
 }
 
@@ -1058,12 +1050,12 @@ bool CmdGetSoundId::Do() {
 
 	if (!_parser.GetArgument(0, &argument)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"getSoundId without sounditem");
+			wxLog::logexpanded("getSoundId without sounditem");
 
 		return false;
 	}
 
-	_sound = wxFileName(argument->GetPath().ToStdWstring());
+	_sound = wxFileName(argument->GetPath());
 	return Redo();
 }
 
@@ -1084,7 +1076,7 @@ public:
 };
 
 static void CmdToggleSoundPause_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
 }
 
@@ -1133,23 +1125,23 @@ public:
 };
 
 static void CmdGetSoundProperty_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kString, true);
 }
 
 bool CmdGetSoundProperty::Do() {
 	static const struct {
-		const wchar_t *name;
+		const char *name;
 		int code;
 	} kProperties[] = {
-		{L"volume", kSoundPropertyVolume},
-		{L"balance", kSoundPropertyBalance},
-		{L"offset", kSoundPropertyOffset},
-		{L"duration", kSoundPropertyDuration},
-		{L"loop", kSoundPropertyLoop},
-		{L"playing", kSoundPropertyPlaying},
-		{L"paused", kSoundPropertyPaused},
+		{"volume", kSoundPropertyVolume},
+		{"balance", kSoundPropertyBalance},
+		{"offset", kSoundPropertyOffset},
+		{"duration", kSoundPropertyDuration},
+		{"loop", kSoundPropertyLoop},
+		{"playing", kSoundPropertyPlaying},
+		{"paused", kSoundPropertyPaused},
 	};
 	const TArgument *argument = nullptr;
 	wxString property;
@@ -1165,13 +1157,13 @@ bool CmdGetSoundProperty::Do() {
 	_property = -1;
 
 	for (const auto &entry : kProperties) {
-		if (property.ToStdWstring() == entry.name)
+		if (property == wxString(entry.name))
 			_property = entry.code;
 	}
 
 	if (_property < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported property '%s'.", property.wc_str());
+			wxLog::logexpanded("Unsupported property '%s'.", property.mb_str().c_str());
 
 		return false;
 	}
@@ -1234,12 +1226,12 @@ public:
 };
 
 static void CmdSetSoundProperty_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
-	syntax.AddFlag(wxString(L"vol"), wxString(L"volume"), TArgType::kInt, false);
-	syntax.AddFlag(wxString(L"bal"), wxString(L"balance"), TArgType::kInt, false);
-	syntax.AddFlag(wxString(L"lop"), wxString(L"loop"), TArgType::kBool, false);
-	syntax.AddFlag(wxString(L"ofs"), wxString(L"offset"), TArgType::kInt, false);
+	syntax.AddFlag("vol", "volume", TArgType::kInt, false);
+	syntax.AddFlag("bal", "balance", TArgType::kInt, false);
+	syntax.AddFlag("lop", "loop", TArgType::kBool, false);
+	syntax.AddFlag("ofs", "offset", TArgType::kInt, false);
 }
 
 bool CmdSetSoundProperty::Do() {
@@ -1254,16 +1246,16 @@ bool CmdSetSoundProperty::Do() {
 	if (_parser.GetArgument(0, &argument))
 		_id = argument->GetInt();
 
-	if (_parser.GetFlagArgument(wxString(L"vol"), &argument))
+	if (_parser.GetFlagArgument("vol", &argument))
 		_volume = argument->GetInt();
 
-	if (_parser.GetFlagArgument(wxString(L"bal"), &argument))
+	if (_parser.GetFlagArgument("bal", &argument))
 		_balance = argument->GetInt();
 
-	if (_parser.GetFlagArgument(wxString(L"lop"), &argument))
+	if (_parser.GetFlagArgument("lop", &argument))
 		_loop = argument->GetBool();
 
-	if (_parser.GetFlagArgument(wxString(L"ofs"), &argument))
+	if (_parser.GetFlagArgument("ofs", &argument))
 		_offset = argument->GetInt();
 
 	return Redo();
@@ -1294,7 +1286,7 @@ public:
 };
 
 static void CmdInitGameClient_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kString, true);
 }
@@ -1329,7 +1321,7 @@ public:
 };
 
 static void CmdGetGameClientStat_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kString, true);
 }
 
@@ -1359,7 +1351,7 @@ public:
 };
 
 static void CmdSetGameClientStat_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kInt, true);
 }
@@ -1393,7 +1385,7 @@ public:
 };
 
 static void CmdResetGameClientStats_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kBool, false);
 }
 
@@ -1424,7 +1416,7 @@ public:
 };
 
 static void CmdGetGameClientAchievement_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kString, true);
 }
 
@@ -1455,9 +1447,9 @@ public:
 };
 
 static void CmdSetGameClientAchievement_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kString, true);
-	syntax.AddFlag(wxString(L"clr"), wxString(L"clear"), TArgType::kBool, false);
+	syntax.AddFlag("clr", "clear", TArgType::kBool, false);
 }
 
 bool CmdSetGameClientAchievement::Do() {
@@ -1466,7 +1458,7 @@ bool CmdSetGameClientAchievement::Do() {
 	if (_parser.GetArgument(0, &argument))
 		_name = argument->GetString();
 
-	if (_parser.GetFlagArgument(wxString(L"clear"), &argument))
+	if (_parser.GetFlagArgument("clear", &argument))
 		_clear = argument->GetBool();
 	else
 		_clear = false;
@@ -1497,9 +1489,9 @@ enum {
 	kPropertyEpicReady = 8
 };
 
-// getProperty(property): "platform" (the system: "linux" here), "steam_initialized", "galaxy_initialized" and
-// "galaxy_ready" (true or false; 5.3 also asks "eos_initialized" and "eos_ready" of Epic's store: the build has no Epic SDK and says false), "system_language" (the English name of the language of the system, or "unknown"),
-// "system_language_code", and "display_resolution" (the part of the window the game is drawn in, a rect).
+// getProperty(property): "platform" (always "linux"), "steam_initialized", "galaxy_initialized", "galaxy_ready",
+// "eos_initialized", "eos_ready", "system_language" (its English name, or "unknown"), "system_language_code" and
+// "display_resolution" (the part of the window the game is drawn in, a rect).
 class CmdGetProperty : public TCommand {
 public:
 	bool Do() override;
@@ -1509,24 +1501,24 @@ public:
 };
 
 static void CmdGetProperty_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.2"));
+	syntax.SetMinVersion("4.2");
 	syntax.AddArg(TArgType::kString, true);
 }
 
 bool CmdGetProperty::Do() {
 	static const struct {
-		const wchar_t *name;
+		const char *name;
 		int code;
 	} kProperties[] = {
-		{L"platform", kPropertyPlatform},
-		{L"steam_initialized", kPropertySteamInitialized},
-		{L"galaxy_initialized", kPropertyGalaxyInitialized},
-		{L"galaxy_ready", kPropertyGalaxyReady},
-		{L"eos_initialized", kPropertyEpicInitialized},
-		{L"eos_ready", kPropertyEpicReady},
-		{L"system_language", kPropertySystemLanguage},
-		{L"system_language_code", kPropertySystemLanguageCode},
-		{L"display_resolution", kPropertyDisplayResolution},
+		{"platform", kPropertyPlatform},
+		{"steam_initialized", kPropertySteamInitialized},
+		{"galaxy_initialized", kPropertyGalaxyInitialized},
+		{"galaxy_ready", kPropertyGalaxyReady},
+		{"eos_initialized", kPropertyEpicInitialized},
+		{"eos_ready", kPropertyEpicReady},
+		{"system_language", kPropertySystemLanguage},
+		{"system_language_code", kPropertySystemLanguageCode},
+		{"display_resolution", kPropertyDisplayResolution},
 	};
 	const TArgument *argument = nullptr;
 	wxString property;
@@ -1537,13 +1529,13 @@ bool CmdGetProperty::Do() {
 	_property = -1;
 
 	for (const auto &entry : kProperties) {
-		if (property.ToStdWstring() == entry.name)
+		if (property == wxString(entry.name))
 			_property = entry.code;
 	}
 
 	if (_property < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Unsupported property '%s'.", property.wc_str());
+			wxLog::logexpanded("Unsupported property '%s'.", property.mb_str().c_str());
 
 		return false;
 	}
@@ -1554,7 +1546,7 @@ bool CmdGetProperty::Do() {
 bool CmdGetProperty::Redo() {
 	switch (_property) {
 	case kPropertyPlatform:
-		Result.Set(wxString(L"linux"));
+		Result.Set(wxString("linux"));
 		break;
 	case kPropertySteamInitialized:
 		Result.Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientSteamInitialized));
@@ -1571,7 +1563,7 @@ bool CmdGetProperty::Redo() {
 		break;
 	case kPropertySystemLanguage:
 	case kPropertySystemLanguageCode: {
-		wxString language(L"unknown");
+		wxString language("unknown");
 		int system = wxLocale::GetSystemLanguage();
 
 		if (system != wxLANGUAGE_UNKNOWN) {
@@ -1604,7 +1596,7 @@ public:
 };
 
 static void CmdStartDefaultBrowser_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 }
 
@@ -1638,7 +1630,7 @@ public:
 };
 
 static void CmdSetWindowTitle_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kString, true);
 }
 
@@ -1653,7 +1645,7 @@ bool CmdSetWindowTitle::Do() {
 
 bool CmdSetWindowTitle::Redo() {
 	if (!_title.IsEmpty())
-		SDL_SetWindowTitle(VSPlayerWindow, _title.mb_str());
+		g_system->setWindowCaption(_title.ToU32String());
 
 	return true;
 }
@@ -1668,7 +1660,7 @@ public:
 };
 
 static void CmdGetWindowBrightness_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 }
 
 bool CmdGetWindowBrightness::Do() {
@@ -1676,14 +1668,13 @@ bool CmdGetWindowBrightness::Do() {
 }
 
 bool CmdGetWindowBrightness::Redo() {
-	_brightness = static_cast<int>(SDL_GetWindowBrightness(VSPlayerWindow) * 100.0f);
+	_brightness = static_cast<int>(windowBrightness * 100.0f);
 	Result.Set(_brightness);
 	Result.ToLua();
 	return true;
 }
 
-// setWindowBrightness(brightness): sets the brightness (gamma) of the window, 0 (dark) to 100 (normal), up
-// to 200; false if the system cannot.
+// setWindowBrightness(brightness): sets the brightness of the window, 0 (dark) to 100 (normal), up to 200.
 class CmdSetWindowBrightness : public TCommand {
 public:
 	bool Do() override;
@@ -1693,7 +1684,7 @@ public:
 };
 
 static void CmdSetWindowBrightness_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
 }
 
@@ -1705,7 +1696,7 @@ bool CmdSetWindowBrightness::Do() {
 
 	if (_brightness > 200) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Window brightness is out of range.");
+			wxLog::logexpanded("Window brightness is out of range.");
 
 		return false;
 	}
@@ -1714,18 +1705,8 @@ bool CmdSetWindowBrightness::Do() {
 }
 
 bool CmdSetWindowBrightness::Redo() {
-	float brightness = static_cast<float>(static_cast<int>(_brightness)) / 100.0f;
-
-	if (brightness == SDL_GetWindowBrightness(VSPlayerWindow))
-		return true;
-
-	if (SDL_SetWindowBrightness(VSPlayerWindow, brightness) == 0)
-		return true;
-
-	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"Unable to set brightness: %s", wxString(SDL_GetError()).wc_str());
-
-	return false;
+	windowBrightness = static_cast<float>(_brightness) / 100.0f;
+	return true;
 }
 
 // replaceGame(path): the game is replaced by the game file (relative to the current one).
@@ -1738,7 +1719,7 @@ public:
 };
 
 static void CmdReplaceGame_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kPath, true);
 }
 
@@ -1746,7 +1727,7 @@ bool CmdReplaceGame::Do() {
 	const TArgument *argument = nullptr;
 
 	if (_parser.GetArgument(0, &argument))
-		_file = wxFileName(argument->GetPath().ToStdWstring());
+		_file = wxFileName(argument->GetPath());
 
 	return Redo();
 }
@@ -1761,10 +1742,7 @@ bool CmdReplaceGame::Redo() {
 // ---------------------------------------------------------------------------------------------------------
 // Tweens
 
-// The number of an easing in the scripts (the ease... globals of SetEnums: Back, Bounce, Circ, Cubic, Elastic,
-// Linear, None, Quad, Quart, Quint and Sine, each In, Out and InOut) is the function of easing.h; a number
-// outside 0 to 32 is not an easing.
-std::function<double(double)> easingByNumber(int number) {
+EasingFunction easingByNumber(int number) {
 	static double (*const kEasings[])(double) = {
 		Easing::BackIn, Easing::BackOut, Easing::BackInOut,
 		Easing::BounceIn, Easing::BounceOut, Easing::BounceInOut,
@@ -1794,12 +1772,12 @@ void CmdVisObjTo(lua_State *state) {
 
 	lua_remove(state, 1);
 
-	std::function<double(double)> easing = Easing::LinearInOut;
+	EasingFunction easing = Easing::LinearInOut;
 	bool repeat = false;
 	bool reverseRepeat = false;
 
 	if (lua_gettop(state) > 1) {
-		std::function<double(double)> chosen = easingByNumber(static_cast<int>(luaL_checkinteger(state, 2)));
+		EasingFunction chosen = easingByNumber(static_cast<int>(luaL_checkinteger(state, 2)));
 
 		lua_remove(state, 2);
 
@@ -1817,6 +1795,7 @@ void CmdVisObjTo(lua_State *state) {
 		lua_remove(state, 2);
 	}
 
+	luaL_checktype(state, 1, LUA_TTABLE);
 	lua_pushnil(state);
 
 	while (lua_next(state, 1) != 0) {
@@ -1842,7 +1821,7 @@ void CmdVisObjTo(lua_State *state) {
 
 		if (!valid) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"VisObjTo: An option has not the format string=integer/string=point");
+				wxLog::logexpanded("VisObjTo: An option has not the format string=integer/string=point");
 
 			lua_settop(state, -2);
 			continue;
@@ -1855,7 +1834,7 @@ void CmdVisObjTo(lua_State *state) {
 
 			if (field == -1) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"VisObjTo: field %s not found", wxString(name).wc_str());
+					wxLog::logexpanded("VisObjTo: field %s not found", wxString(name).mb_str().c_str());
 			} else if (kind == kNumber) {
 				eTypeData type = group->GetType(field, true);
 				Tween none(0.0, 0.0, 0.0, Easing::NoneIn, false, false);
@@ -1883,7 +1862,7 @@ void CmdVisObjTo(lua_State *state) {
 }
 
 // startTween(target, from, to, duration, easing [, repeat [, reverseRepeat [, onFinish]]]): changes a number
-// from `from` to `to` in `duration` milliseconds, by the easing (eEase...).
+// from `from` to `to` in `duration` milliseconds, by the easing (eEase...). `onFinish` is not used.
 class CmdStartTween : public TCommand {
 public:
 	bool Do() override;
@@ -1892,15 +1871,14 @@ public:
 	float _duration = 0.0f;
 	float _from = 0.0f;
 	float _to = 0.0f;
-	std::function<double(double)> _easing;
-	std::string _target;
-	std::string _onFinish;  // (read, but the tween does not use it)
+	EasingFunction _easing = nullptr;
+	Common::String _target;
 	bool _repeat = false;
 	bool _reverseRepeat = false;
 };
 
 static void CmdStartTween_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kFloat, true);
 	syntax.AddArg(TArgType::kFloat, true);
@@ -1915,7 +1893,7 @@ bool CmdStartTween::Do() {
 	const TArgument *argument = nullptr;
 
 	if (_parser.GetArgument(0, &argument))
-		_target = std::string(argument->GetString().mb_str());
+		_target = Common::String(argument->GetString().mb_str());
 
 	if (_parser.GetArgument(1, &argument))
 		_from = argument->GetFloat();
@@ -1933,7 +1911,7 @@ bool CmdStartTween::Do() {
 
 		if (!_easing) {
 			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"Unsupported property '%d'.", number);
+				wxLog::logexpanded("Unsupported property '%d'.", number);
 
 			return false;
 		}
@@ -1948,11 +1926,6 @@ bool CmdStartTween::Do() {
 
 	if (_parser.GetArgument(6, &argument))
 		_reverseRepeat = argument->GetBool();
-
-	_onFinish.clear();
-
-	if (_parser.GetArgument(7, &argument))
-		_onFinish = std::string(argument->GetString().mb_str());
 
 	return Redo();
 }
@@ -1978,7 +1951,7 @@ public:
 	wxPoint _fromPoint;
 	wxPoint _toPoint;
 	int _kind = 0;  ///< 0: a number, 1: a point
-	std::function<double(double)> _easing;
+	EasingFunction _easing = nullptr;
 	TVisObjRef _target;
 	int _field = 0;
 	bool _repeat = false;
@@ -1986,7 +1959,7 @@ public:
 };
 
 static void CmdStartObjectTween_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kObject, true);
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kAny, true);
@@ -2034,7 +2007,7 @@ bool CmdStartObjectTween::Do() {
 
 		if (!_easing) {
 			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"Unsupported property '%d'.", number);
+				wxLog::logexpanded("Unsupported property '%d'.", number);
 
 			return false;
 		}
@@ -2081,7 +2054,7 @@ public:
 };
 
 static void CmdToggleWindowMode_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 }
 
 bool CmdToggleWindowMode::Do() {
@@ -2101,7 +2074,7 @@ public:
 };
 
 static void CmdGetWindowMode_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 }
 
 bool CmdGetWindowMode::Do() {
@@ -2124,7 +2097,7 @@ public:
 };
 
 static void CmdSetWindowSize_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.1"));
+	syntax.SetMinVersion("4.1");
 	syntax.AddArg(TArgType::kPoint, true);
 }
 
@@ -2150,11 +2123,11 @@ public:
 	bool Redo() override;
 
 	wxPoint _point;
-	std::vector<wxPoint> _polygon;
+	Std::vector<wxPoint> _polygon;
 };
 
 static void CmdIsPointInsidePolygon_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.2"));
+	syntax.SetMinVersion("4.2");
 	syntax.AddArg(TArgType::kPoint, true);
 	syntax.AddArg(TArgType::kPointList, true);
 }
@@ -2188,12 +2161,12 @@ public:
 	bool Do() override;
 	bool Redo() override;
 
-	std::string _fragmentShader;  ///< argument 2 ("fsh")
-	std::string _vertexShader;    ///< argument 1 ("vsh")
+	Common::String _fragmentShader;  ///< argument 2 ("fsh")
+	Common::String _vertexShader;    ///< argument 1 ("vsh")
 };
 
 static void CmdShaderCompile_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kString, false);
 }
@@ -2202,10 +2175,10 @@ bool CmdShaderCompile::Do() {
 	const TArgument *argument = nullptr;
 
 	if (_parser.GetArgument(0, &argument))
-		_vertexShader = std::string(argument->GetString().mb_str());
+		_vertexShader = Common::String(argument->GetString().mb_str());
 
 	if (_parser.GetArgument(1, &argument))
-		_fragmentShader = std::string(argument->GetString().mb_str());
+		_fragmentShader = Common::String(argument->GetString().mb_str());
 
 	TShader *shader = g_subSys ? g_subSys->CreateShader() : nullptr;
 
@@ -2214,36 +2187,33 @@ bool CmdShaderCompile::Do() {
 	if (!_fragmentShader.empty()) {
 		if (shader)
 			shader->Compile(_fragmentShader, _vertexShader, 0, 0);
-	} else if (_vertexShader.find("VSCBIN") != std::string::npos) {
-		// (the text after the first 6 characters, whatever the place of the marker; the data begin with the size)
-		std::string data = base64_decode(_vertexShader.substr(6));
+	} else if (_vertexShader.contains("VSCBIN")) {
+		const Common::String data = base64_decode(_vertexShader.substr(6));
+		Common::Array<byte> source;
 		bool success = false;
-		std::string source;
 
 		if (data.size() >= 4) {
-			int size;
-
-			std::memcpy(&size, data.data(), sizeof(size));
+			const byte *bytes = reinterpret_cast<const byte *>(data.c_str());
+			int size = static_cast<int32>(READ_LE_UINT32(bytes));
 
 			if (size >= 0) {
 				source.resize(size);
 
 				unsigned long length = size;
 
-				success = zlibUncompress(reinterpret_cast<unsigned char *>(&source[0]), &length,
-				                         reinterpret_cast<const unsigned char *>(data.data()) + 4, data.size() - 4) == 0;
+				success = Common::inflateZlib(source.data(), &length, bytes + 4, data.size() - 4);
 			}
 		}
 
 		if (!success) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"decompressing shader failed");
+				wxLog::logexpanded("decompressing shader failed");
 
 			return false;
 		}
 
 		if (shader)
-			shader->CompileFromMemory(source, "memory-file");
+			shader->CompileFromMemory(Common::String(reinterpret_cast<const char *>(source.data()), source.size()), "memory-file");
 	} else if (shader) {
 		shader->Compile(_vertexShader);
 	}
@@ -2266,7 +2236,7 @@ public:
 };
 
 static void CmdShaderUniform_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4."));
+	syntax.SetMinVersion("4.");
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kAny, true);
@@ -2275,16 +2245,16 @@ static void CmdShaderUniform_GetSyntax(TArgSyntax &syntax) {
 bool CmdShaderUniform::Do() {
 	const TArgument *argument = nullptr;
 	int index = -1;
-	std::string name;
+	Common::String name;
 	bool isInteger = false;
 
 	if (_parser.GetArgument(0, &argument))
 		index = argument->GetInt() - 1;
 
 	if (_parser.GetArgument(1, &argument)) {
-		name = std::string(argument->GetString().mb_str());
+		name = Common::String(argument->GetString().mb_str());
 
-		if (name.size() > 3 && name.compare(0, 3, "_i_") == 0) {
+		if (name.size() > 3 && name.hasPrefix("_i_")) {
 			name = name.substr(3);
 			isInteger = true;
 		}
@@ -2295,18 +2265,14 @@ bool CmdShaderUniform::Do() {
 	if (index < 0 || index >= static_cast<int>(shader_list.size()))
 		return Redo();
 
-	auto it = shader_list.begin();
-
-	std::advance(it, index);
-
-	TShader *shader = *it;
+	TShader *shader = shaderByNumber(index + 1);
 
 	switch (argument->GetType()) {
 	case TArgType::kString:
-		if (name.size() > 3 && name.compare(0, 3, "_t_") == 0) {
+		if (name.size() > 3 && name.hasPrefix("_t_")) {
 			wxString path = argument->GetString();
 
-			if (path.StartsWith(wxString(L"vispath:")))
+			if (path.StartsWith("vispath:"))
 				path = path.Mid(8, -1);
 
 			if (shader)
@@ -2324,7 +2290,7 @@ bool CmdShaderUniform::Do() {
 
 		return Redo();
 	case TArgType::kFloatList: {
-		const std::vector<float> values = argument->GetFloatList();
+		const Std::vector<float> values = argument->GetFloatList();
 
 		if (shader) {
 			switch (values.size()) {
@@ -2369,7 +2335,7 @@ public:
 };
 
 static void CmdShaderSetOptions_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.0.2"));
+	syntax.SetMinVersion("4.0.2");
 	syntax.AddArg(TArgType::kFlags, true);
 	syntax.AddArg(TArgType::kInt, false);
 }
@@ -2391,16 +2357,16 @@ bool CmdShaderSetOptions::Do() {
 	}
 
 	if (shader_renderpasses.size() == config)
-		shader_renderpasses.emplace_back();
+		shader_renderpasses.push_back(Std::vector<TRenderPass>());
 
 	if (pass >= static_cast<int>(shader_renderpasses.size())) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"%s %d", L"invalid pass number", pass);
+			wxLog::logexpanded("invalid pass number %d", pass);
 
 		return false;
 	}
 
-	std::vector<TRenderPass> &passes = shader_renderpasses[config];
+	Std::vector<TRenderPass> &passes = shader_renderpasses[config];
 
 	passes.clear();
 	lua_pushnil(L);
@@ -2415,7 +2381,7 @@ bool CmdShaderSetOptions::Do() {
 			while (lua_next(L, 3) != 0) {
 				if (lua_isstring(L, 4) && lua_isnumber(L, 5)) {
 					double value = lua_tonumber(L, 5);
-					std::string option(lua_tolstring(L, 4, nullptr));
+					Common::String option(lua_tolstring(L, 4, nullptr));
 
 					if (option == "shader") {
 						renderPass.shader = static_cast<int>(value);
@@ -2432,10 +2398,10 @@ bool CmdShaderSetOptions::Do() {
 					} else if (option == "clear") {
 						renderPass.clear = static_cast<unsigned short>(static_cast<int>(value));
 					} else if (wxLog::loglevel >= 0) {
-						wxLog::logexpanded(L"ShaderSetOptions: %s option not recognized", wxString(option.c_str()).wc_str());
+						wxLog::logexpanded("ShaderSetOptions: %s option not recognized", option.c_str());
 					}
 				} else if (wxLog::loglevel >= 0) {
-					wxLog::logexpanded(L"ShaderSetOptions: An option has not the format string=integer");
+					wxLog::logexpanded("ShaderSetOptions: An option has not the format string=integer");
 				}
 
 				lua_settop(L, -2);
@@ -2445,14 +2411,14 @@ bool CmdShaderSetOptions::Do() {
 		} else if (lua_isstring(L, 2) && lua_isnumber(L, 3)) {
 			// An option of all the configurations.
 			int value = static_cast<int>(lua_tonumber(L, 3));
-			std::string option(lua_tolstring(L, 2, nullptr));
+			Common::String option(lua_tolstring(L, 2, nullptr));
 
 			if (option == "renderbuffers")
 				shader_buffers = value;
 			else if (option == "transition")
 				shader_transition = value;
 		} else if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"ShaderSetOptions: An option has not the format string=integer");
+			wxLog::logexpanded("ShaderSetOptions: An option has not the format string=integer");
 		}
 
 		lua_settop(L, -2);
@@ -2466,198 +2432,118 @@ bool CmdShaderSetOptions::Redo() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Haptic feedback (the rumble and the effects of the controllers)
+// Haptic feedback. The game controllers have none here: nothing is started or stopped, and no effect is made.
 
-// The name of the direction of an effect, "none" (0), "polar" (1), "cartesian" (2) or "spherical" (3); any other
-// text leaves the direction as it was.
-static void hapticDirection(const wxString &name, int &direction) {
-	const std::wstring text = name.ToStdWstring();
+class CmdHaptic : public TCommand {
+public:
+	bool Do() override {
+		return Redo();
+	}
+	bool Redo() override;
+};
 
-	if (text == L"none")
-		direction = 0;
-	else if (text == L"polar")
-		direction = TCED_Polar;
-	else if (text == L"cartesian")
-		direction = TCED_Cartesian;
-	else if (text == L"spherical")
-		direction = TCED_Spherical;
+bool CmdHaptic::Redo() {
+	Result.Set(false);
+	Result.ToLua();
+	return true;
 }
 
-static void hapticUnsupported(const wxString &type) {
-	if (wxLog::loglevel > 0)
-		wxLog::logexpanded(L"Unsupported property '%s'.", type.wc_str());
-}
-
-// startHapticRumble(strength, length): a simple rumble on the controllers; the strength is 0 to 100, the length is in
-// milliseconds (-1 for ever). The result tells whether it was done.
-class CmdStartHapticRumble : public TCommand {
+// startHapticRumble(strength, length): the strength is 0 to 200, the length is in milliseconds.
+class CmdStartHapticRumble : public CmdHaptic {
 public:
 	bool Do() override;
-	bool Redo() override;
-
-	int _strength = -1;
-	int _length = 0;
 };
 
 static void CmdStartHapticRumble_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kInt, true);
 }
 
-// A strength above 200 (or below 0) is refused.
 bool CmdStartHapticRumble::Do() {
 	const TArgument *argument = nullptr;
 
-	_strength = -1;
-	_length = 0;
+	if (_parser.GetArgument(0, &argument) && static_cast<unsigned int>(argument->GetInt()) > 200) {
+		if (wxLog::loglevel > 0)
+			wxLog::logexpanded("Strength is out of range.");
 
-	if (_parser.GetArgument(0, &argument)) {
-		_strength = argument->GetInt();
-
-		if (static_cast<unsigned int>(_strength) > 200) {
-			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"Strength is out of range.");
-
-			return false;
-		}
+		return false;
 	}
 
-	if (_parser.GetArgument(1, &argument))
-		_length = argument->GetInt();
-
 	return Redo();
 }
 
-// The strength goes to the controller as a part of 1 (strength / 100).
-bool CmdStartHapticRumble::Redo() {
-	bool started = gameControl()->GetGameController()->HapticStartRumble(static_cast<float>(_strength) / 100.0f,
-	    static_cast<unsigned int>(_length));
-
-	Result.Set(started);
-	Result.ToLua();
-	return true;
-}
-
-// stopHapticRumble(): stops the rumble of startHapticRumble. The result tells whether it was done.
-class CmdStopHapticRumble : public TCommand {
-public:
-	bool Do() override;
-	bool Redo() override;
-};
+// stopHapticRumble().
+typedef CmdHaptic CmdStopHapticRumble;
 
 static void CmdStopHapticRumble_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 }
 
-bool CmdStopHapticRumble::Do() {
-	return Redo();
-}
-
-bool CmdStopHapticRumble::Redo() {
-	Result.Set(gameControl()->GetGameController()->HapticStopRumble());
-	Result.ToLua();
-	return true;
-}
-
-// startHapticEffect(effectID): starts an effect that createHapticEffect... made. The result tells whether it was done.
-class CmdStartHapticEffect : public TCommand {
-public:
-	bool Do() override;
-	bool Redo() override;
-
-	int _effect = -1;
-};
+// startHapticEffect(effectID).
+typedef CmdHaptic CmdStartHapticEffect;
 
 static void CmdStartHapticEffect_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kInt, true);
 }
 
-bool CmdStartHapticEffect::Do() {
-	const TArgument *argument = nullptr;
+// stopHapticEffect(effectID): -1 for all of them.
+typedef CmdHaptic CmdStopHapticEffect;
 
-	_effect = -1;
-
-	if (_parser.GetArgument(0, &argument))
-		_effect = argument->GetInt();
-
-	return Redo();
+static void CmdStopHapticEffect_GetSyntax(TArgSyntax &syntax) {
+	syntax.SetMinVersion("4.3");
+	syntax.AddArg(TArgType::kInt, true);
 }
 
-// -1 (no effect) is not started, and tells that it was not done.
-bool CmdStartHapticEffect::Redo() {
-	bool started = false;
-
-	if (_effect != -1)
-		started = gameControl()->GetGameController()->HapticStartEffect(_effect);
-
-	Result.Set(started);
-	Result.ToLua();
-	return true;
-}
-
-// stopHapticEffect(effectID): stops an effect (-1: all of them). The result tells whether it was done.
-class CmdStopHapticEffect : public TCommand {
+/** Makes an effect: the first argument is one of `types`, the result is the number of the effect, -1 for none. */
+class CmdCreateHapticEffect : public TCommand {
 public:
+	explicit CmdCreateHapticEffect(const char *const *types) : _types(types) {
+	}
 	bool Do() override;
 	bool Redo() override;
 
-	int _effect = -1;
+private:
+	const char *const *_types;
 };
 
-static void CmdStopHapticEffect_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
-	syntax.AddArg(TArgType::kInt, true);
-}
-
-bool CmdStopHapticEffect::Do() {
+bool CmdCreateHapticEffect::Do() {
 	const TArgument *argument = nullptr;
-
-	_effect = -1;
+	wxString type;
 
 	if (_parser.GetArgument(0, &argument))
-		_effect = argument->GetInt();
+		type = argument->GetString();
 
-	return Redo();
+	for (const char *const *name = _types; *name; name++) {
+		if (type == wxString(*name))
+			return Redo();
+	}
+
+	if (wxLog::loglevel > 0)
+		wxLog::logexpanded("Unsupported property '%s'.", type.mb_str().c_str());
+
+	return false;
 }
 
-bool CmdStopHapticEffect::Redo() {
-	TGameController *controller = gameControl()->GetGameController();
-	bool stopped;
-
-	if (_effect != -1)
-		stopped = controller->HapticStopEffect(_effect);
-	else
-		stopped = controller->HapticStopAll();
-
-	Result.Set(stopped);
+bool CmdCreateHapticEffect::Redo() {
+	Result.Set(-1);
 	Result.ToLua();
 	return true;
 }
 
 // createHapticEffectConstant(type, length, delay, level, attackLength, attackLevel, fadeLength, fadeLevel,
-// direction [, dir0 [, dir1 [, dir2]]]): makes a constant effect ("constant") on the controllers; the result is
-// the number of the effect for startHapticEffect, -1 if no controller supports it.
-class CmdCreateHapticEffectConstant : public TCommand {
-public:
-	bool Do() override;
-	bool Redo() override;
+// direction [, dir0 [, dir1 [, dir2]]]).
+static const char *const kConstantEffects[] = {"constant", nullptr};
 
-	int _type = 0;
-	int _direction = 0;
-	int _length = -1;
-	int _delay = -1;
-	int _level = -1;
-	int _attackLength = -1;
-	int _attackLevel = -1;
-	int _fadeLength = -1;
-	int _fadeLevel = -1;
-	int _dir[3] = {0, 0, 0};
+class CmdCreateHapticEffectConstant : public CmdCreateHapticEffect {
+public:
+	CmdCreateHapticEffectConstant() : CmdCreateHapticEffect(kConstantEffects) {
+	}
 };
 
 static void CmdCreateHapticEffectConstant_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 
 	for (int i = 0; i < 7; i++)
@@ -2669,79 +2555,18 @@ static void CmdCreateHapticEffectConstant_GetSyntax(TArgSyntax &syntax) {
 	syntax.AddArg(TArgType::kInt, false);
 }
 
-bool CmdCreateHapticEffectConstant::Do() {
-	const TArgument *argument = nullptr;
-	wxString type;
-	wxString direction;
-
-	_length = _delay = _level = _attackLength = _attackLevel = _fadeLength = _fadeLevel = -1;
-	_dir[0] = _dir[1] = _dir[2] = 0;
-
-	if (_parser.GetArgument(0, &argument))
-		type = argument->GetString();
-
-	if (type.ToStdWstring() != L"constant") {
-		hapticUnsupported(type);
-		return false;
-	}
-
-	_type = TCET_Constant;
-
-	int *const members[] = {&_length, &_delay, &_level, &_attackLength, &_attackLevel, &_fadeLength, &_fadeLevel};
-
-	for (int i = 0; i < 7; i++) {
-		if (_parser.GetArgument(1 + i, &argument))
-			*members[i] = argument->GetInt();
-	}
-
-	if (_parser.GetArgument(8, &argument))
-		direction = argument->GetString();
-
-	hapticDirection(direction, _direction);
-
-	for (int i = 0; i < 3; i++) {
-		if (_parser.GetArgument(9 + i, &argument))
-			_dir[i] = argument->GetInt();
-	}
-
-	return Redo();
-}
-
-bool CmdCreateHapticEffectConstant::Redo() {
-	int effect = gameControl()->GetGameController()->HapticNewEffectConstant(
-	                 static_cast<TControllerEffectType>(_type), static_cast<TControllerEffectDirection>(_direction), _dir,
-	                 _length, _delay, _level, _attackLength, _attackLevel, _fadeLength, _fadeLevel);
-
-	Result.Set(effect);
-	Result.ToLua();
-	return true;
-}
-
 // createHapticEffectPeriodic(type, length, delay, period, magnitude, offset, phase, attackLength, attackLevel,
-// fadeLength, fadeLevel, direction [, dir0 [, dir1 [, dir2]]]): makes a periodic effect ("sine", "leftright",
-// "triangle", "sawtoothup" or "sawtoothdown"); see createHapticEffectConstant.
-class CmdCreateHapticEffectPeriodic : public TCommand {
-public:
-	bool Do() override;
-	bool Redo() override;
+// fadeLength, fadeLevel, direction [, dir0 [, dir1 [, dir2]]]).
+static const char *const kPeriodicEffects[] = {"sine", "leftright", "triangle", "sawtoothup", "sawtoothdown", nullptr};
 
-	int _type = 0;
-	int _direction = 0;
-	int _length = -1;
-	int _delay = -1;
-	int _period = -1;
-	int _magnitude = -1;
-	int _offset = -1;
-	int _phase = -1;
-	int _attackLength = -1;
-	int _attackLevel = -1;
-	int _fadeLength = -1;
-	int _fadeLevel = -1;
-	int _dir[3] = {0, 0, 0};
+class CmdCreateHapticEffectPeriodic : public CmdCreateHapticEffect {
+public:
+	CmdCreateHapticEffectPeriodic() : CmdCreateHapticEffect(kPeriodicEffects) {
+	}
 };
 
 static void CmdCreateHapticEffectPeriodic_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 
 	for (int i = 0; i < 10; i++)
@@ -2753,175 +2578,35 @@ static void CmdCreateHapticEffectPeriodic_GetSyntax(TArgSyntax &syntax) {
 	syntax.AddArg(TArgType::kInt, false);
 }
 
-bool CmdCreateHapticEffectPeriodic::Do() {
-	static const struct {
-		const wchar_t *name;
-		TControllerEffectType type;
-	} kTypes[] = {
-		{L"sine", TCET_Sine},
-		{L"leftright", TCET_LeftRight},
-		{L"triangle", TCET_Triangle},
-		{L"sawtoothup", TCET_SawtoothUp},
-		{L"sawtoothdown", TCET_SawtoothDown}
-	};
-	const TArgument *argument = nullptr;
-	wxString type;
-	wxString direction;
-	bool known = false;
+// createHapticEffectCondition(type, length, delay, rightSat, leftSat, rightCoeff, leftCoeff, deadband, center).
+static const char *const kConditionEffects[] = {"spring", "damper", "inertia", "friction", nullptr};
 
-	_length = _delay = _period = _magnitude = _offset = _phase = -1;
-	_attackLength = _attackLevel = _fadeLength = _fadeLevel = -1;
-	_dir[0] = _dir[1] = _dir[2] = 0;
-
-	if (_parser.GetArgument(0, &argument))
-		type = argument->GetString();
-
-	for (const auto &entry : kTypes) {
-		if (type.ToStdWstring() == entry.name) {
-			_type = entry.type;
-			known = true;
-			break;
-		}
-	}
-
-	if (!known) {
-		hapticUnsupported(type);
-		return false;
-	}
-
-	int *const members[] = {&_length, &_delay, &_period, &_magnitude, &_offset, &_phase, &_attackLength, &_attackLevel,
-	                        &_fadeLength, &_fadeLevel
-	                       };
-
-	for (int i = 0; i < 10; i++) {
-		if (_parser.GetArgument(1 + i, &argument))
-			*members[i] = argument->GetInt();
-	}
-
-	if (_parser.GetArgument(11, &argument))
-		direction = argument->GetString();
-
-	hapticDirection(direction, _direction);
-
-	for (int i = 0; i < 3; i++) {
-		if (_parser.GetArgument(12 + i, &argument))
-			_dir[i] = argument->GetInt();
-	}
-
-	return Redo();
-}
-
-bool CmdCreateHapticEffectPeriodic::Redo() {
-	int effect = gameControl()->GetGameController()->HapticNewEffectPeriodic(
-	                 static_cast<TControllerEffectType>(_type), static_cast<TControllerEffectDirection>(_direction), _dir,
-	                 _length, _delay, _period, _magnitude, _offset, _phase, _attackLength, _attackLevel, _fadeLength,
-	                 _fadeLevel);
-
-	Result.Set(effect);
-	Result.ToLua();
-	return true;
-}
-
-// createHapticEffectCondition(type, length, delay, rightSat, leftSat, rightCoeff, leftCoeff, deadband, center):
-// makes a condition effect ("spring", "damper", "inertia" or "friction"); see createHapticEffectConstant.
-class CmdCreateHapticEffectCondition : public TCommand {
+class CmdCreateHapticEffectCondition : public CmdCreateHapticEffect {
 public:
-	bool Do() override;
-	bool Redo() override;
-
-	int _type = 0;
-	int _length = -1;
-	int _delay = -1;
-	int _rightSat = -1;
-	int _leftSat = -1;
-	int _rightCoeff = -1;
-	int _leftCoeff = -1;
-	int _deadband = -1;
-	int _center = -1;
+	CmdCreateHapticEffectCondition() : CmdCreateHapticEffect(kConditionEffects) {
+	}
 };
 
 static void CmdCreateHapticEffectCondition_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 
 	for (int i = 0; i < 8; i++)
 		syntax.AddArg(TArgType::kInt, true);
-}
-
-bool CmdCreateHapticEffectCondition::Do() {
-	static const struct {
-		const wchar_t *name;
-		TControllerEffectType type;
-	} kTypes[] = {
-		{L"spring", TCET_Spring},
-		{L"damper", TCET_Damper},
-		{L"inertia", TCET_Inertia},
-		{L"friction", TCET_Friction}
-	};
-	const TArgument *argument = nullptr;
-	wxString type;
-	bool known = false;
-
-	_length = _delay = _rightSat = _leftSat = _rightCoeff = _leftCoeff = _deadband = _center = -1;
-
-	if (_parser.GetArgument(0, &argument))
-		type = argument->GetString();
-
-	for (const auto &entry : kTypes) {
-		if (type.ToStdWstring() == entry.name) {
-			_type = entry.type;
-			known = true;
-			break;
-		}
-	}
-
-	if (!known) {
-		hapticUnsupported(type);
-		return false;
-	}
-
-	int *const members[] = {&_length, &_delay, &_rightSat, &_leftSat, &_rightCoeff, &_leftCoeff, &_deadband, &_center};
-
-	for (int i = 0; i < 8; i++) {
-		if (_parser.GetArgument(1 + i, &argument))
-			*members[i] = argument->GetInt();
-	}
-
-	return Redo();
-}
-
-bool CmdCreateHapticEffectCondition::Redo() {
-	int effect = gameControl()->GetGameController()->HapticNewEffectCondition(
-	                 static_cast<TControllerEffectType>(_type), _length, _delay, _rightSat, _leftSat, _rightCoeff,
-	                 _leftCoeff, _deadband, _center);
-
-	Result.Set(effect);
-	Result.ToLua();
-	return true;
 }
 
 // createHapticEffectRamp(type, length, delay, start, end, attackLength, attackLevel, fadeLength, fadeLevel,
-// direction [, dir0 [, dir1 [, dir2]]]): makes a ramp effect ("ramp"); see createHapticEffectConstant.
-class CmdCreateHapticEffectRamp : public TCommand {
-public:
-	bool Do() override;
-	bool Redo() override;
+// direction [, dir0 [, dir1 [, dir2]]]).
+static const char *const kRampEffects[] = {"ramp", nullptr};
 
-	int _type = 0;
-	int _direction = 0;
-	int _length = -1;
-	int _delay = -1;
-	int _start = -1;
-	int _end = -1;
-	int _attackLength = -1;
-	int _attackLevel = -1;
-	int _fadeLength = -1;
-	int _fadeLevel = -1;
-	int _dir[3] = {0, 0, 0};
+class CmdCreateHapticEffectRamp : public CmdCreateHapticEffect {
+public:
+	CmdCreateHapticEffectRamp() : CmdCreateHapticEffect(kRampEffects) {
+	}
 };
 
 static void CmdCreateHapticEffectRamp_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 
 	for (int i = 0; i < 8; i++)
@@ -2933,110 +2618,21 @@ static void CmdCreateHapticEffectRamp_GetSyntax(TArgSyntax &syntax) {
 	syntax.AddArg(TArgType::kInt, false);
 }
 
-bool CmdCreateHapticEffectRamp::Do() {
-	const TArgument *argument = nullptr;
-	wxString type;
-	wxString direction;
+// createHapticEffectLeftRight(type, length, largeMagnitude, smallMagnitude).
+static const char *const kLeftRightEffects[] = {"leftright", nullptr};
 
-	_length = _delay = _start = _end = _attackLength = _attackLevel = _fadeLength = _fadeLevel = -1;
-	_dir[0] = _dir[1] = _dir[2] = 0;
-
-	if (_parser.GetArgument(0, &argument))
-		type = argument->GetString();
-
-	if (type.ToStdWstring() != L"ramp") {
-		hapticUnsupported(type);
-		return false;
-	}
-
-	_type = TCET_Ramp;
-
-	int *const members[] = {&_length, &_delay, &_start, &_end, &_attackLength, &_attackLevel, &_fadeLength, &_fadeLevel};
-
-	for (int i = 0; i < 8; i++) {
-		if (_parser.GetArgument(1 + i, &argument))
-			*members[i] = argument->GetInt();
-	}
-
-	if (_parser.GetArgument(9, &argument))
-		direction = argument->GetString();
-
-	hapticDirection(direction, _direction);
-
-	for (int i = 0; i < 3; i++) {
-		if (_parser.GetArgument(10 + i, &argument))
-			_dir[i] = argument->GetInt();
-	}
-
-	return Redo();
-}
-
-bool CmdCreateHapticEffectRamp::Redo() {
-	int effect = gameControl()->GetGameController()->HapticNewEffectRamp(
-	                 static_cast<TControllerEffectType>(_type), static_cast<TControllerEffectDirection>(_direction), _dir,
-	                 _length, _delay, _start, _end, _attackLength, _attackLevel, _fadeLength, _fadeLevel);
-
-	Result.Set(effect);
-	Result.ToLua();
-	return true;
-}
-
-// createHapticEffectLeftRight(type, length, largeMagnitude, smallMagnitude): makes an effect that drives the large and
-// the small motor of a controller ("leftright"); see createHapticEffectConstant.
-class CmdCreateHapticEffectLeftRight : public TCommand {
+class CmdCreateHapticEffectLeftRight : public CmdCreateHapticEffect {
 public:
-	bool Do() override;
-	bool Redo() override;
-
-	int _type = 0;
-	int _length = -1;
-	int _largeMagnitude = -1;
-	int _smallMagnitude = -1;
+	CmdCreateHapticEffectLeftRight() : CmdCreateHapticEffect(kLeftRightEffects) {
+	}
 };
 
 static void CmdCreateHapticEffectLeftRight_GetSyntax(TArgSyntax &syntax) {
-	syntax.SetMinVersion(wxString(L"4.3"));
+	syntax.SetMinVersion("4.3");
 	syntax.AddArg(TArgType::kString, true);
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kInt, true);
 	syntax.AddArg(TArgType::kInt, true);
-}
-
-bool CmdCreateHapticEffectLeftRight::Do() {
-	const TArgument *argument = nullptr;
-	wxString type;
-
-	_length = _largeMagnitude = _smallMagnitude = -1;
-
-	if (_parser.GetArgument(0, &argument))
-		type = argument->GetString();
-
-	if (type.ToStdWstring() != L"leftright") {
-		hapticUnsupported(type);
-		return false;
-	}
-
-	_type = TCET_LeftRight;
-
-	if (_parser.GetArgument(1, &argument))
-		_length = argument->GetInt();
-
-	if (_parser.GetArgument(2, &argument))
-		_largeMagnitude = argument->GetInt();
-
-	if (_parser.GetArgument(3, &argument))
-		_smallMagnitude = argument->GetInt();
-
-	return Redo();
-}
-
-bool CmdCreateHapticEffectLeftRight::Redo() {
-	int effect = gameControl()->GetGameController()->HapticNewEffectLeftRight(
-	                 static_cast<TControllerEffectType>(_type), _length, _largeMagnitude, _smallMagnitude);
-
-	Result.Set(effect);
-	Result.ToLua();
-	return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -3191,7 +2787,6 @@ COMMAND_FUNCTION(CreateHapticEffectCondition, "createHapticEffectCondition")
 COMMAND_FUNCTION(CreateHapticEffectRamp, "createHapticEffectRamp")
 COMMAND_FUNCTION(CreateHapticEffectLeftRight, "createHapticEffectLeftRight")
 
-// TODO: some video card functions and Lua libraries of the original are missing.
 void InitPlayerCommands(TVisionaireGame *game, const wxString &appDir, const wxString &resourcesDir,
                         const wxString &unused) {
 	InitCommands(game, appDir, resourcesDir, unused);

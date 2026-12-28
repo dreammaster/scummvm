@@ -95,10 +95,6 @@
 
 namespace Visionnaire {
 
-// Temporary: replaced by the commands of the player when those are compiled
-void CmdVisObjTo(lua_State */*state*/) {
-}
-
 VisionnaireEngine *g_engine;
 EngineVersion g_engineVersion = EngineVersion::k501d2019;
 

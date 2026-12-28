@@ -1115,6 +1115,10 @@ static int openLfs(lua_State *state) {
 	openLibrary(state, "lfs", kLfsFunctions);
 	lua_pushliteral(state, "LuaFileSystem 1.6.3");
 	lua_setfield(state, -2, "_VERSION");
+	// (scripts leave the table among the global variables, which the savegames have)
+	lua_pushstring(state, "LuaFileSystem 1.6.3, a library developed to complement the set of functions related to file systems "
+		"offered by the standard Lua distribution");
+	lua_setfield(state, -2, "_DESCRIPTION");
 	return 1;
 }
 

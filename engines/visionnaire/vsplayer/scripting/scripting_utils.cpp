@@ -20,7 +20,6 @@
  */
 
 // The global variables of the Lua scripts in the savegames.
-#include <cstring>
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -115,8 +114,7 @@ static void traverseTable(int index, TVisObjRef &parent, TVisionaireGame &game) 
 			skip = (lua_type(L, -1) != LUA_TNIL);
 			lua_settop(L, -2);
 		} else if (valueType == LUA_TUSERDATA) {
-			// Only the data objects are saved. (The original takes one value too many off the stack for a userdata
-			// that has no metatable at all; here such a value is just skipped.)
+			// Only the data objects are saved
 			skip = true;
 
 			if (lua_getmetatable(L, -1)) {
@@ -150,10 +148,9 @@ static void traverseTable(int index, TVisObjRef &parent, TVisionaireGame &game) 
 			toUTF(&value, lua_tolstring(L, -1, nullptr));
 			variable.SetValue(kScriptVariableValue, value, TSendEventEnum::kSendEvent);
 		} else if (isBoolean) {
-			variable.SetValue(kScriptVariableValue, wxString(lua_toboolean(L, -1) ? L"true" : L"false"),
+			variable.SetValue(kScriptVariableValue, wxString(lua_toboolean(L, -1) ? "true" : "false"),
 			                  TSendEventEnum::kSendEvent);
 		} else if (valueType == LUA_TUSERDATA) {
-			// (the metatable of the data objects was found by the check above)
 			if (lua_getmetatable(L, -1)) {
 				lua_getfield(L, LUA_REGISTRYINDEX, "Visionaire.TVisionaireObject");
 
@@ -168,9 +165,8 @@ static void traverseTable(int index, TVisObjRef &parent, TVisionaireGame &game) 
 				lua_settop(L, -3);
 			}
 		} else if (isFunction) {
-			// WORKAROUND: ScummVM's lua_dump() is a fatal error, so functions are saved as an empty text and
-			// cannot be restored.
-			std::string text;
+			// With Lua 5.1 a function is saved as an empty text, as the standalone player does
+			Common::String text;
 
 			if (isLua54()) {
 				luaL_Buffer buffer;
@@ -178,7 +174,7 @@ static void traverseTable(int index, TVisObjRef &parent, TVisionaireGame &game) 
 				luaL_buffinit(L, &buffer);
 
 				if (lua_dump(L, writer, &buffer, 0) != 0 && wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"unable to dump given function");
+					wxLog::logexpanded("unable to dump given function");
 
 				luaL_pushresult(&buffer);
 
@@ -210,9 +206,9 @@ static void traverseTable(int index, TVisObjRef &parent, TVisionaireGame &game) 
 				}
 
 				if (wxLog::loglevel > 0) {
-					wxLog::logexpanded(L"The whole lua table '%s' was not saved because there are more than 10 nested "
-					                   L"levels. Either fix possible cyclic reference or use '_temporary_' field to avoid "
-					                   L"table being stored in savegames.", name.wc_str());
+					wxLog::logexpanded("The whole lua table '%s' was not saved because there are more than 10 nested "
+					                   "levels. Either fix possible cyclic reference or use '_temporary_' field to avoid "
+					                   "table being stored in savegames.", name.mb_str().c_str());
 				}
 			}
 		}
@@ -248,13 +244,13 @@ static void loadList(const TVList &list, int index, TVisionaireGame &game) {
 
 		switch (valueType) {
 		case LUA_TBOOLEAN:
-			lua_pushboolean(L, value.ToStdWstring() == L"true");
+			lua_pushboolean(L, value == wxString("true"));
 			break;
 		case LUA_TNUMBER: {
 			double number = 0.0;
 
 			if (!value.ToDouble(&number) && wxLog::loglevel >= 0) {
-				wxLog::logexpanded(L"lua variable %s might not be parsed correctly %f", wxString(object->GetName().mb_str()).wc_str(),
+				wxLog::logexpanded("lua variable %s might not be parsed correctly %f", wxString(object->GetName().mb_str()).mb_str().c_str(),
 				                   number);
 			}
 
@@ -275,9 +271,9 @@ static void loadList(const TVList &list, int index, TVisionaireGame &game) {
 			break;
 		}
 		case LUA_TFUNCTION: {
-			std::string code = base64_decode(std::string(value.mb_str()));
+			Common::String code = base64_decode(Common::String(value.mb_str()));
 
-			luaL_loadbuffer(L, code.data(), code.size(), "");
+			luaL_loadbuffer(L, code.c_str(), code.size(), "");
 			break;
 		}
 		case LUA_TUSERDATA: {
@@ -292,7 +288,7 @@ static void loadList(const TVList &list, int index, TVisionaireGame &game) {
 			continue;
 		}
 
-		// The key, after the value. (What the original does with any other kind is not defined, the record is skipped.)
+		// The key, after the value (the record of any other kind is skipped)
 		if (keyType == LUA_TNUMBER) {
 			double number = 0.0;
 

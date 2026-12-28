@@ -24,6 +24,7 @@
 
 // Global state referenced by main().
 
+#include "common/queue.h"
 #include "common/std/vector.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/baselib/t_standard_paths.h"
@@ -55,6 +56,11 @@ extern wxSize surfaceSize;
 extern wxSize renderSize;
 
 extern bool g_unlockAspect;
+/** The brightness that the scripts have set, 1 is the normal one. */
+extern float windowBrightness;
+
+/** The events that the scripts make, for the main loop. */
+extern Common::Queue<SDL_Event> pushedEvents;
 
 extern TStandardPaths standardPaths;
 
