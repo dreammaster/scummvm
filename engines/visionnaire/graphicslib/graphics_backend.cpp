@@ -19,19 +19,26 @@
  *
  */
 
-#ifndef USE_REAL_SDL
 #include "visionnaire/graphicslib/graphics_backend.h"
-
-// Without it the player cannot start: this says so and Init() fails.
+#include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/graphicslib/software_graphics.h"
+#include "visionnaire/visionnaire.h"
 
 namespace Visionnaire {
 
-bool CreateGraphicsBackend(const TGraphicsStartup &/*startup*/) {
-	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"There is no graphics backend (the OpenGL backend is not reconstructed yet).");
+// TODO: an OpenGL backend, with the shaders of the scripts (g_subSys)
+bool CreateGraphicsBackend(const TGraphicsStartup &startup) {
+	const wxSize &size = startup.gameResolution;
 
-	return false;
+	if (size.width <= 0 || size.height <= 0) {
+		warning("The game has no valid resolution (%d x %d)", size.width, size.height);
+		return false;
+	}
+
+	g_engine->initScreen(size.width, size.height);
+	delete graphics;
+	graphics = new TSoftwareGraphics(size.width, size.height, startup.nearestNeighbor);
+	return true;
 }
 
 } // End of namespace Visionnaire
-#endif // USE_REAL_SDL

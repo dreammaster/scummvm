@@ -26,8 +26,8 @@ namespace Visionnaire {
 
 TSubSys *g_subSys = nullptr;
 
-std::list<TShader *> shader_list;
-std::vector<std::vector<TRenderPass> > shader_renderpasses;
+Std::list<TShader *> shader_list;
+Std::vector<Std::vector<TRenderPass> > shader_renderpasses;
 int shader_buffers = 0;
 int shader_transition = -1;
 

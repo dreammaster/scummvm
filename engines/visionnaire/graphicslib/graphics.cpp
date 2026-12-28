@@ -19,10 +19,9 @@
  *
  */
 
+#include "common/events.h"
 #include "visionnaire/graphicslib/graphics.h"
-
-#include <algorithm>
-#include <cmath>
+#include "visionnaire/visionnaire.h"
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -32,14 +31,13 @@
 #include "visionnaire/graphicslib/t_sprite_handle.h"
 #include "visionnaire/baselib/t_timer.h"
 #include "visionnaire/utils/tween.h"
-#include "visionnaire/stubs/sdl_stub.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/preloaded_pic_manager.h"
 
 namespace Visionnaire {
 
-TGraphicsInterface *graphics = new TGraphicsInterface();
+TGraphicsInterface *graphics = nullptr;
 
 int defaultShader = 0;
 
@@ -48,6 +46,8 @@ TGraphicsInterface::TGraphicsInterface() {
 }
 
 TGraphicsInterface::~TGraphicsInterface() {
+	ClearCache();
+	delete _preloadedPicManager;
 	delete _snapshot;
 }
 
@@ -55,7 +55,7 @@ void TGraphicsInterface::MultiplyByMatrix1() {
 	if (!matricesActive || matrix1.size() != 9)
 		return;
 
-	const std::vector<float> &m = matrix1;
+	const Std::vector<float> &m = matrix1;
 	TMatrix4 other;
 
 	other._m[0] = m[0];
@@ -96,7 +96,7 @@ void TGraphicsInterface::AddToCache(const wxString &name, TSpriteHandle *sprite)
 	_spriteCache.AddToCache(name, sprite);
 }
 
-void TGraphicsInterface::PrintCacheContents(std::list<wxString> &lines) {
+void TGraphicsInterface::PrintCacheContents(Std::list<wxString> &lines) {
 	_spriteCache.PrintCacheContents(lines);
 }
 
@@ -122,12 +122,12 @@ TPreloadedPicManager *TGraphicsInterface::GetPreloadedPicManager() {
 	return _preloadedPicManager;
 }
 
-bool TGraphicsInterface::ReadScreen(std::vector<unsigned char> &/*rgb*/, int &/*width*/, int &/*height*/) {
+bool TGraphicsInterface::ReadScreen(Std::vector<unsigned char> &/*rgb*/, int &/*width*/, int &/*height*/) {
 	return false;
 }
 
 // The pixels are given to a picture (a buffer of its own: the original's go to its main memory block): 3 bytes to a pixel, red first.
-static bool fillPicture(TPictureMEM &picture, const std::vector<unsigned char> &rgb, int width, int height) {
+static bool fillPicture(TPictureMEM &picture, const Std::vector<unsigned char> &rgb, int width, int height) {
 	if (width <= 0 || height <= 0 || rgb.size() < static_cast<size_t>(width) * height * 3)
 		return false;
 
@@ -135,13 +135,13 @@ static bool fillPicture(TPictureMEM &picture, const std::vector<unsigned char> &
 
 	char *copy = new char[rgb.size()];
 
-	std::copy(rgb.begin(), rgb.end(), copy);
+	memcpy(copy, rgb.data(), rgb.size());
 	picture.SetMemoryData(copy, width, height, false, true, true);
 	return true;
 }
 
 bool TGraphicsInterface::CaptureScreen(TPictureIO &picture) {
-	std::vector<unsigned char> rgb;
+	Std::vector<unsigned char> rgb;
 	int width = 0;
 	int height = 0;
 
@@ -157,7 +157,7 @@ void TGraphicsInterface::MakeSnapshotForSavegame(bool keep) {
 	if (_snapshotKept && !keep)
 		return;
 
-	std::vector<unsigned char> rgb;
+	Std::vector<unsigned char> rgb;
 	int width = 0;
 	int height = 0;
 
@@ -201,8 +201,8 @@ void TGraphicsInterface::DrawBox(const wxRect &/*rect*/, unsigned int /*color*/,
 void TGraphicsInterface::DrawLine(const wxPoint &/*from*/, const wxPoint &/*to*/, unsigned int /*color*/, float /*alpha*/) {
 }
 
-bool TGraphicsInterface::InitGraphics(const wxSize &windowSize, wxSize &renderSize, wxRect *displayedArea) {
-	CalculateDisplayedArea(windowSize, renderSize, displayedArea);
+bool TGraphicsInterface::InitGraphics(const wxSize &windowSize, wxSize &pictureSize, wxRect *displayedArea) {
+	CalculateDisplayedArea(windowSize, pictureSize, displayedArea);
 	return true;
 }
 
@@ -410,9 +410,18 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 		draw.type = kSignalDraw;
 		game->Signal(draw, result);
 	};
+	// the input that comes in the meantime is for the game, after the transition
+	Common::Array<Common::Event> events;
 	// the frame is shown (the backend says whether it drew something for the effect)
 	auto show = [&]() {
+		Common::Event event;
+
 		AfterDrawScene(true, !_fadeDrawn);
+
+		while (g_system->getEventManager()->pollEvent(event))
+			events.push_back(event);
+
+		g_system->delayMillis(10);
 	};
 	// the sounds go on
 	auto sounds = [&]() {
@@ -443,7 +452,7 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 		do {
 			float alpha = (float)timer.GetTime() / duration;
 
-			alpha = (effect == 1) ? std::max(0.0f, 1.0f - alpha) : std::min(1.0f, alpha);
+			alpha = (effect == 1) ? MAX(0.0f, 1.0f - alpha) : MIN(1.0f, alpha);
 
 			g_loadingScreenLock.Enter();
 			BeforeDrawScene(true, 0);
@@ -451,9 +460,9 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 			FinishDraw();
 			DrawBox(screen, 0, alpha);
 			show();
-			lastFrameEnd = SDL_GetTicks();
+			lastFrameEnd = g_system->getMillis();
 			g_loadingScreenLock.Leave();
-		} while (timer.GetTime() < time);
+		} while (timer.GetTime() < time && !SHOULD_QUIT);
 
 		if (effect == 2) {
 			g_loadingScreenLock.Enter();
@@ -481,8 +490,8 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 			step();
 			sounds();
 			show();
-			lastFrameEnd = SDL_GetTicks();
-		} while (timer.GetTime() < time);
+			lastFrameEnd = g_system->getMillis();
+		} while (timer.GetTime() < time && !SHOULD_QUIT);
 
 		g_loadingScreenLock.Leave();
 		break;
@@ -515,16 +524,16 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 			game->Signal(interfaces, result);
 			sounds();
 			show();
-			lastFrameEnd = SDL_GetTicks();
+			lastFrameEnd = g_system->getMillis();
 			g_loadingScreenLock.Leave();
-		} while (timer.GetTime() < time);
+		} while (timer.GetTime() < time && !SHOULD_QUIT);
 		break;
 	}
 	case 8:
 	case 9: {
 		// an iris: a black picture with a round hole in the middle (made here) is drawn bigger or smaller over the scene
 		const int maskSize = 256;
-		std::vector<char> mask((size_t)maskSize * maskSize * 4);
+		Std::vector<char> mask((size_t)maskSize * maskSize * 4);
 		size_t at = 0;
 
 		for (int y = 127; y >= -128; y--) {
@@ -605,9 +614,9 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 					DrawBox(wxRect{iris.GetRight(), 0, _surfaceWidth - iris.GetRight(), _surfaceHeight}, 0, 1.0f);
 
 				show();
-				lastFrameEnd = SDL_GetTicks();
+				lastFrameEnd = g_system->getMillis();
 				g_loadingScreenLock.Leave();
-			} while (timer.GetTime() < time);
+			} while (timer.GetTime() < time && !SHOULD_QUIT);
 
 			if (effect == 8) {
 				g_loadingScreenLock.Enter();
@@ -633,6 +642,9 @@ void TGraphicsInterface::FadeIn(int effect, int time, TSpriteHandle *first, TSpr
 	default:
 		break;
 	}
+
+	for (const Common::Event &event : events)
+		g_system->getEventManager()->pushEvent(event);
 
 	if (sound) {
 		signal.type = kSignalSoundFade;

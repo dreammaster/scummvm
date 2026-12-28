@@ -46,12 +46,12 @@ void TFontManager::Initialize(TVList &fonts) {
 
 TCFont *TFontManager::GetFont(const TVisObjRef &font) const {
 	auto it = _fontsById.find(PackVisId(font.GetId()));
-	return it != _fontsById.end() ? it->second : nullptr;
+	return it != _fontsById.end() ? it->_value : nullptr;
 }
 
 void TFontManager::SetCurrentFont(const TVisObjRef &font) {
 	auto it = _fontsById.find(PackVisId(font.GetId()));
-	_currentFont = it != _fontsById.end() ? it->second : nullptr;
+	_currentFont = it != _fontsById.end() ? it->_value : nullptr;
 }
 
 void TFontManager::SetCurrentFont(int &index) {
@@ -73,9 +73,9 @@ void TFontManager::PrintText(const wxString &text, TextAlignmentEnum alignment, 
 		_currentFont->PrintText(text, alignment, pos, scale, -1, buffer);
 }
 
-void TFontManager::PrintTextLines(const std::list<wxString> &lines, const std::vector<int> &lineWidths,
+void TFontManager::PrintTextLines(const Std::list<wxString> &lines, const Std::vector<int> &lineWidths,
                                   TextAlignmentEnum alignment, const wxPoint &pos, float scale, bool wrap,
-                                  std::vector<GLCharBuffer *> *buffers) {
+                                  Std::vector<GLCharBuffer *> *buffers) {
 	if (_currentFont != nullptr)
 		_currentFont->PrintTextLines(lines, lineWidths, alignment, pos, scale, -1, wrap, buffers);
 }
@@ -87,7 +87,7 @@ void TFontManager::GetTextDimension(const wxString &text, wxPoint &outSize) cons
 		outSize = wxPoint();
 }
 
-void TFontManager::GetTextDimension(const std::list<wxString> &lines, wxPoint &outSize) const {
+void TFontManager::GetTextDimension(const Std::list<wxString> &lines, wxPoint &outSize) const {
 	if (_currentFont != nullptr)
 		_currentFont->GetTextDimension(lines, outSize);
 	else
@@ -98,23 +98,24 @@ int TFontManager::GetLineHeight() const {
 	return _currentFont != nullptr ? _currentFont->GetLineHeight() : 0;
 }
 
-void TFontManager::PerformAutoLineBreak(const wxString &text, std::list<wxString> &outLines) {
+void TFontManager::PerformAutoLineBreak(const wxString &text, Std::list<wxString> &outLines) {
 	if (_currentFont != nullptr)
 		_currentFont->PerformAutoLineBreak(text, outLines);
 }
 
-void TFontManager::SplitTexts(std::list<wxString> &texts, int maxWidth) {
+void TFontManager::SplitTexts(Std::list<wxString> &texts, int maxWidth) {
 	if (_currentFont == nullptr)
 		return;
 	for (auto it = texts.begin(); it != texts.end();) {
-		std::list<wxString> lines;
+		Std::list<wxString> lines;
 		_currentFont->SplitIntoLines(*it, lines, maxWidth);
 		if (lines.size() <= 1) {
 			++it;
 			continue;
 		}
 		it = texts.erase(it);
-		texts.insert(it, lines.begin(), lines.end());
+		for (const wxString &line : lines)
+			texts.insert(it, line);
 	}
 }
 
@@ -129,7 +130,7 @@ void TFontManager::Signal(const TSignalData &signal, TSignalData &result) {
 		// Looks the font up by an already-packed id, not via a TVisObjRef's own GetId() - distinct from
 		// SetCurrentFont(const TVisObjRef&) above.
 		auto it = _fontsById.find(signal.fontId);
-		_currentFont = it != _fontsById.end() ? it->second : nullptr;
+		_currentFont = it != _fontsById.end() ? it->_value : nullptr;
 
 		// The script function set with system.subtitleHook gets the text and answers the text that is printed
 		// (when it runs; else the text stays).
@@ -141,16 +142,19 @@ void TFontManager::Signal(const TSignalData &signal, TSignalData &result) {
 
 			textArgument.Set(signal.text);
 
-			std::vector<TArgument *> arguments = {&textArgument};
-			std::vector<TArgument *> results = {&answer};
+			Std::vector<TArgument *> arguments;
+			Std::vector<TArgument *> results;
+
+			arguments.push_back(&textArgument);
+			results.push_back(&answer);
 
 			if (LuaExecuteFunction(subtitleHook, arguments, results))
 				text = answer.GetString();
 		}
 
-		std::list<wxString> lines;
-		std::vector<int> lineWidths;
-		wxStringTokenizer tok(text, L'\n');
+		Std::list<wxString> lines;
+		Std::vector<int> lineWidths;
+		wxStringTokenizer tok(text, '\n');
 		while (tok.HasMoreTokens()) {
 			wxString line = tok.GetNextToken();
 			lines.push_back(line);

@@ -21,8 +21,6 @@
 
 #include "visionnaire/graphicslib/particle_haduken.h"
 
-#include <math.h>
-
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/sub_sys.h"
@@ -40,8 +38,8 @@ static const float kParticleStep = 0.016f;
 
 // The seed is mixed with Thomas Wang's 64-bit integer hash, and again (with the result as the new key) until it
 // is not 0.
-static uint64_t mixSeed(uint64_t key) {
-	uint64_t result;
+static uint64 mixSeed(uint64 key) {
+	uint64 result;
 
 	do {
 		key = ~key + (key << 21);
@@ -59,7 +57,7 @@ static uint64_t mixSeed(uint64_t key) {
 
 RandomGenerator::RandomGenerator() {
 	_seed = 0xCBBF7A440139408DULL;
-	_spare = 1.0 / 0.0;
+	_spare = 0.0;
 	_state = mixSeed(_seed);
 }
 
@@ -68,8 +66,8 @@ void RandomGenerator::setSeed(Seed seed) {
 	_state = mixSeed(seed);
 }
 
-uint64_t RandomGenerator::next() {
-	uint64_t x = _state;
+uint64 RandomGenerator::next() {
+	uint64 x = _state;
 
 	x ^= x >> 12;
 	x ^= x << 25;
@@ -111,15 +109,15 @@ vec2 EaseLinear(float f, vec2 a, vec2 b) {
 }
 
 /** A colour (0xBBGGRR) on the way from `a` to `b`; each channel is cut to a whole number. */
-uint32_t EaseLinearColor(float f, uint32_t a, uint32_t b) {
-	uint32_t result = 0;
+uint32 EaseLinearColor(float f, uint32 a, uint32 b) {
+	uint32 result = 0;
 
 	for (int shift = 0; shift < 24; shift += 8) {
 		int from = (a >> shift) & 0xFF;
 		int to = (b >> shift) & 0xFF;
 		int value = static_cast<int>((to - from) * f + from);
 
-		result |= static_cast<uint32_t>(value & 0xFF) << shift;
+		result |= static_cast<uint32>(value & 0xFF) << shift;
 	}
 
 	return result;
@@ -168,7 +166,7 @@ float FloatCurveEvaluater::eval(float time) const {
 }
 
 // The places of the array that are even are times, the odd ones values.
-void FloatCurveEvaluater::ParseFloatArray(const std::vector<float> &values) {
+void FloatCurveEvaluater::ParseFloatArray(const Std::vector<float> &values) {
 	for (size_t i = 0; i < values.size(); i++) {
 		if (i & 1)
 			_values.push_back(values[i]);
@@ -177,7 +175,7 @@ void FloatCurveEvaluater::ParseFloatArray(const std::vector<float> &values) {
 	}
 }
 
-uint32_t ColorCurveEvaluater::eval(float time) const {
+uint32 ColorCurveEvaluater::eval(float time) const {
 	size_t count = _colors.size();
 
 	if (count == 1)
@@ -208,10 +206,10 @@ uint32_t ColorCurveEvaluater::eval(float time) const {
 }
 
 // A colour is the number (cut to a whole one).
-void ColorCurveEvaluater::ParseFloatArray(const std::vector<float> &values) {
+void ColorCurveEvaluater::ParseFloatArray(const Std::vector<float> &values) {
 	for (size_t i = 0; i < values.size(); i++) {
 		if (i & 1)
-			_colors.push_back(static_cast<uint32_t>(static_cast<int64_t>(values[i])));
+			_colors.push_back(static_cast<uint32>(static_cast<int64>(values[i])));
 		else
 			_times.push_back(values[i]);
 	}
@@ -249,11 +247,16 @@ float MinMaxFloatCurveEvaluater::eval(float time, float mix) const {
 	return (kOne - mix) * lower + upper * mix;
 }
 
+static void append(Std::vector<float> &to, const Std::vector<float> &from, size_t first, size_t last) {
+	for (size_t i = first; i < last; i++)
+		to.push_back(from[i]);
+}
+
 // With an odd number of values the first -10000 is the divider; with no divider the original goes on with a size
-// of -1 (a std::length_error), here the upper curve is then empty.
-void MinMaxFloatCurveEvaluater::ParseFloatArray(const std::vector<float> &values) {
-	std::vector<float> lower;
-	std::vector<float> upper;
+// of -1 (an exception), here the upper curve is then empty.
+void MinMaxFloatCurveEvaluater::ParseFloatArray(const Std::vector<float> &values) {
+	Std::vector<float> lower;
+	Std::vector<float> upper;
 
 	if (values.size() & 1) {
 		size_t divider = 0;
@@ -261,15 +264,15 @@ void MinMaxFloatCurveEvaluater::ParseFloatArray(const std::vector<float> &values
 		while (divider < values.size() && values[divider] != -10000.0f)
 			divider++;
 
-		lower.assign(values.begin(), values.begin() + divider);
+		append(lower, values, 0, divider);
 
 		if (divider + 1 < values.size())
-			upper.assign(values.begin() + divider + 1, values.end());
+			append(upper, values, divider + 1, values.size());
 	} else {
 		size_t half = values.size() / 2;
 
-		lower.assign(values.begin(), values.begin() + half);
-		upper.assign(values.begin() + half, values.end());
+		append(lower, values, 0, half);
+		append(upper, values, half, values.size());
 	}
 
 	_min.ParseFloatArray(lower);
@@ -419,11 +422,11 @@ void Emitter::Update(Particle &particle) {
 	particle._alpha = _visibilityOverLife.eval(age) * particle._visibility;
 
 	if (!_colorOverLife._colors.empty()) {
-		uint32_t color = _colorOverLife.eval(age);
+		uint32 color = _colorOverLife.eval(age);
 
-		particle._r = static_cast<uint8_t>(color);
-		particle._g = static_cast<uint8_t>(color >> 8);
-		particle._b = static_cast<uint8_t>(color >> 16);
+		particle._r = static_cast<uint8>(color);
+		particle._g = static_cast<uint8>(color >> 8);
+		particle._b = static_cast<uint8>(color >> 16);
 	}
 }
 
@@ -532,19 +535,18 @@ void ImageEmitter::Emit(Particle &particle) {
 		particle._x = point._x - static_cast<float>(_width / 2) + _center.x;
 
 		if (_imageType == 1) {
-			uint32_t color = _colors[index];
+			uint32 color = _colors[index];
 
-			particle._r = static_cast<uint8_t>(color);
-			particle._g = static_cast<uint8_t>(color >> 8);
-			particle._b = static_cast<uint8_t>(color >> 16);
+			particle._r = static_cast<uint8>(color);
+			particle._g = static_cast<uint8>(color >> 8);
+			particle._b = static_cast<uint8>(color >> 16);
 		}
 	}
 
 	emitDirection(particle);
 }
 
-// The pixels with an alpha of 128 or more are the places; TPictureIO has no decoder yet (see picture.h), so with
-// it no place is found.
+// The pixels with an alpha of 128 or more are the places.
 void ImageEmitter::CreateWithImage(const char *path, int mode) {
 	_path = path;
 	_imageType = mode;
@@ -554,7 +556,7 @@ void ImageEmitter::CreateWithImage(const char *path, int mode) {
 
 	toUTF(&name, path);
 
-	wxFileName file(name.ToStdWstring());
+	wxFileName file(name);
 
 	file.NormalizePath();
 
@@ -568,12 +570,14 @@ void ImageEmitter::CreateWithImage(const char *path, int mode) {
 	_width = picture.GetWidth();
 	_height = picture.GetHeight();
 
-	const uint32_t *pixels = reinterpret_cast<const uint32_t *>(picture.GetMemoryData());
+	const char *pixels = picture.GetMemoryData();
 
 	if (pixels) {
 		for (int y = 0; y < _height; y++) {
-			for (int x = 0; x < _width; x++, pixels++) {
-				if ((*pixels >> 24) < 128)
+			for (int x = 0; x < _width; x++, pixels += 4) {
+				const uint32 pixel = READ_LE_UINT32(pixels);
+
+				if ((pixel >> 24) < 128)
 					continue;
 
 				Point point = { static_cast<float>(x), static_cast<float>(y) };
@@ -581,7 +585,7 @@ void ImageEmitter::CreateWithImage(const char *path, int mode) {
 				_points.push_back(point);
 
 				if (mode == 1)
-					_colors.push_back(*pixels);
+					_colors.push_back(pixel);
 			}
 		}
 	}
@@ -648,7 +652,7 @@ void ParticleContainer::Update(bool usePhase, const vec2 &pos, float phase, bool
 				if (spriteCount == 0)
 					spriteCount = 1;
 
-				particle._frame = static_cast<int64_t>((static_cast<uint64_t>(particle._frame) + 1) % spriteCount);
+				particle._frame = static_cast<int64>((static_cast<uint64>(particle._frame) + 1) % spriteCount);
 			}
 
 			continue;
@@ -694,9 +698,9 @@ void ParticleContainer::Update(bool usePhase, const vec2 &pos, float phase, bool
 			float b = 0.0f;
 
 			HSVToRGB(&r, &g, &b, static_cast<float>(nextDouble() * 255.0));
-			particle._r = static_cast<uint8_t>(static_cast<int>(r));
-			particle._g = static_cast<uint8_t>(static_cast<int>(g));
-			particle._b = static_cast<uint8_t>(static_cast<int>(b));
+			particle._r = static_cast<uint8>(static_cast<int>(r));
+			particle._g = static_cast<uint8>(static_cast<int>(g));
+			particle._b = static_cast<uint8>(static_cast<int>(b));
 			particle._alpha = 0.0f;
 			emitter->Emit(particle);
 
@@ -704,7 +708,7 @@ void ParticleContainer::Update(bool usePhase, const vec2 &pos, float phase, bool
 				float spriteCount = static_cast<float>(_sprites.size());
 				float last = static_cast<float>(static_cast<double>(spriteCount) - 0.001);
 
-				particle._frame = static_cast<int64_t>(static_cast<float>(nextDouble() * static_cast<double>(last)));
+				particle._frame = static_cast<int64>(static_cast<float>(nextDouble() * static_cast<double>(last)));
 			} else {
 				particle._frame = 0;
 			}

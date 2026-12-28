@@ -36,7 +36,7 @@ static float radians(int degrees) {
 /** The 100 numbers of a curve of the data (null in `values` when the data has another number: `fill` is then the value
  *  of all of them). */
 static void readCurve(const TVisObjRef &particle, int field, float *curve, float fill) {
-	std::vector<float> values;
+	Std::vector<float> values;
 
 	particle.GetFloats(field, values);
 

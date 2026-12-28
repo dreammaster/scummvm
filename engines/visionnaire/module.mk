@@ -36,10 +36,21 @@ MODULE_OBJS = \
 	datastruct/visionaire.o \
 	datastruct/visionaire_object.o \
 	datastruct/xml_project_reader.o \
+	graphicslib/freetype_font.o \
+	graphicslib/graphics.o \
+	graphicslib/graphics_backend.o \
 	graphicslib/max_rects_bin_pack.o \
 	graphicslib/noise1234.o \
+	graphicslib/particle_haduken.o \
+	graphicslib/particle_system.o \
+	graphicslib/picture.o \
+	graphicslib/preloaded_pic_manager.o \
+	graphicslib/shader.o \
+	graphicslib/software_graphics.o \
+	graphicslib/sprite_cache.o \
 	graphicslib/t_picture_mem.o \
 	graphicslib/t_picture_png.o \
+	graphicslib/t_sprite_handle.o \
 	graphicslib/vector3d.o \
 	p2t/p2t.o \
 	stubs/wx_file_config.o \
@@ -52,7 +63,12 @@ MODULE_OBJS = \
 	utils/easing.o \
 	utils/event.o \
 	utils/event_handler.o \
+	utils/tween.o \
+	vscommon/c_animation.o \
+	vscommon/c_font.o \
+	vscommon/font_manager.o \
 	vscommon/obj_access.o \
+	vscommon/t_point_size.o \
 	vscommon/scripting/argument.o \
 	vscommon/scripting/argument_parser.o \
 	vscommon/scripting/argument_syntax.o \
@@ -65,9 +81,12 @@ MODULE_OBJS = \
 	vscommon/scripting/lua_globals.o \
 	vscommon/scripting/lua_sprite.o \
 	vscommon/scripting/lua_std_libs.o \
+	vscommon/scripting/particles.o \
 	vscommon/scripting/vis_lua.o \
 	vscommon/scripting/vis_lua_debug.o \
 	vscommon/scripting/visionaire_object_lua.o \
+	vsplayer/particles_game.o \
+	vsplayer/t_paint_control.o \
 	vsplayer/main/app_globals.o \
 	vstables/record_callbacks.o \
 	vstables/record_callbacks_manual.o \

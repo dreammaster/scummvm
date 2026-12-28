@@ -19,18 +19,15 @@
  *
  */
 
+#include "common/system.h"
 #include "visionnaire/graphicslib/particle_system.h"
-
-#include <math.h>
-#include <string.h>
-#include <time.h>
 
 #include "visionnaire/graphicslib/picture.h"
 
 namespace Visionnaire {
 
 /** The seed of the random numbers of the particles. */
-static uint32_t RandomSeed = 12345678;
+static uint32 RandomSeed = 12345678;
 
 /** The int that is kept in the place of a float of the particle arrays. */
 static int getInt(const float *at) {
@@ -45,23 +42,23 @@ static void setInt(float *at, int value) {
 }
 
 void Randomize() {
-	RandomSeed = static_cast<uint32_t>(time(nullptr));
+	RandomSeed = g_system->getMillis();
 }
 
 unsigned Rand0() {
 	RandomSeed = RandomSeed * 0x343FD + 0x269EC3;
-	return (static_cast<int32_t>(RandomSeed) >> 10) & 0xFFFF;
+	return (static_cast<int32>(RandomSeed) >> 10) & 0xFFFF;
 }
 
 unsigned Rand(unsigned limit) {
 	RandomSeed = RandomSeed * 0x343FD + 0x269EC3;
 
-	uint64_t value = (static_cast<int32_t>(RandomSeed) >> 10) & 0xFFFF;
+	uint64 value = (static_cast<int32>(RandomSeed) >> 10) & 0xFFFF;
 
 	if (limit <= 0x7FFF)
 		return static_cast<unsigned>((value * limit) >> 16) & 0xFFFFFFFFu;
 
-	return static_cast<unsigned>((value * static_cast<uint64_t>(static_cast<int64_t>(static_cast<int>(limit)))) >> 16);
+	return static_cast<unsigned>((value * static_cast<uint64>(static_cast<int64>(static_cast<int>(limit)))) >> 16);
 }
 
 /** A random number from 0 up to 1 (a step of the generator times 2^-16). */
@@ -144,7 +141,7 @@ void TParticleEmitter::InitEmitter(int maxParticles, ParticleType type) {
 	_motions = new float[static_cast<size_t>(_motionStride) * maxParticles];
 	_maxParticles = maxParticles;
 	_count = 0;
-	RandomSeed = static_cast<uint32_t>(time(nullptr));
+	RandomSeed = g_system->getMillis();
 }
 
 // The direction is turned to the z axis in two turns, a yaw round y (by the angle from z to the direction in the
@@ -238,7 +235,7 @@ void TParticleEmitter::SetEmitter(const TVector3D &position, const TVector3D &di
 	_geometry = 1;
 }
 
-const uint32_t *TParticleEmitter::GetSorterIndices() {
+const uint32 *TParticleEmitter::GetSorterIndices() {
 	if (_sorter.Grow(_maxParticles, _count, _particleStride))
 		_sorter.Sort(_particles + 2, _count);
 

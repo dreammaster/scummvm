@@ -22,21 +22,22 @@
 #ifndef VISIONNAIRE_GRAPHICSLIB_SOFTWARE_GRAPHICS_H
 #define VISIONNAIRE_GRAPHICSLIB_SOFTWARE_GRAPHICS_H
 
-// A graphics backend that draws into a picture in memory, for running the game without a window (the tests, the
-// checks of the real data): TGraphicsInterface with a software renderer in place of the OpenGL backend.
-
 #include "common/hash-ptr.h"
-#include "common/std/map.h"
+#include "common/hashmap.h"
 #include "common/std/vector.h"
+#include "graphics/managed_surface.h"
 #include "visionnaire/graphicslib/graphics.h"
 
 namespace Visionnaire {
 
+/** Draws into a picture in memory of the size of the game. */
 class TSoftwareGraphics : public TGraphicsInterface {
 public:
-	typedef void (*ShownCallback)(const TSoftwareGraphics &graphics);
+	/** `nearestNeighbor`: pictures that are drawn in another size are not smoothed. */
+	TSoftwareGraphics(int width, int height, bool nearestNeighbor = false);
+	~TSoftwareGraphics() override;
 
-	TSoftwareGraphics(int width, int height);
+	void CalculateDisplayedArea(const wxSize &windowSize, const wxSize &renderSize, wxRect *displayedArea) override;
 
 	bool CreateSprite(TSpriteHandle **sprite, const char *data, int width, int height, int bytesPerPixel, int pitch,
 	                  bool flag) override;
@@ -50,60 +51,66 @@ public:
 	void DrawBox(const wxRect &rect, unsigned int color, float alpha) override;
 	void DrawLine(const wxPoint &from, const wxPoint &to, unsigned int color, float alpha) override;
 	void SetOffset(float x, float y) override;
+	void BeginBatch() override;
+	void EndBatch() override;
 	void AfterDrawScene(bool a, bool b) override;
 	void Swap() override;
 	bool ReadScreen(Std::vector<unsigned char> &rgb, int &width, int &height) override;
 
-	int GetFrameWidth() const {
-		return _frameWidth;
+	/** The frame that was shown last. */
+	const Graphics::ManagedSurface &GetFrame() const {
+		return _frames[_current ^ 1];
 	}
-	int GetFrameHeight() const {
-		return _frameHeight;
-	}
-	/** The frame that was shown last (Swap()), RGBA, `GetFrameWidth()` pixels to a line. */
-	const Std::vector<uint8> &GetFrame() const {
-		return _shown;
-	}
-	/** The frame so far (what is drawn since the last Swap()). */
-	const Std::vector<uint8> &GetCurrentFrame() const {
-		return _frame;
-	}
-	/** How many pictures were drawn in the last frame that was shown. */
-	int GetDrawnCount() const {
-		return _shownDrawn;
-	}
-	/** Without rendering the sprites are kept and the draw calls are counted but no pixels are made (a run that only plays the game). */
-	void SetRendering(bool rendering) {
-		_rendering = rendering;
-	}
-	/** Called when a frame is shown (the frames of a transition too, which are drawn inside one call of the game). */
-	void SetShownCallback(ShownCallback callback) {
-		_onShown = callback;
-	}
-	/** Writes the last frame that was shown as a PNG, made `reduce` times smaller (1: as it is). */
-	bool SavePNG(const char *path, int reduce = 1) const;
 
 private:
+	/** The pixels of a sprite: red, green, blue and alpha, the colours already multiplied by the alpha. */
 	struct Pixels {
 		int width = 0;
 		int height = 0;
-		Std::vector<uint8> rgba;
+		bool opaque = false;
+		Std::vector<byte> rgba;
+	};
+	/** The part of a sprite that is drawn. */
+	struct Source {
+		const Pixels *pixels;
+		int x, y, width, height;
+	};
+	/** What the parts of the pixels are multiplied by, in 1/65536. */
+	struct Tint {
+		uint32 factors[4];
+		bool none;
+	};
+	/** The pixels of the sprite that a column or line of the screen takes: `weight` 1/256 of `second`, the rest of `first`. */
+	struct Sample {
+		int first;
+		int second;
+		int weight;
 	};
 
-	void blend(int x, int y, float r, float g, float b, float a);
+	static Tint makeTint(unsigned int color, float alpha);
+	static void blend(byte *dest, const byte *source);
+	static void applyTint(byte *pixel, const Tint &tint);
+	static void mix(byte *result, const Pixels &pixels, const Sample &x, const Sample &y);
 
-	int _frameWidth;
-	int _frameHeight;
-	Std::vector<uint8> _frame;
-	Std::vector<uint8> _shown;
-	Std::unordered_map<TSpriteHandle *, Pixels> _sprites;
+	/** Works out which pixels of the source the positions from `start` to `end` of the screen take; false when there are none.
+	 *  `start` is moved to the first one that has any. */
+	static bool makeSamples(Std::vector<Sample> &samples, int &start, int end, float position, float size, int sourceStart,
+	                        int sourceSize, bool mirrored, bool smooth);
+	void drawUpright(const Source &source, const FloatRect &dest, const Tint &tint, bool mirrored);
+	/** `m` moves the corners of the square from 0, 0 to 1, 1 to the corners of the picture on the screen. */
+	void drawTurned(const Source &source, const float *m, const Tint &tint, bool mirrored);
+	void fill(Common::Rect rect, unsigned int color, float alpha);
+
+	Graphics::ManagedSurface _frames[2];   // the one that is drawn, and the last one that was shown
+	int _current = 0;
+	Common::HashMap<TSpriteHandle *, Pixels> _sprites;
+	Std::vector<Sample> _columns;
+	Std::vector<Sample> _rows;
 	float _offsetX = 0.0f;
 	float _offsetY = 0.0f;
-	int _drawn = 0;
+	bool _nearestNeighbor;
+	bool _batch = false;
 	bool _dirty = false;
-	bool _rendering = true;
-	ShownCallback _onShown = nullptr;
-	int _shownDrawn = 0;
 };
 
 } // End of namespace Visionnaire

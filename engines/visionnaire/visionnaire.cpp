@@ -23,6 +23,7 @@
 #include "graphics/framelimiter.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/console.h"
+#include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
@@ -36,16 +37,7 @@
 // Temporary: headers that no compiled file includes yet
 #include "visionnaire/baselib/matroska.h"
 #include "visionnaire/graphicslib/builtin_shaders.h"
-#include "visionnaire/graphicslib/freetype_font.h"
 #include "visionnaire/graphicslib/gl_backend.h"
-#include "visionnaire/graphicslib/graphics_backend.h"
-#include "visionnaire/graphicslib/particle_haduken.h"
-#include "visionnaire/graphicslib/particle_system.h"
-#include "visionnaire/graphicslib/preloaded_pic_manager.h"
-#include "visionnaire/graphicslib/shader.h"
-#include "visionnaire/graphicslib/software_graphics.h"
-#include "visionnaire/graphicslib/sub_sys.h"
-#include "visionnaire/graphicslib/t_framebuffer.h"
 #include "visionnaire/mmedialib/t_movie.h"
 #include "visionnaire/mmedialib/t_movie_codecs.h"
 #include "visionnaire/player.h"
@@ -53,7 +45,6 @@
 #include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/soundengine/t_sound_stream.h"
 #include "visionnaire/stubs/glm_stub.h"
-#include "visionnaire/utils/tween.h"
 #include "visionnaire/v501/t_sound_base.h"
 #include "visionnaire/v501/t_sound_ffmpeg.h"
 #include "visionnaire/v501/t_sound_interface.h"
@@ -62,11 +53,6 @@
 #include "visionnaire/v503/t_sound_ffmpeg.h"
 #include "visionnaire/v503/t_sound_interface.h"
 #include "visionnaire/v503/t_sound_item.h"
-#include "visionnaire/vscommon/c_animation.h"
-#include "visionnaire/vscommon/c_font.h"
-#include "visionnaire/vscommon/font_manager.h"
-#include "visionnaire/vscommon/scripting/particles.h"
-#include "visionnaire/vscommon/t_point_size.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
 #include "visionnaire/vsplayer/animation_game.h"
@@ -97,12 +83,10 @@
 #include "visionnaire/vsplayer/managed/tm_object.h"
 #include "visionnaire/vsplayer/managed/tm_savegame.h"
 #include "visionnaire/vsplayer/managed/tm_savegame_area.h"
-#include "visionnaire/vsplayer/particles_game.h"
 #include "visionnaire/vsplayer/scripting/lua_system.h"
 #include "visionnaire/vsplayer/scripting/player_commands.h"
 #include "visionnaire/vsplayer/t_console.h"
 #include "visionnaire/vsplayer/t_game_client_sdk.h"
-#include "visionnaire/vsplayer/t_paint_control.h"
 #include "visionnaire/vsplayer/t_scene_action_area.h"
 #include "visionnaire/vsplayer/tg_action_area.h"
 #include "visionnaire/vsplayer/tg_character.h"
@@ -122,32 +106,8 @@
 
 namespace Visionnaire {
 
-// Temporary: replaced by the graphics files and the commands of the player when those are compiled
-TGraphicsInterface *graphics = nullptr;
-
-TSpriteHandle *TGraphicsInterface::GetSpriteFromCache(const wxString &/*name*/) {
-	return nullptr;
-}
-
-TPictureIO::TPictureIO(const TSprite &/*sprite*/, bool /*ownsSprite*/) {
-}
-
-TPictureIO::~TPictureIO() {
-}
-
-bool TPictureIO::RefreshSprite(bool /*force*/) {
-	return false;
-}
-
-TSpriteHandle *TPictureIO::GetSpriteHandle() const {
-	return nullptr;
-}
-
+// Temporary: replaced by the commands of the player when those are compiled
 void CmdVisObjTo(lua_State */*state*/) {
-}
-
-int luaopen_Particles(lua_State */*state*/) {
-	return 0;
 }
 
 VisionnaireEngine *g_engine;
@@ -157,9 +117,16 @@ VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescrip
 	_gameDescription(gameDesc), _randomSource("Visionnaire") {
 	g_engine = this;
 	g_engineVersion = gameDesc->engineVersion;
+	graphics = new TGraphicsInterface();
 }
 
 VisionnaireEngine::~VisionnaireEngine() {
+	// (its pictures and fonts need the graphics, and the debugger goes last)
+	if (_console)
+		_console->close();
+
+	delete graphics;
+	graphics = nullptr;
 	wxDeleteTempFiles();
 	delete _picture;
 	delete _screen;
@@ -190,6 +157,14 @@ void VisionnaireEngine::initScreen(int width, int height) {
 
 	initGraphics(width, height, &format);
 	_screen = new Graphics::Screen();
+}
+
+void VisionnaireEngine::showFrame(const Graphics::ManagedSurface &frame) {
+	if (_screen->w != frame.w || _screen->h != frame.h)
+		initScreen(frame.w, frame.h);
+
+	_screen->simpleBlitFrom(frame);
+	_screen->update();
 }
 
 void VisionnaireEngine::showPicture(TPictureMEM *picture) {
@@ -231,7 +206,8 @@ Common::Error VisionnaireEngine::run() {
 	initScreen(640, 480);
 
 	// Set the engine's debugger console
-	setDebugger(new Console());
+	_console = new Console();
+	setDebugger(_console);
 
 	// If a savegame was selected from the launcher, load it
 	int saveSlot = ConfMan.getInt("save_slot");
@@ -247,6 +223,8 @@ Common::Error VisionnaireEngine::run() {
 
 		if (_picture)
 			drawPicture();
+		else
+			_console->drawFrame();
 
 		// Delay for a bit. All events loops should have a delay
 		// to prevent the system being unduly loaded

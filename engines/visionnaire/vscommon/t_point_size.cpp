@@ -19,9 +19,8 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "visionnaire/vscommon/t_point_size.h"
-
-#include <algorithm>
 
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/datastruct/visionaire_object.h"
@@ -67,7 +66,7 @@ float TPointSize::GetCalculatedSize(const wxPoint &position) const {
 	return t * ((float)_sizes[upper].second - (float)_sizes[lower].second) + (float)_sizes[lower].second;
 }
 
-static bool pointsorter(const std::pair<int, short> &first, const std::pair<int, short> &second) {
+static bool pointsorter(const Std::pair<int, short> &first, const Std::pair<int, short> &second) {
 	return first.first < second.first;
 }
 
@@ -79,10 +78,10 @@ void TPointSize::UpdateSizeSystem(TVList &points) {
 
 		if (size == -1)
 			continue;
-		_sizes.push_back(std::make_pair(point->GetPoint(kPointPosition)->y, (short)size));
+		_sizes.push_back(Std::make_pair(point->GetPoint(kPointPosition)->y, (short)size));
 	}
 
-	std::sort(_sizes.begin(), _sizes.end(), pointsorter);
+	Common::sort(_sizes.begin(), _sizes.end(), pointsorter);
 }
 
 } // End of namespace Visionnaire

@@ -38,6 +38,7 @@
 
 namespace Visionnaire {
 
+class Console;
 class TPictureMEM;
 
 class VisionnaireEngine : public Engine {
@@ -45,8 +46,8 @@ private:
 	const VisionnaireGameDescription *_gameDescription;
 	Common::RandomSource _randomSource;
 	TPictureMEM *_picture = nullptr;
+	Console *_console = nullptr;
 
-	void initScreen(int width, int height);
 	void drawPicture();
 protected:
 	// Engine APIs
@@ -80,6 +81,16 @@ public:
 	const char *getArchivePassword() const {
 		return _gameDescription->archivePassword;
 	}
+
+	/**
+	 * Sets the size of the screen
+	 */
+	void initScreen(int width, int height);
+
+	/**
+	 * Shows a frame that the graphics have drawn
+	 */
+	void showFrame(const Graphics::ManagedSurface &frame);
 
 	/**
 	 * Shows a picture on its own screen from the next frame on (for the debugger), and deletes it afterwards

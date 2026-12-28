@@ -35,9 +35,16 @@
 #include "visionnaire/datastruct/table.h"
 #include "visionnaire/datastruct/type_grp.h"
 #include "visionnaire/datastruct/visionaire_object.h"
+#include "visionnaire/datastruct/v_list.h"
+#include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/graphicslib/graphics_backend.h"
+#include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vscommon/c_animation.h"
+#include "visionnaire/vscommon/c_font.h"
+#include "visionnaire/vscommon/font_manager.h"
 #include "visionnaire/vscommon/obj_access.h"
 #include "visionnaire/vscommon/scripting/command.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
@@ -54,6 +61,11 @@ static const uint32 kHeaderSize = 300;
 static const int kTableCount = 64;
 static const int kActionPartTable = 8;
 static const int kScriptTable = 30;
+static const int kFontTable = 3;
+static const int kAnimationTable = 9;
+static const int kAnimationStateTable = 26;
+static const unsigned int kGrey = 0x404040;
+static const unsigned int kWhite = 0xFFFFFFFF;
 
 Console::Console() : GUI::Debugger() {
 	registerCmd("archives", WRAP_METHOD(Console, Cmd_archives));
@@ -65,12 +77,26 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("object", WRAP_METHOD(Console, Cmd_object));
 	registerCmd("scripts", WRAP_METHOD(Console, Cmd_scripts));
 	registerCmd("lua", WRAP_METHOD(Console, Cmd_lua));
+	registerCmd("fonts", WRAP_METHOD(Console, Cmd_fonts));
+	registerCmd("text", WRAP_METHOD(Console, Cmd_text));
+	registerCmd("animation", WRAP_METHOD(Console, Cmd_animation));
 }
 
 Console::~Console() {
+	close();
+}
+
+void Console::close() {
+	clearFrame();
+	delete _fonts;
+	_fonts = nullptr;
+
 	if (_luaOpened)
 		CloseCommands();
+	_luaOpened = false;
+
 	delete _project;
+	_project = nullptr;
 }
 
 static const char *getExtension(const byte *data, uint32 size) {
@@ -350,6 +376,7 @@ bool Console::Cmd_picture(int argc, const char **argv) {
 	}
 
 	debugPrintf("%d x %d pixels\n", width, height);
+	clearFrame();
 	g_engine->showPicture(picture.release());
 	return false;
 }
@@ -382,14 +409,36 @@ bool Console::loadProject() {
 	// As in the game, the loading screens are read first, then the rest
 	if (_project->Load(path, password, eSaveGame::kValue0, TLoadingTypeEnum::kValue0, &version, nullptr, nullptr)) {
 		g_projectVersion = version;
-		if (_project->LoadDataGame(path, password, TLoadingTypeEnum::kValue1, false, nullptr, nullptr))
+		if (_project->LoadDataGame(path, password, TLoadingTypeEnum::kValue1, false, nullptr, nullptr)) {
+			openArchives(password);
 			return true;
+		}
 	}
 
 	debugPrintf("The project could not be read\n");
 	delete _project;
 	_project = nullptr;
 	return false;
+}
+
+void Console::openArchives(const wxString &password) {
+	const wxFileName mainArchive((wxString(g_engine->getMainArchive())));
+	const TVisObjRef game = _project->GetGame();
+	Std::vector<TCharHolder> names;
+
+	game.GetStrings(kGameContainers, names);
+
+	if (!names.empty()) {
+		TComposedFileManager::Init(mainArchive, password, names);
+		return;
+	}
+
+	TComposedFileManager::Init(mainArchive, password,
+		game.GetInt(kGameGameComposedFiles), wxFileName(game.GetPath(kGameGameComposedFile)),
+		game.GetInt(kGameSceneComposedFiles), wxFileName(game.GetPath(kGameSceneComposedFile)),
+		game.GetInt(kGameCharacterComposedFiles), wxFileName(game.GetPath(kGameCharacterComposedFile)),
+		game.GetInt(kGameInterfaceComposedFiles), wxFileName(game.GetPath(kGameInterfaceComposedFile)),
+		game.GetInt(kGameMovieComposedFiles), wxFileName(game.GetPath(kGameMovieComposedFile)));
 }
 
 bool Console::openLua() {
@@ -406,6 +455,82 @@ bool Console::openLua() {
 	return true;
 }
 
+bool Console::openGraphics() {
+	if (!loadProject())
+		return false;
+
+	if (!_fonts) {
+		const TVisionaireObject *game = _project->GetMainObject();
+		const wxPoint *size = game->GetPoint(kGameWindowResolution);
+		TGraphicsStartup startup;
+		TVList fonts;
+
+		startup.gameResolution = startup.windowSize = wxSize(size->x, size->y);
+		startup.nearestNeighbor = game->GetBool(kGameNearestNeighborInterpolation);
+		if (!CreateGraphicsBackend(startup)) {
+			debugPrintf("The graphics could not be started\n");
+			return false;
+		}
+
+		_control.InitControl(size->x, size->y);
+		_control.SetCurrent();
+		_fonts = new TFontManager();
+		_project->GetList(kFontTable, fonts, true);
+		_fonts->Initialize(fonts);
+	}
+
+	return true;
+}
+
+void Console::clearFrame() {
+	_shownFont = -1;
+	delete _animation;
+	_animation = nullptr;
+}
+
+bool Console::drawFrame() {
+	if (_shownFont == -1 && !_animation)
+		return false;
+
+	const int width = graphics->GetWidth();
+	const int height = graphics->GetHeight();
+
+	graphics->DrawBox(wxRect(0, 0, width, height), kGrey, 1.0f);
+
+	if (_animation) {
+		if (_animation->IsFinished())
+			_animation->Start(false, 100.0f);
+
+		_animation->SetCurrentSprite(false);
+
+		if (TPictureIO *sprite = _animation->GetCurrentSprite()) {
+			const wxPoint position = sprite->GetPosition();
+
+			sprite->SetPosition(_animation->GetCurrentSpritePosition(), -1.0f);
+			sprite->Draw(1.0f, kWhite);
+			sprite->SetPosition(position, -1.0f);
+		}
+	} else {
+		_fonts->SetCurrentFont(TVisObjRef(findObject(kFontTable, _shownFont)));
+
+		Std::list<wxString> lines;
+		Std::vector<int> widths;
+
+		_fonts->PerformAutoLineBreak(_shownText, lines);
+		for (const wxString &line : lines) {
+			wxPoint size;
+
+			_fonts->GetTextDimension(line, size);
+			widths.push_back(size.x);
+		}
+
+		_fonts->PrintTextLines(lines, widths, TextAlignmentEnum::kCenter, wxPoint(width / 2, height / 3), 1.0f, false, nullptr);
+	}
+
+	graphics->Swap();
+	return true;
+}
+
 TTable *Console::findTable(const char *text) {
 	int number = atoi(text);
 	TTable *table = nullptr;
@@ -419,6 +544,19 @@ TTable *Console::findTable(const char *text) {
 	}
 
 	return table;
+}
+
+TVisionaireObject *Console::findObject(int number, int id) {
+	TTable *table = nullptr;
+	TVisionaireObject *object = nullptr;
+
+	if (_project->GetTable(number, &table) && table)
+		object = table->GetObject(TId(id, number));
+
+	if (!object)
+		debugPrintf("Table %d has no object %d\n", number, id);
+
+	return object;
 }
 
 bool Console::Cmd_project(int argc, const char **argv) {
@@ -491,6 +629,75 @@ bool Console::Cmd_object(int argc, const char **argv) {
 	}
 
 	return true;
+}
+
+bool Console::Cmd_fonts(int argc, const char **argv) {
+	if (!openGraphics())
+		return true;
+
+	for (const TCFont *font : _fonts->GetFonts()) {
+		const TVisObjRef &object = font->GetFontObject();
+		const bool isLink = !object.GetLink(kFontFont).IsEmpty();
+
+		debugPrintf("%6d  %-8s  %3d high  %s\n", object.GetObjectPointer()->GetId24(),
+			isLink ? "link" : (object.GetBool(kFontTrueTypeFont) ? "TrueType" : "picture"), font->GetLineHeight(),
+			object.GetName().mb_str());
+	}
+
+	return true;
+}
+
+bool Console::Cmd_text(int argc, const char **argv) {
+	if (argc < 3 || !Common::isDigit(argv[1][0])) {
+		debugPrintf("Usage: %s <font id> <text>\n", argv[0]);
+		return true;
+	}
+
+	if (!openGraphics())
+		return true;
+
+	const int id = atoi(argv[1]);
+	Common::String text;
+
+	if (!findObject(kFontTable, id))
+		return true;
+
+	for (int i = 2; i < argc; i++)
+		text += Common::String(i > 2 ? " " : "") + argv[i];
+
+	clearFrame();
+	_shownFont = id;
+	_shownText = wxString(text);
+	return false;
+}
+
+bool Console::Cmd_animation(int argc, const char **argv) {
+	if (argc != 2 || !Common::isDigit(argv[1][0])) {
+		debugPrintf("Usage: %s <id>\n", argv[0]);
+		return true;
+	}
+
+	if (!openGraphics())
+		return true;
+
+	TVisionaireObject *object = findObject(kAnimationTable, atoi(argv[1]));
+
+	if (!object)
+		return true;
+
+	const TVisObjRef data(object);
+
+	clearFrame();
+	_animation = new TCAnimation(_project->CreateActiveObject(kAnimationStateTable, data), data);
+	_animation->Start(false, 100.0f);
+
+	// The animations of characters are drawn around the point where the character stands
+	const wxPoint center = *data.GetPoint(kAnimationCenter);
+
+	if (center != wxPoint())
+		_animation->SetPosition(wxPoint(graphics->GetWidth() / 2, graphics->GetHeight() * 3 / 4), 100.0f);
+
+	return false;
 }
 
 bool Console::Cmd_scripts(int argc, const char **argv) {

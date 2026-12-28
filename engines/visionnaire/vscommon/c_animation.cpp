@@ -21,14 +21,13 @@
 
 #include "visionnaire/vscommon/c_animation.h"
 
-#include <cstdlib>
-
 #include "visionnaire/datastruct/t_sprite.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/preloaded_pic_manager.h"
 #include "visionnaire/utils/diagnostics.h"
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vstables/field_ids.h"
 
 namespace Visionnaire {
@@ -43,7 +42,7 @@ TCAnimation::TCAnimation(const TVisObjRef &active, const TVisObjRef &animation)
 		_isOutfit = true;
 	}
 
-	std::vector<TSprite> sprites;
+	Std::vector<TSprite> sprites;
 	_data.GetSprites(kAnimationSprites, sprites);
 	for (const TSprite &sprite : sprites)
 		_sprites.push_back(new TPictureIO(sprite, _isOutfit));
@@ -60,7 +59,7 @@ TCAnimation::~TCAnimation() {
 // The wait before the next loop of a random-loop animation: 5 to 20 seconds.
 void TCAnimation::startRandomWait() {
 	_state.SetValue(kAnimationCurrentSpriteIndex, -1, TSendEventEnum::kNoEvent);
-	_state.SetValue(kAnimationWaitingTime, rand() % 15000 + 5000, TSendEventEnum::kNoEvent);
+	_state.SetValue(kAnimationWaitingTime, static_cast<int>(g_engine->getRandomNumber(14999)) + 5000, TSendEventEnum::kNoEvent);
 	_state.SetValue(kAnimationWaiting, true, TSendEventEnum::kNoEvent);
 }
 
@@ -69,8 +68,8 @@ void TCAnimation::Start(bool reverse, float scale) {
 
 	if (loops < 0) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"The animation '%ls' (id: %d) has a negative loop count (%d)",
-			                   _data.GetName().c_str().c_str(), _data.GetObjectPointer()->GetId24(), loops);
+			wxLog::logexpanded("The animation '%s' (id: %d) has a negative loop count (%d)",
+			                   _data.GetName().mb_str(), _data.GetObjectPointer()->GetId24(), loops);
 		loops = 0;
 	}
 
@@ -85,7 +84,7 @@ void TCAnimation::Start(bool reverse, float scale) {
 	_state.SetValue(kAnimationActive, true, TSendEventEnum::kNoEvent);
 
 	if (_data.GetBool(kAnimationLoopRandom)) {
-		_state.SetValue(kAnimationWaitingTime, rand() % 15000 + 5000, TSendEventEnum::kNoEvent);
+		_state.SetValue(kAnimationWaitingTime, static_cast<int>(g_engine->getRandomNumber(14999)) + 5000, TSendEventEnum::kNoEvent);
 		_state.SetValue(kAnimationWaiting, true, TSendEventEnum::kNoEvent);
 	} else {
 		_state.SetValue(kAnimationWaiting, false, TSendEventEnum::kNoEvent);
@@ -161,7 +160,7 @@ void TCAnimation::FirstSprite() {
 		if (!_sprites.empty()) {
 			index += last;
 			if (last != lower)
-				index = lower + rand() % (last - lower) - 1;
+				index = lower + static_cast<int>(g_engine->getRandomNumber(last - lower - 1)) - 1;
 		}
 		_state.SetValue(kFrameCount, 0, TSendEventEnum::kNoEvent);
 	} else {
@@ -192,7 +191,7 @@ void TCAnimation::NextSprite() {
 			index = lower - 1;
 		} else {
 			do {
-				index = lower + rand() % count - 1;
+				index = lower + static_cast<int>(g_engine->getRandomNumber(count - 1)) - 1;
 			} while (current == index);
 		}
 		_state.SetValue(kFrameCount, _state.GetInt(kFrameCount) + 1, TSendEventEnum::kNoEvent);

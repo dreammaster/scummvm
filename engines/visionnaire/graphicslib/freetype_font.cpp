@@ -19,13 +19,11 @@
  *
  */
 
-#include "visionnaire/graphicslib/freetype_font.h"
+// FreeType includes files with forbidden symbols
+#define FORBIDDEN_SYMBOL_ALLOW_ALL
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <map>
+#include "common/unicode-bidi.h"
+#include "visionnaire/graphicslib/freetype_font.h"
 
 #include "visionnaire/baselib/t_composed_file_manager.h"
 #include "visionnaire/baselib/t_memory_buffer.h"
@@ -36,25 +34,23 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_ADVANCES_H
 #include FT_GLYPH_H
 #include FT_STROKER_H
-
-#include <hb-ft.h>
-#include <hb.h>
 
 namespace Visionnaire {
 
 // The font files that are in use, by path (the original's font_cache: a file is read once for all the fonts that name it).
 struct TFreetypeFont::FontFile {
-	std::vector<unsigned char> data;
+	Std::vector<byte> data;
 	int references = 0;
 };
 
-static std::map<std::string, TFreetypeFont::FontFile *> s_fontCache;
+static Common::HashMap<Common::String, TFreetypeFont::FontFile *> s_fontCache;
 static FT_Library s_library = nullptr;  // the original's `freetype`
 
 /** The code point at `pos` of a UTF-8 string, and `pos` moved after it (a byte that does not start a sequence is itself). */
-static unsigned decodeUtf8(const std::string &text, size_t &pos) {
+static unsigned decodeUtf8(const Common::String &text, size_t &pos) {
 	unsigned char c = static_cast<unsigned char>(text[pos++]);
 
 	if (c < 0x80)
@@ -79,21 +75,23 @@ TFreetypeFont::TFreetypeFont() : _shaping(usesShapedText()) {
 TFreetypeFont::~TFreetypeFont() {
 	clear();
 
-	if (_shaper)
-		hb_font_destroy(_shaper);
-
 	if (_face)
 		FT_Done_Face(_face);
 
 	if (_file && --_file->references == 0) {
 		for (auto it = s_fontCache.begin(); it != s_fontCache.end(); ++it) {
-			if (it->second == _file) {
+			if (it->_value == _file) {
 				s_fontCache.erase(it);
 				break;
 			}
 		}
 
 		delete _file;
+	}
+
+	if (s_fontCache.empty() && s_library) {
+		FT_Done_FreeType(s_library);
+		s_library = nullptr;
 	}
 }
 
@@ -111,8 +109,8 @@ static void releaseSprite(TSpriteHandle *&sprite) {
 // The glyphs are let go.
 void TFreetypeFont::clear() {
 	for (auto &entry : _glyphs) {
-		releaseSprite(entry.second._sprite);
-		releaseSprite(entry.second._borderSprite);
+		releaseSprite(entry._value._sprite);
+		releaseSprite(entry._value._borderSprite);
 	}
 
 	_glyphs.clear();
@@ -125,11 +123,11 @@ void TFreetypeFont::clear() {
 // and the glyphs made before are let go.
 bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool border, float borderSize, int borderColor,
                                bool shadow, const wxPoint &shadowOffset) {
-	std::string key(static_cast<const char *>(path.mb_str()));
+	const Common::String key(path.mb_str().c_str());
 
 	if (_file && --_file->references == 0) {
 		for (auto it = s_fontCache.begin(); it != s_fontCache.end(); ++it) {
-			if (it->second == _file) {
+			if (it->_value == _file) {
 				s_fontCache.erase(it);
 				break;
 			}
@@ -143,13 +141,13 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 	auto cached = s_fontCache.find(key);
 
 	if (cached != s_fontCache.end()) {
-		_file = cached->second;
+		_file = cached->_value;
 		_file->references++;
 	} else {
 		TFile input;
 		TMemoryBuffer buffer;
 
-		if (!TComposedFileManager::Open(input, wxFileName(path.ToStdWstring())))
+		if (!TComposedFileManager::Open(input, wxFileName(path)))
 			return false;
 
 		input.ReadToBuf(buffer, 0);
@@ -159,16 +157,12 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 
 		_file = new FontFile();
 		_file->references = 1;
-		_file->data.assign(buffer.GetData(), buffer.GetData() + buffer.GetLen());
+		_file->data.resize(buffer.GetLen());
+		memcpy(_file->data.data(), buffer.GetData(), buffer.GetLen());
 		s_fontCache[key] = _file;
 	}
 
 	_maxBearingY = 0;
-
-	if (_shaper) {
-		hb_font_destroy(_shaper);
-		_shaper = nullptr;
-	}
 
 	if (_face) {
 		FT_Done_Face(_face);
@@ -204,9 +198,6 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 
 	FT_Set_Char_Size(_face, 0, static_cast<FT_F26Dot6>(size * 64.0f), 0, 0);
 
-	if (_shaping)
-		_shaper = hb_ft_font_create(_face, nullptr);
-
 	_lineHeight = _size;
 	return true;
 }
@@ -218,7 +209,7 @@ static TSpriteHandle *makeSprite(const FT_Bitmap &bitmap) {
 
 	int width = static_cast<int>(bitmap.width);
 	int height = static_cast<int>(bitmap.rows);
-	std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 4);
+	Std::vector<unsigned char> pixels(static_cast<size_t>(width) * height * 4);
 
 	for (int y = 0; y < height; y++) {
 		const unsigned char *row = bitmap.buffer + static_cast<long>(y) * bitmap.pitch;
@@ -249,7 +240,7 @@ TFreetypeFont::Character *TFreetypeFont::glyph(unsigned int index) {
 	auto found = _glyphs.find(index);
 
 	if (found != _glyphs.end())
-		return &found->second;
+		return &found->_value;
 
 	Character &made = _glyphs[index];
 
@@ -333,7 +324,7 @@ TFreetypeFont::Character *TFreetypeFont::GetChar(unsigned int code) {
 // The width of the longest line; each character is its width and the letter spacing; a line break ends the line
 // (and the spacing is the first thing of the next one, as in the original); a space is counted from the size and
 // not from its width.
-int TFreetypeFont::StringLength(const std::string &utf8) {
+int TFreetypeFont::StringLength(const Common::String &utf8) {
 	if (!_valid)
 		return 0;
 
@@ -346,7 +337,7 @@ int TFreetypeFont::StringLength(const std::string &utf8) {
 		Character *character = GetChar(code);
 
 		if (code == 0x0A) {
-			widest = std::max(widest, line);
+			widest = MAX(widest, line);
 			line = 0;
 			line += character->_advance + _letterSpacing;
 		} else if (code == 0x20 && (_shaping || character->_advance == 0)) {
@@ -356,141 +347,80 @@ int TFreetypeFont::StringLength(const std::string &utf8) {
 		}
 	}
 
-	return std::max(widest, line);
+	return MAX(widest, line);
 }
 
 // (The glyphs are sprites of their own, there is no texture that fills up.)
 void TFreetypeFont::CheckFillRate() {
 }
 
-/** A run of the text of one script. */
-struct Run {
-	size_t begin;
-	size_t end;
-	hb_script_t script;
-	hb_direction_t direction;
-};
+/** How far the pen moves for a glyph, not rounded to whole pixels (GetChar() has the rounded one). */
+static float exactAdvance(FT_Face face, unsigned index) {
+	FT_Fixed advance = 0;
 
-/** The text cut into runs: a character of no script of its own (a space, a digit, a mark) goes with the run before it (or the one
- *  after it at the start of the line); the direction of a run is that of its script. */
-static std::vector<Run> itemize(const std::vector<unsigned> &codes) {
-	hb_unicode_funcs_t *unicode = hb_unicode_funcs_get_default();
-	std::vector<hb_script_t> scripts(codes.size());
-	hb_script_t last = HB_SCRIPT_INVALID;
+	if (FT_Get_Advance(face, index, FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING, &advance) != 0)
+		return 0.0f;
 
-	for (size_t i = 0; i < codes.size(); i++) {
-		hb_script_t script = hb_unicode_script(unicode, codes[i]);
-
-		if (script == HB_SCRIPT_COMMON || script == HB_SCRIPT_INHERITED || script == HB_SCRIPT_UNKNOWN)
-			script = last;
-		else
-			last = script;
-
-		scripts[i] = script;
-	}
-
-	// (the characters at the start that had no script to follow take the first one that has)
-	hb_script_t next = HB_SCRIPT_COMMON;
-
-	for (size_t i = codes.size(); i > 0; i--) {
-		if (scripts[i - 1] == HB_SCRIPT_INVALID)
-			scripts[i - 1] = next;
-		else
-			next = scripts[i - 1];
-	}
-
-	std::vector<Run> runs;
-
-	for (size_t i = 0; i < codes.size(); i++) {
-		if (!runs.empty() && runs.back().script == scripts[i]) {
-			runs.back().end = i + 1;
-			continue;
-		}
-
-		hb_direction_t direction = hb_script_get_horizontal_direction(scripts[i]);
-
-		runs.push_back({i, i + 1, scripts[i], direction == HB_DIRECTION_RTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR});
-	}
-
-	return runs;
+	return static_cast<float>((advance + (1 << 9)) >> 10) / 64.0f;
 }
 
-// Deponia 1 (2019 build), RenderString_i: the text is shaped (see RenderString()). `placed` gets the glyphs with the places of their pens.
-void TFreetypeFont::layoutShaped(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
-                                 std::vector<Placed> &placed) {
-	std::vector<unsigned> all;
+/** The letters of a line as they are seen from the left: right-to-left ones turned round, and the Arabic ones joined. */
+static Common::U32String orderLine(const Common::U32String &line) {
+	for (uint i = 0; i < line.size(); i++) {
+		const uint32 c = line[i];
+
+		if ((c >= 0x590 && c < 0x900) || (c >= 0xFB1D && c < 0xFE00) || (c >= 0xFE70 && c < 0xFEFF))
+			return Common::convertBiDiU32String(line).visual;
+	}
+
+	return line;
+}
+
+// TODO: the original shapes the text with HarfBuzz, which also has ligatures and the newer kind of kerning.
+void TFreetypeFont::layoutShaped(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
+                                 Std::vector<Placed> &placed) {
+	Common::U32String all;
 
 	for (size_t pos = 0; pos < utf8.size();)
-		all.push_back(decodeUtf8(utf8, pos));
+		all += static_cast<Common::u32char_type_t>(decodeUtf8(utf8, pos));
 
-	const float left = std::floor(x);
-	float penY = std::floor(y);
+	const float left = floor(x);
+	float penY = floor(y);
 	size_t lineStart = 0;
 
 	for (size_t lineEnd = 0; lineEnd <= all.size(); lineEnd++) {
 		if (lineEnd < all.size() && all[lineEnd] != 0x0A)
 			continue;
 
-		std::vector<unsigned> codes(all.begin() + lineStart, all.begin() + lineEnd);
-		std::vector<Run> runs = itemize(codes);
-
-		// the base direction of the line is that of its first letter of a script with a direction of its own
-		bool rightToLeft = false;
-
-		for (const Run &run : runs) {
-			if (run.script != HB_SCRIPT_COMMON && run.script != HB_SCRIPT_INVALID) {
-				rightToLeft = (run.direction == HB_DIRECTION_RTL);
-				break;
-			}
-		}
-
-		if (rightToLeft)
-			std::reverse(runs.begin(), runs.end());
-
+		const Common::U32String line = orderLine(all.substr(lineStart, lineEnd - lineStart));
 		float penX = left;
+		unsigned previous = 0;
 
-		for (const Run &run : runs) {
-			hb_buffer_t *buffer = hb_buffer_create();
+		for (uint i = 0; i < line.size(); i++) {
+			const uint32 code = line[i];
+			const int index = static_cast<int>(lineStart + i);
 
-			hb_buffer_add_utf32(buffer, codes.data() + run.begin, static_cast<int>(run.end - run.begin), 0,
-			                    static_cast<int>(run.end - run.begin));
-			hb_buffer_set_direction(buffer, run.direction);
-			hb_buffer_set_script(buffer, run.script);
+			if (code == 0x20 || code == 0x09) {
+				float width = (code == 0x20) ? static_cast<float>(static_cast<double>(_size) / 4.2) : static_cast<float>(GetChar(code)->_advance);
 
-			if (run.script == HB_SCRIPT_ARABIC)
-				hb_buffer_set_language(buffer, hb_language_from_string("ar", -1));
-
-			hb_shape(_shaper, buffer, nullptr, 0);
-
-			unsigned int count = 0;
-			hb_glyph_info_t *infos = hb_buffer_get_glyph_infos(buffer, &count);
-			hb_glyph_position_t *positions = hb_buffer_get_glyph_positions(buffer, &count);
-
-			for (unsigned int i = 0; i < count; i++) {
-				size_t at = run.begin + infos[i].cluster;
-				unsigned code = codes[at];
-				int index = static_cast<int>(lineStart + at);
-
-				if (code == 0x20 || code == 0x09) {
-					float width = (code == 0x20) ? static_cast<float>(static_cast<double>(_size) / 4.2) : static_cast<float>(GetChar(code)->_advance);
-
-					penX += (width + static_cast<float>(_letterSpacing)) * scale;
-					continue;
-				}
-
-				bool shown = (firstLetter < 0 || index >= firstLetter) && (lastLetter < 0 || index <= lastLetter);
-
-				if (shown && code != 0x0D) {
-					Character *character = glyph(infos[i].codepoint);
-
-					placed.push_back({character, penX + static_cast<float>(positions[i].x_offset) / 64.0f * scale,
-					                  penY - static_cast<float>(positions[i].y_offset) / 64.0f * scale});
-				}
-
-				penX += (static_cast<float>(positions[i].x_advance) / 64.0f + static_cast<float>(_letterSpacing)) * scale;
+				penX += (width + static_cast<float>(_letterSpacing)) * scale;
+				previous = 0;
+				continue;
 			}
 
-			hb_buffer_destroy(buffer);
+			const unsigned glyphIndex = FT_Get_Char_Index(_face, code);
+			FT_Vector kerning;
+
+			if (previous != 0 && FT_Get_Kerning(_face, previous, glyphIndex, FT_KERNING_UNFITTED, &kerning) == 0)
+				penX += static_cast<float>(kerning.x) / 64.0f * scale;
+
+			bool shown = (firstLetter < 0 || index >= firstLetter) && (lastLetter < 0 || index <= lastLetter);
+
+			if (shown && code != 0x0D)
+				placed.push_back({glyph(glyphIndex), penX, penY});
+
+			penX += (exactAdvance(_face, glyphIndex) + static_cast<float>(_letterSpacing)) * scale;
+			previous = glyphIndex;
 		}
 
 		penY += static_cast<float>(_lineHeight) * scale;
@@ -499,11 +429,11 @@ void TFreetypeFont::layoutShaped(float x, float y, const std::string &utf8, floa
 }
 
 // A line break goes back to the left and down by the line height.
-void TFreetypeFont::layoutPlain(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
-                                std::vector<Placed> &placed) {
-	const float left = std::floor(x);
+void TFreetypeFont::layoutPlain(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
+                                Std::vector<Placed> &placed) {
+	const float left = floor(x);
 	float penX = left;
-	float penY = std::floor(y);
+	float penY = floor(y);
 	int index = 0;
 
 	for (size_t pos = 0; pos < utf8.size(); index++) {
@@ -528,14 +458,12 @@ void TFreetypeFont::layoutPlain(float x, float y, const std::string &utf8, float
 	}
 }
 
-// A line with a right-to-left letter is laid out from the right: its runs go in the opposite order (and each in
-// its own direction).
-void TFreetypeFont::RenderString(float x, float y, const std::string &utf8, float scale, int firstLetter, int lastLetter,
+void TFreetypeFont::RenderString(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
                                  GLCharBuffer * /*buffer*/, bool /*flag*/) {
-	if (!_valid || !graphics || (_shaping && !_shaper) || utf8.empty())
+	if (!_valid || !graphics || utf8.empty())
 		return;
 
-	std::vector<Placed> placed;
+	Std::vector<Placed> placed;
 
 	if (_shaping)
 		layoutShaped(x, y, utf8, scale, firstLetter, lastLetter, placed);

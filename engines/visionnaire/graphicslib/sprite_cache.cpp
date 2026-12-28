@@ -36,7 +36,7 @@ TSpriteCache::~TSpriteCache() {
 void TSpriteCache::SetCacheSize(int megabytes) {
 	if (megabytes <= 19) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Invalid cache size. Cache size set to minimum size of 20 MB.");
+			wxLog::logexpanded("Invalid cache size. Cache size set to minimum size of 20 MB.");
 
 		_cacheSize = 20LL << 20;
 		_cacheLimitFifo = 18LL << 20;
@@ -45,7 +45,7 @@ void TSpriteCache::SetCacheSize(int megabytes) {
 
 	if (megabytes > 500) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Invalid cache size. Cache size set to maximum size of 500 MB.");
+			wxLog::logexpanded("Invalid cache size. Cache size set to maximum size of 500 MB.");
 
 		_cacheSize = 500LL << 20;
 		_cacheLimitFifo = 450LL << 20;
@@ -70,8 +70,8 @@ size_t TSpriteCache::GetSpriteCount() const {
 TSpriteHandle *TSpriteCache::GetSprite(const wxString &name) {
 	Map::iterator it = _sprites.lower_bound(name);
 
-	if (it != _sprites.end() && name.Cmp(it->first) == 0)
-		return it->second;
+	if (it != _sprites.end() && name.Cmp(it->_key) == 0)
+		return it->_value;
 
 	return nullptr;
 }
@@ -80,8 +80,8 @@ int TSpriteCache::GetUsedSize() {
 	int size = 0;
 
 	for (auto &entry : _sprites) {
-		if (entry.second->GetRefCount() > 1)
-			size += entry.second->GetMemorySize();
+		if (entry._value->GetRefCount() > 1)
+			size += entry._value->GetMemorySize();
 	}
 
 	return size;
@@ -91,53 +91,59 @@ int TSpriteCache::GetUnusedSize() {
 	int size = 0;
 
 	for (auto &entry : _sprites) {
-		if (entry.second->GetRefCount() == 1)
-			size += entry.second->GetMemorySize();
+		if (entry._value->GetRefCount() == 1)
+			size += entry._value->GetMemorySize();
 	}
 
 	return size;
 }
 
 static wxString number(long long value) {
-	return wxString(std::to_wstring(value));
+	return wxString(Common::String::format("%lld", value));
 }
 
 // The sprites that nobody else uses, in the order of the queue, then the ones in use.
-void TSpriteCache::PrintCacheContents(std::list<wxString> &lines) {
+void TSpriteCache::PrintCacheContents(Std::list<wxString> &lines) {
 	int unused = GetUnusedSize();
 
-	lines.push_back(wxString(L"Total number of sprites in cache: ") + number(static_cast<long long>(_sprites.size())));
-	lines.push_back(wxString(L""));
-	lines.push_back(wxString(L"Sprites which are not used anymore but still in cache:"));
-	lines.push_back(wxString(L"Used: ") + number(unused >> 10) + wxString(L" KB, Free: ") +
-	                number((_cacheSize - unused) >> 10) + wxString(L" KB"));
+	lines.push_back(wxString("Total number of sprites in cache: ") + number(static_cast<long long>(_sprites.size())));
+	lines.push_back(wxString(""));
+	lines.push_back(wxString("Sprites which are not used anymore but still in cache:"));
+	lines.push_back(wxString("Used: ") + number(unused >> 10) + wxString(" KB, Free: ") +
+	                number((_cacheSize - unused) >> 10) + wxString(" KB"));
 
-	for (Map::iterator entry : _queue) {
-		if (entry->second->GetRefCount() == 1)
-			lines.push_back(entry->first + wxString(L" (") + number(entry->second->GetMemorySize() >> 10) + wxString(L" KB)"));
+	for (const wxString &name : _queue) {
+		const Map::iterator entry = _sprites.find(name);
+
+		if (entry->_value->GetRefCount() == 1)
+			lines.push_back(entry->_key + wxString(" (") + number(entry->_value->GetMemorySize() >> 10) + wxString(" KB)"));
 	}
 
-	lines.push_back(wxString(L""));
-	lines.push_back(wxString(L"Sprites which are currently used:"));
+	lines.push_back(wxString(""));
+	lines.push_back(wxString("Sprites which are currently used:"));
 
 	int usedKb = 0;
 
-	for (Map::iterator entry : _queue) {
-		if (entry->second->GetRefCount() > 1)
-			usedKb += entry->second->GetMemorySize() >> 10;
+	for (const wxString &name : _queue) {
+		const Map::iterator entry = _sprites.find(name);
+
+		if (entry->_value->GetRefCount() > 1)
+			usedKb += entry->_value->GetMemorySize() >> 10;
 	}
 
-	lines.push_back(wxString(L"Used: ") + number(usedKb) + wxString(L" KB"));
+	lines.push_back(wxString("Used: ") + number(usedKb) + wxString(" KB"));
 
-	for (Map::iterator entry : _queue) {
-		if (entry->second->GetRefCount() > 1)
-			lines.push_back(entry->first + wxString(L" (") + number(entry->second->GetMemorySize() >> 10) + wxString(L" KB)"));
+	for (const wxString &name : _queue) {
+		const Map::iterator entry = _sprites.find(name);
+
+		if (entry->_value->GetRefCount() > 1)
+			lines.push_back(entry->_key + wxString(" (") + number(entry->_value->GetMemorySize() >> 10) + wxString(" KB)"));
 	}
 }
 
-void TSpriteCache::eraseFromQueue(Map::iterator entry) {
+void TSpriteCache::eraseFromQueue(const wxString &name) {
 	for (auto it = _queue.begin(); it != _queue.end(); ++it) {
-		if (*it == entry) {
+		if (*it == name) {
 			_queue.erase(it);
 			return;
 		}
@@ -146,7 +152,7 @@ void TSpriteCache::eraseFromQueue(Map::iterator entry) {
 
 // The sprite loses the reference of the cache (the backend frees it at 0).
 void TSpriteCache::removeEntry(Map::iterator entry) {
-	TSpriteHandle *sprite = entry->second;
+	TSpriteHandle *sprite = entry->_value;
 
 	_usedSize -= sprite->GetMemorySize();
 	sprite->Release();
@@ -154,14 +160,14 @@ void TSpriteCache::removeEntry(Map::iterator entry) {
 	if (sprite->GetRefCount() == 0)
 		graphics->OnSpriteHandleReleased(sprite);
 
-	eraseFromQueue(entry);
+	eraseFromQueue(entry->_key);
 	_sprites.erase(entry);
 }
 
 bool TSpriteCache::RemoveFromCache(const wxString &name) {
 	Map::iterator it = _sprites.lower_bound(name);
 
-	if (it == _sprites.end() || name.CmpNoCase(it->first) != 0)
+	if (it == _sprites.end() || name.CmpNoCase(it->_key) != 0)
 		return false;
 
 	removeEntry(it);
@@ -181,24 +187,26 @@ bool TSpriteCache::UpdateCache() {
 		return false;
 
 	int skipped = 1;
+	Std::list<wxString>::iterator last = _queue.reverse_begin();
 
 	while (unused > _cacheLimitFifo) {
-		Map::iterator entry = _queue[_queue.size() - skipped];
-		TSpriteHandle *sprite = entry->second;
+		const Std::list<wxString>::iterator current = last--;
+		Map::iterator entry = _sprites.find(*current);
+		TSpriteHandle *sprite = entry->_value;
 
 		if (!sprite) {
 			x_assert(false, "false", kSourceFile, 0xCD);
 
 			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"Cache contains empty entry!");
+				wxLog::logexpanded("Cache contains empty entry!");
 
-			eraseFromQueue(entry);
+			_queue.erase(current);
 			_sprites.erase(entry);
 		} else if (sprite->GetRefCount() == 1) {
 			_usedSize -= sprite->GetMemorySize();
 			unused -= sprite->GetMemorySize();
 			graphics->OnSpriteHandleReleased(sprite);
-			eraseFromQueue(entry);
+			_queue.erase(current);
 			_sprites.erase(entry);
 		} else {
 			skipped++;
@@ -216,12 +224,12 @@ bool TSpriteCache::UpdateCache() {
 void TSpriteCache::Clear() {
 	_cleared = true;
 
-	if (!_sprites.empty())
+	if (_sprites.size() != 0)
 		graphics->FinishDraw();
 
 	for (auto &entry : _sprites) {
-		if (entry.second)
-			graphics->OnSpriteHandleReleased(entry.second);
+		if (entry._value)
+			graphics->OnSpriteHandleReleased(entry._value);
 	}
 
 	_sprites.clear();
@@ -231,15 +239,14 @@ void TSpriteCache::Clear() {
 void TSpriteCache::AddToCache(const wxString &name, TSpriteHandle *sprite) {
 	Map::iterator it = _sprites.lower_bound(name);
 
-	if (it != _sprites.end() && name.Cmp(it->first) == 0)
+	if (it != _sprites.end() && name.Cmp(it->_key) == 0)
 		return;
 
 	sprite->AddRef();
 
-	std::pair<Map::iterator, bool> inserted = _sprites.insert(std::make_pair(name, sprite));
-
-	if (inserted.second) {
-		_queue.push_front(inserted.first);
+	if (_sprites.find(name) == _sprites.end()) {
+		_sprites[name] = sprite;
+		_queue.push_front(name);
 		_usedSize += sprite->GetMemorySize();
 	}
 }

@@ -21,14 +21,12 @@
 
 #include "visionnaire/utils/tween.h"
 
-#include <algorithm>
-
 #include "visionnaire/datastruct/type.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 
 namespace Visionnaire {
 
-Tween::Tween(double begin, double end, double duration, std::function<double(double)> easing, bool loop, bool pingPong)
+Tween::Tween(double begin, double end, double duration, EasingFunction easing, bool loop, bool pingPong)
 	: _elapsed(0.0), _duration(duration > 0.0 ? duration : 1.0), _begin(begin), _end(end), _value(0.0), _loop(loop),
 	  _pingPong(pingPong), _easing(easing) {
 }
@@ -36,16 +34,15 @@ Tween::Tween(double begin, double end, double duration, std::function<double(dou
 // The time goes on (not past the duration); when the tween has reached its end and loops, it starts again
 // (turned round, when it pings and pongs).
 void Tween::Update(float deltaMs) {
-	_elapsed += std::min((double)deltaMs, _duration - _elapsed);
+	_elapsed += MIN((double)deltaMs, _duration - _elapsed);
 
-	// (an empty easing is a bad cast, as std::function throws it)
-	double progress = _easing(_elapsed / _duration);
+	double progress = _easing ? _easing(_elapsed / _duration) : _elapsed / _duration;
 
 	_value = _begin + (_end - _begin) * progress;
 
 	if (_elapsed >= _duration && _loop) {
 		if (_pingPong)
-			std::swap(_begin, _end);
+			SWAP(_begin, _end);
 
 		_elapsed = 0.0;
 	}

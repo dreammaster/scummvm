@@ -21,8 +21,6 @@
 
 #include "visionnaire/graphicslib/picture.h"
 
-#include <algorithm>
-
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/t_paint_control.h"
@@ -37,7 +35,7 @@ namespace Visionnaire {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/graphicslib/picture.cpp";
 
 TPaintControl *TPictureIO::s_pPaintControl = nullptr;
-std::vector<TPictureIO *> TPictureIO::_loadFailedPics;
+Std::vector<TPictureIO *> TPictureIO::_loadFailedPics;
 wxCriticalSection TPictureIO::RetryFailedPicturesSection;
 wxCriticalSection TPictureIO::_mutexStatus;
 bool TPictureIO::s_bTestCacheFileTime = false;
@@ -117,7 +115,7 @@ TPictureIO::TPictureIO(const TSprite &sprite, bool ownsSprite) {
 TPictureIO::~TPictureIO() {
 	{
 		wxCriticalSectionLocker lock(RetryFailedPicturesSection);
-		auto it = std::find(_loadFailedPics.begin(), _loadFailedPics.end(), this);
+		auto it = Common::find(_loadFailedPics.begin(), _loadFailedPics.end(), this);
 		if (it != _loadFailedPics.end())
 			_loadFailedPics.erase(it);
 	}
@@ -173,13 +171,13 @@ void TPictureIO::RemoveSprite() {
 // time of the file in seconds.
 wxString TPictureIO::GetSpriteName() const {
 	int color = (GetTransparency() == eTransparencyMode::kColorKey) ? static_cast<int>(GetTransparentColor()) : 0;
-	std::wstring name = GetPath().GetFullPath().ToStdWstring() + L"_0_" + std::to_wstring(static_cast<int>(GetTransparency())) +
-	                    L"_" + std::to_wstring(color) + L"_" + std::to_wstring(_flagC0 ? 1 : 0);
+	wxString name = GetPath().GetFullPath() + wxString(Common::String::format("_0_%d_%d_%d", static_cast<int>(GetTransparency()),
+		color, _flagC0 ? 1 : 0));
 
 	if (s_bTestCacheFileTime)
-		name += L"_" + std::to_wstring(static_cast<int>(TFile::GetFileTime(GetPath()) / 1000));
+		name += wxString(Common::String::format("_%d", static_cast<int>(TFile::GetFileTime(GetPath()) / 1000)));
 
-	return wxString(name);
+	return name;
 }
 
 void TPictureIO::SetParallax(int x, int y) {
@@ -212,7 +210,9 @@ TPictureFormat *CreatePictureFormat(TPictureKind kind) {
 	case TPictureKind::kPNG:
 		return new TPicturePNG();
 	case TPictureKind::kWebP:
-		return new TPictureWebP();
+		// TODO: WebP needs a decoder in ScummVM
+		warning("WebP pictures are not supported yet");
+		return new TPictureFormatStub();
 	case TPictureKind::kJPG:
 		return new TPictureJPG();
 	case TPictureKind::kGIF:
@@ -255,15 +255,15 @@ bool TPictureIO::GetFormat(TFile &file, TPictureFormat **outFormat, const wxStri
 		}
 	}
 
-	if (extension.CmpNoCase(wxString(L"PNG")) == 0)
+	if (extension.CmpNoCase(wxString("PNG")) == 0)
 		*outFormat = CreatePictureFormat(TPictureKind::kPNG);
-	else if (extension.CmpNoCase(wxString(L"WEB")) == 0)
+	else if (extension.CmpNoCase(wxString("WEB")) == 0)
 		*outFormat = CreatePictureFormat(TPictureKind::kWebP);
-	else if (extension.CmpNoCase(wxString(L"JPG")) == 0)
+	else if (extension.CmpNoCase(wxString("JPG")) == 0)
 		*outFormat = CreatePictureFormat(TPictureKind::kJPG);
-	else if (extension.CmpNoCase(wxString(L"GIF")) == 0)
+	else if (extension.CmpNoCase(wxString("GIF")) == 0)
 		*outFormat = CreatePictureFormat(TPictureKind::kGIF);
-	else if (extension.CmpNoCase(wxString(L"PCX")) == 0)
+	else if (extension.CmpNoCase(wxString("PCX")) == 0)
 		*outFormat = CreatePictureFormat(TPictureKind::kPCX);
 
 	return *outFormat != nullptr;
@@ -300,11 +300,11 @@ bool TPictureIO::ReadPictureFile() {
 	bool result = false;
 
 	if (GetPath().IsOk() && wxLog::loglevel > 2)
-		wxLog::logexpanded(L"loading image '%s'", GetPath().GetFullPath().wc_str());
+		wxLog::logexpanded("loading image '%s'", GetPath().GetFullPath().mb_str().c_str());
 
 	if (!LoadHeader(file, &format)) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Error reading header from image %s", GetPath().GetFullName().wc_str());
+			wxLog::logexpanded("Error reading header from image %s", GetPath().GetFullName().mb_str().c_str());
 	} else {
 		x_assert(format != nullptr, "format != NULL", kSourceFile, 0x28E);
 
@@ -312,7 +312,7 @@ bool TPictureIO::ReadPictureFile() {
 			if (format->ReadData(file, *this)) {
 				result = true;
 			} else if (wxLog::loglevel > 0) {
-				wxLog::logexpanded(L"Error reading data from image %s", GetPath().GetFullName().wc_str());
+				wxLog::logexpanded("Error reading data from image %s", GetPath().GetFullName().mb_str().c_str());
 			}
 		}
 	}
@@ -338,7 +338,7 @@ bool TPictureIO::EnsureSizeValid() {
 		_flag90 = true;
 
 	if (wxLog::loglevel > 2)
-		wxLog::logexpanded(L"size valid '%s', %dms", GetPath().GetFullPath().wc_str(), static_cast<int>(timer.GetTime()));
+		wxLog::logexpanded("size valid '%s', %dms", GetPath().GetFullPath().mb_str().c_str(), static_cast<int>(timer.GetTime()));
 
 	return true;
 }
@@ -500,7 +500,7 @@ bool TPictureIO::FinishPreloaderRead(int result) {
 		if (_preloadFormat->ReadData(*_preloadFile, *this)) {
 			ok = true;
 		} else if (wxLog::loglevel > 0) {
-			wxLog::logexpanded(L"Error reading data from image %s", GetPath().GetFullName().wc_str());
+			wxLog::logexpanded("Error reading data from image %s", GetPath().GetFullName().mb_str().c_str());
 		}
 	}
 
@@ -528,7 +528,7 @@ unsigned long long TPictureIO::PreparePreloaderLoad(wxFileName file) {
 		x_assert(_preloadFile != nullptr, "m_preloadFile != NULL", kSourceFile, 0x21E);
 
 		if (GetPath().IsOk() && wxLog::loglevel > 2)
-			wxLog::logexpanded(L"loading image '%s'", GetPath().GetFullPath().wc_str());
+			wxLog::logexpanded("loading image '%s'", GetPath().GetFullPath().mb_str().c_str());
 
 		if (!LoadHeader(*_preloadFile, &_preloadFormat)) {
 			CleanupPreloader();
@@ -548,7 +548,7 @@ unsigned long long TPictureIO::PreparePreloaderLoad(wxFileName file) {
 void TPictureIO::noteFailedLoad() {
 	wxCriticalSectionLocker lock(RetryFailedPicturesSection);
 
-	if (std::find(_loadFailedPics.begin(), _loadFailedPics.end(), this) == _loadFailedPics.end())
+	if (Common::find(_loadFailedPics.begin(), _loadFailedPics.end(), this) == _loadFailedPics.end())
 		_loadFailedPics.push_back(this);
 }
 
@@ -595,7 +595,7 @@ bool TPictureIO::LoadPicture(wxFileName file, eLoadSetting loadSetting) {
 	}
 
 	if (wxLog::loglevel > 2)
-		wxLog::logexpanded(L"%dms for %s %dms to read", static_cast<int>(timer.GetTime()), GetPath().GetFullPath().wc_str(),
+		wxLog::logexpanded("%dms for %s %dms to read", static_cast<int>(timer.GetTime()), GetPath().GetFullPath().mb_str().c_str(),
 		                   static_cast<int>(spriteTime));
 
 	_flag90 = !result;

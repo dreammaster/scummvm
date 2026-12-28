@@ -21,9 +21,6 @@
 
 #include "visionnaire/vscommon/c_font.h"
 
-#include <algorithm>
-#include <cstring>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/t_paint_control.h"
@@ -47,61 +44,14 @@ static int fontId(const TVisObjRef &font) {
 	return PackVisId(font.GetId());
 }
 
-/** UTF-8 of a string (the TrueType fonts measure UTF-8, the wide string of wxString is Unicode here). */
-static std::string toUtf8(const wxString &text) {
-	std::string result;
-
-	for (wchar_t c : text.ToStdWstring()) {
-		unsigned int code = static_cast<unsigned int>(c);
-
-		if (code < 0x80) {
-			result += static_cast<char>(code);
-		} else if (code < 0x800) {
-			result += static_cast<char>(0xC0 | (code >> 6));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		} else if (code < 0x10000) {
-			result += static_cast<char>(0xE0 | (code >> 12));
-			result += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		} else {
-			result += static_cast<char>(0xF0 | (code >> 18));
-			result += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
-			result += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		}
-	}
-
-	return result;
+/** UTF-8 of a string (the TrueType fonts measure UTF-8). */
+static Common::String toUtf8(const wxString &text) {
+	return Common::String(text.mb_str().c_str());
 }
 
 /** The string of `length` bytes of UTF-8 at `bytes`. */
 static wxString fromUtf8(const char *bytes, int length) {
-	std::wstring result;
-	const char *end = bytes + (length > 0 ? length : 0);
-
-	while (bytes < end) {
-		unsigned char first = static_cast<unsigned char>(*bytes++);
-		unsigned int code = first;
-		int more = 0;
-
-		if (first >= 0xF0) {
-			code = first & 0x07;
-			more = 3;
-		} else if (first >= 0xE0) {
-			code = first & 0x0F;
-			more = 2;
-		} else if (first >= 0xC0) {
-			code = first & 0x1F;
-			more = 1;
-		}
-
-		for (; more > 0 && bytes < end; more--)
-			code = (code << 6) | (static_cast<unsigned char>(*bytes++) & 0x3F);
-
-		result += static_cast<wchar_t>(code);
-	}
-
-	return wxString(result);
+	return wxString(Common::String(bytes, MAX(length, 0)));
 }
 
 /** The code point at `*position`, which then is the byte after it (the function of the original with this name; the
@@ -182,8 +132,8 @@ void TCFont::createFreetypeFont(const TVisObjRef &font) {
 			_freetype->SetSpacing(font.GetInt(kFontLetterSpacing));
 		}
 	} else if (wxLog::loglevel >= 0) {
-		wxLog::logexpanded(L"Failed to create Freetype font '%s' (id: %d) with font file '%s'",
-		                   font.GetName().c_str().wc_str(), fontId(font), path.GetFullPath().wc_str());
+		wxLog::logexpanded("Failed to create Freetype font '%s' (id: %d) with font file '%s'",
+		                   font.GetName().mb_str(), fontId(font), path.GetFullPath().mb_str().c_str());
 	}
 }
 
@@ -222,7 +172,7 @@ void TCFont::loadPictureFont(const TVisObjRef &font) {
 
 	for (; used < alphabet.Length() && used < _atlasRects.size(); used++) {
 		const wxRect &rect = _atlasRects[used];
-		wchar_t c = alphabet.GetChar(used);
+		uint32 c = alphabet.GetChar(used);
 		TLetter &letter = _letters[c];
 
 		letter._char = c;
@@ -233,15 +183,15 @@ void TCFont::loadPictureFont(const TVisObjRef &font) {
 	}
 
 	if (used < _atlasRects.size() && wxLog::loglevel > 1) {
-		wxLog::logexpanded(L"Font \"%s\" (Id: %d): Number of font characters does not match with alphabet. Alphabet has %d "
-		                   L"characters, but there are %d characters in the font picture.",
-		                   font.GetName().c_str().wc_str(), fontId(font), static_cast<int>(alphabet.Length()),
+		wxLog::logexpanded("Font \"%s\" (Id: %d): Number of font characters does not match with alphabet. Alphabet has %d "
+		                   "characters, but there are %d characters in the font picture.",
+		                   font.GetName().mb_str(), fontId(font), static_cast<int>(alphabet.Length()),
 		                   static_cast<int>(_atlasRects.size()));
 	}
 
 	if (_atlasRects.empty()) {
 		if (wxLog::loglevel > 1) {
-			wxLog::logexpanded(L"Font '%s' (id: %d) does not have a single character.", font.GetName().c_str().wc_str(),
+			wxLog::logexpanded("Font '%s' (id: %d) does not have a single character.", font.GetName().mb_str(),
 			                   fontId(font));
 		}
 
@@ -251,9 +201,9 @@ void TCFont::loadPictureFont(const TVisObjRef &font) {
 	}
 
 	int spaceWidth = font.GetInt(kFontSpaceWidth);
-	TLetter &space = _letters[L' '];
+	TLetter &space = _letters[' '];
 
-	space._char = L' ';
+	space._char = ' ';
 	space._rect = wxRect();
 	space._advance = static_cast<signed char>(spaceWidth);
 	space._offsetX = 0;
@@ -270,16 +220,16 @@ void TCFont::loadKerning(const TVisObjRef &font) {
 	if (kerning.IsEmpty())
 		return;
 
-	wxStringTokenizer pairs(kerning, L'|');
+	wxStringTokenizer pairs(kerning, '|');
 
 	while (pairs.HasMoreTokens()) {
 		wxString pair = pairs.GetNextToken();
-		wxStringTokenizer parts(pair, L'=');
+		wxStringTokenizer parts(pair, '=');
 
 		if (parts.CountTokens() != 2) {
 			if (wxLog::loglevel > 0) {
-				wxLog::logexpanded(L"Invalid kerning for font '%s' (id: %d). Kerning is ignored.",
-				                   font.GetName().c_str().wc_str(), fontId(font));
+				wxLog::logexpanded("Invalid kerning for font '%s' (id: %d). Kerning is ignored.",
+				                   font.GetName().mb_str(), fontId(font));
 			}
 
 			_kerning.clear();
@@ -293,8 +243,8 @@ void TCFont::loadKerning(const TVisObjRef &font) {
 
 		if (!valid) {
 			if (wxLog::loglevel > 0) {
-				wxLog::logexpanded(L"Invalid kerning value in font '%s' (id: %d) for '%s'.", font.GetName().c_str().wc_str(),
-				                   fontId(font), pair.wc_str());
+				wxLog::logexpanded("Invalid kerning value in font '%s' (id: %d) for '%s'.", font.GetName().mb_str(),
+				                   fontId(font), pair.mb_str().c_str());
 			}
 
 			continue;
@@ -310,22 +260,22 @@ void TCFont::loadKerning(const TVisObjRef &font) {
 }
 
 // The width of the letter in a font of a picture: that of the letter, else that of the first one (the lowest code).
-int TCFont::letterAdvance(wchar_t c) const {
+int TCFont::letterAdvance(uint32 c) const {
 	auto it = _letters.find(c);
 
 	if (it != _letters.end())
-		return it->second._advance;
+		return it->_value._advance;
 
-	return _letters.empty() ? 0 : _letters.begin()->second._advance;
+	return _letters.size() == 0 ? 0 : _letters.begin()->_value._advance;
 }
 
-int TCFont::GetCharWidth(wchar_t c) const {
+int TCFont::GetCharWidth(uint32 c) const {
 	return letterAdvance(c);
 }
 
 // The spacing of the font, or minus the kerning of the pair; and the kerning of the previous letter alone is
 // looked up after it and takes its place.
-int TCFont::GetCharSpacing(wchar_t current, wchar_t previous) const {
+int TCFont::GetCharSpacing(uint32 current, uint32 previous) const {
 	int spacing = _letterSpacing;
 
 	if (_kerning.empty())
@@ -334,18 +284,18 @@ int TCFont::GetCharSpacing(wchar_t current, wchar_t previous) const {
 	auto pair = _kerning.find((static_cast<int>(current) << 16) + static_cast<int>(previous));
 
 	if (pair != _kerning.end())
-		spacing = -pair->second;
+		spacing = -pair->_value;
 
 	auto single = _kerning.find(static_cast<int>(previous));
 
 	if (single != _kerning.end())
-		spacing = -single->second;
+		spacing = -single->_value;
 
 	return spacing;
 }
 
 // The spacing in SplitIntoLines() and GetTextDimension(): the pair, and only when there is none the previous letter alone.
-int TCFont::spacingBetween(wchar_t current, wchar_t previous) const {
+int TCFont::spacingBetween(uint32 current, uint32 previous) const {
 	int spacing = _letterSpacing;
 
 	if (_kerning.empty())
@@ -354,12 +304,12 @@ int TCFont::spacingBetween(wchar_t current, wchar_t previous) const {
 	auto pair = _kerning.find((static_cast<int>(current) << 16) + static_cast<int>(previous));
 
 	if (pair != _kerning.end())
-		return -pair->second;
+		return -pair->_value;
 
 	auto single = _kerning.find(static_cast<int>(previous));
 
 	if (single != _kerning.end())
-		return -single->second;
+		return -single->_value;
 
 	return spacing;
 }
@@ -381,13 +331,13 @@ int TCFont::GetLineHeight() const {
 	return height + font->_font.GetInt(kVerticalLetterSpacing);
 }
 
-TLetter TCFont::GetLetter(wchar_t c) const {
+TLetter TCFont::GetLetter(uint32 c) const {
 	auto it = _letters.find(c);
 
 	if (it != _letters.end())
-		return it->second;
+		return it->_value;
 
-	return _letters.empty() ? TLetter() : _letters.begin()->second;
+	return _letters.size() == 0 ? TLetter() : _letters.begin()->_value;
 }
 
 int TCFont::GetTextStartPos(TextAlignmentEnum alignment, int x, int textWidth, int boxWidth) {
@@ -411,7 +361,7 @@ int TCFont::GetTextStartPos(TextAlignmentEnum alignment, int x, int textWidth, i
 }
 
 // A font that stands for another passes the text on.
-void TCFont::SplitIntoLines(const wxString &text, std::list<wxString> &outLines, int maxWidth) {
+void TCFont::SplitIntoLines(const wxString &text, Std::list<wxString> &outLines, int maxWidth) {
 	if (!_base.IsEmpty()) {
 		TCFont *font = _manager->GetFont(_base);
 
@@ -422,8 +372,8 @@ void TCFont::SplitIntoLines(const wxString &text, std::list<wxString> &outLines,
 	}
 
 	if (_freetype) {
-		std::string utf8 = toUtf8(text);
-		const char *start = utf8.data();
+		Common::String utf8 = toUtf8(text);
+		const char *start = utf8.c_str();
 		const char *end = start + utf8.size();
 		const char *position = start;
 		int lineStart = 0;
@@ -477,8 +427,8 @@ void TCFont::SplitIntoLines(const wxString &text, std::list<wxString> &outLines,
 	int lastSpace = -1;
 	int index = 0;
 	int width = 0;
-	wchar_t previous = 0;
-	wchar_t current = text.GetChar(0);
+	uint32 previous = 0;
+	uint32 current = text.GetChar(0);
 
 	for (;;) {
 		bool checkEnd = true;
@@ -502,7 +452,7 @@ void TCFont::SplitIntoLines(const wxString &text, std::list<wxString> &outLines,
 				return;
 			}
 
-			wchar_t next = text.GetChar(after);
+			uint32 next = text.GetChar(after);
 
 			width = 0;
 			lastSpace = -1;
@@ -541,7 +491,7 @@ void TCFont::SplitIntoLines(const wxString &text, std::list<wxString> &outLines,
 	}
 }
 
-void TCFont::PerformAutoLineBreak(const wxString &text, std::list<wxString> &outLines) {
+void TCFont::PerformAutoLineBreak(const wxString &text, Std::list<wxString> &outLines) {
 	int maxWidth = -1;
 
 	if (_font.GetBool(kFontAutoLineBreak))
@@ -578,13 +528,13 @@ void TCFont::GetTextDimension(const wxString &text, wxPoint &outSize) const {
 
 	int widest = 0;
 	int width = 0;
-	wchar_t previous = 0;
+	uint32 previous = 0;
 
 	for (size_t i = 0; i < text.Length(); i++) {
-		wchar_t c = text.GetChar(i);
+		uint32 c = text.GetChar(i);
 
 		if (c == 0x0A || c == 0x0D) {
-			wchar_t other = (c == 0x0A) ? 0x0D : 0x0A;
+			uint32 other = (c == 0x0A) ? 0x0D : 0x0A;
 
 			if (text.GetChar(i + 1) == other)
 				i++;
@@ -608,7 +558,7 @@ void TCFont::GetTextDimension(const wxString &text, wxPoint &outSize) const {
 	outSize.x = (width < widest) ? widest : width;
 }
 
-void TCFont::GetTextDimension(const std::list<wxString> &lines, wxPoint &outSize) const {
+void TCFont::GetTextDimension(const Std::list<wxString> &lines, wxPoint &outSize) const {
 	outSize.x = 0;
 	outSize.y = 0;
 
@@ -684,7 +634,7 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 	EnsureSpriteLoaded();
 	_letterSpacing = _font.GetInt(kFontLetterSpacing);
 
-	std::vector<int> lineWidths;
+	Std::vector<int> lineWidths;
 	wxPoint dimension;
 	int startX;
 
@@ -699,7 +649,7 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 		size_t i = 0;
 
 		for (; i < text.Length(); i++) {
-			wchar_t c = text.GetChar(i);
+			uint32 c = text.GetChar(i);
 			size_t lineEnd = i;
 			bool pair = false;
 
@@ -731,16 +681,16 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 	}
 
 	size_t cursor = 0;
-	wchar_t previous = 0;
+	uint32 previous = 0;
 
 	graphics->BeginBatch();
 
 	for (size_t i = 0; i < text.Length(); i++) {
-		wchar_t c = text.GetChar(i);
+		uint32 c = text.GetChar(i);
 
 		if (c == 0x0A || c == 0x0D) {
 			// a new line; the two characters of a pair are one
-			wchar_t other = (c == 0x0A) ? 0x0D : 0x0A;
+			uint32 other = (c == 0x0A) ? 0x0D : 0x0A;
 
 			if (text.GetChar(i + 1) == other)
 				i++;
@@ -768,7 +718,7 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 		if (previous != 0)
 			posX += static_cast<float>(spacingBetween(c, previous));
 
-		if (letter._char != L' ') {
+		if (letter._char != ' ') {
 			wxPoint where;
 
 			where.x = static_cast<int>(posX + static_cast<float>(letter._offsetX));
@@ -786,9 +736,9 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 
 // NOTE: as in the original, right-aligned text that would leave the screen is moved to scroll - width, where the
 // other alignments use scroll + width.
-void TCFont::PrintTextLines(const std::list<wxString> &lines, const std::vector<int> &lineWidths,
+void TCFont::PrintTextLines(const Std::list<wxString> &lines, const Std::vector<int> &lineWidths,
                             TextAlignmentEnum alignment, const wxPoint &pos, float alpha, int color, bool wrap,
-                            std::vector<GLCharBuffer *> *buffers) {
+                            Std::vector<GLCharBuffer *> *buffers) {
 	if (!_base.IsEmpty()) {
 		TCFont *font = _manager->GetFont(_base);
 
@@ -836,7 +786,7 @@ void TCFont::PrintTextLines(const std::list<wxString> &lines, const std::vector<
 					if (posX + scaled > right)
 						posX = right - scaled;
 
-					posX = std::max(scrollX, posX);
+					posX = MAX(scrollX, posX);
 					break;
 				}
 				case TextAlignmentEnum::kCenter: {
@@ -866,7 +816,7 @@ void TCFont::PrintTextLines(const std::list<wxString> &lines, const std::vector<
 				}
 
 				// (not above the screen, and not so low that a line would be under it)
-				posY = std::max(scrollY, posY);
+				posY = MAX(scrollY, posY);
 
 				float bottom = static_cast<float>(graphics->GetHeight() + scroll.y);
 
@@ -954,7 +904,7 @@ void TCFont::PrintTextLines(const std::list<wxString> &lines, const std::vector<
 	int widest = 0;
 
 	for (int width : lineWidths)
-		widest = std::max(widest, width);
+		widest = MAX(widest, width);
 
 	graphics->BeginBatch();
 
@@ -965,16 +915,16 @@ void TCFont::PrintTextLines(const std::list<wxString> &lines, const std::vector<
 
 		for (size_t index = 0; index < lineWidths.size() && line != lines.end(); index++, ++line) {
 			int x = GetTextStartPos(alignment, startX, lineWidths[index], widest);
-			wchar_t previous = 0;
+			uint32 previous = 0;
 
 			for (size_t i = 0; i < line->Length(); i++) {
-				wchar_t c = line->GetChar(i);
+				uint32 c = line->GetChar(i);
 				TLetter letter = GetLetter(c);
 
 				if (previous != 0)
 					x += spacingBetween(c, previous);
 
-				if (letter._char != L' ') {
+				if (letter._char != ' ') {
 					wxPoint where;
 
 					where.x = x + letter._offsetX;
@@ -1038,22 +988,16 @@ void TCFont::EnsureSpriteLoaded() {
 		wxRect node = packer.FindPositionForNewNodeBottomLeft(rect.GetWidth(), rect.GetHeight(), bestY, bestX);
 
 		packer.PlaceRect(node);
-		_atlasHeight = std::max(_atlasHeight, node.y + node.height);
+		_atlasHeight = MAX(_atlasHeight, node.y + node.height);
 		_atlasRects.push_back(node);
 
-		wchar_t c = alphabet.GetChar(index);
-		auto it = _letters.find(c);
+		uint32 c = alphabet.GetChar(index);
+		TLetter &letter = _letters[c];
 
-		if (it == _letters.end()) {
-			TLetter fresh;
-
-			fresh._char = c;
-			it = _letters.insert(std::make_pair(c, fresh)).first;
-		}
-
-		it->second._offsetX = static_cast<signed char>(left);
-		it->second._offsetY = static_cast<signed char>(top);
-		it->second._rect = node;
+		letter._char = c;
+		letter._offsetX = static_cast<signed char>(left);
+		letter._offsetY = static_cast<signed char>(top);
+		letter._rect = node;
 		index++;
 	}
 
@@ -1064,7 +1008,7 @@ void TCFont::EnsureSpriteLoaded() {
 		const wxRect &target = _atlasRects[i];
 
 		for (int row = 0; row < source.height; row++) {
-			std::memcpy(atlas + (static_cast<size_t>(target.y + row) * 512 + target.x) * bytesPerPixel,
+			memcpy(atlas + (static_cast<size_t>(target.y + row) * 512 + target.x) * bytesPerPixel,
 			            data + (static_cast<size_t>(source.y + row) * _picture.GetWidth() + source.x) * bytesPerPixel,
 			            static_cast<size_t>(target.width) * bytesPerPixel);
 		}

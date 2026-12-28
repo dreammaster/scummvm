@@ -275,7 +275,10 @@ bool TPictureMEM::CreateTransparencyBitmap(unsigned int color, eTransparencyMode
 		return false;
 
 	size_t size = static_cast<size_t>(rowBytes) * rows;
-	unsigned char *result = new unsigned char[size];
+	// (IsTransparent() reads one byte further at the edge of a mirrored picture)
+	unsigned char *result = new unsigned char[size + 1];
+
+	result[size] = 0;
 
 	for (int row = 0; row < rows; row++) {
 		int y = row * 4;

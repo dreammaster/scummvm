@@ -30,7 +30,6 @@
 #include "visionnaire/stubs/wx_stub.h"
 
 struct FT_FaceRec_;
-struct hb_font_t;
 
 namespace Visionnaire {
 
@@ -103,7 +102,8 @@ private:
 
 	/** The glyph of an index of the face (the character itself in the 2017 build), made and kept. */
 	Character *glyph(unsigned int index);
-	/** Put the glyphs of the string in `placed`: shaped with HarfBuzz (2019 build), or one character after the other (2017 build). */
+	/** Put the glyphs of the string in `placed`: with kerning, and right-to-left text in its order (2019 build), or one
+	 *  character after the other (2017 build). */
 	void layoutShaped(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
 	                  Std::vector<Placed> &placed);
 	void layoutPlain(float x, float y, const Common::String &utf8, float scale, int firstLetter, int lastLetter,
@@ -114,7 +114,6 @@ private:
 
 	FontFile *_file = nullptr;
 	FT_FaceRec_ *_face = nullptr;
-	hb_font_t *_shaper = nullptr;  // HarfBuzz's font for the face (hb_ft_font_create), only in the 2019 build
 	bool _shaping = true;      // the 2019 build's text path (see the top); set from g_engineBuild
 	bool _heightLocked = false;
 	bool _valid = false;
