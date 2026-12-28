@@ -22,8 +22,8 @@
 #ifndef VISIONNAIRE_V501_T_SOUND_FFMPEG_H
 #define VISIONNAIRE_V501_T_SOUND_FFMPEG_H
 
-// The sound engine of the player. It plays with OpenAL and decodes with FFmpeg (soundengine::Stream,
-// AudioDataSourceFFMPEG ...), and has its own thread that calls Update().
+// The sound engine of the player. The original plays with OpenAL and decodes with FFmpeg in a thread of its own; here
+// ScummVM's mixer plays the sounds (t_sound_streams.cpp), and Update() is called for each frame.
 
 #include "common/std/vector.h"
 #include "visionnaire/v501/t_sound_base.h"
@@ -89,7 +89,7 @@ public:
 
 protected:
 	/** What the backend makes of a file: the stream of its sound (null: the file cannot be played). */
-	virtual TSoundStream *CreateStream(const wxFileName &file, bool loop);
+	virtual TSoundStream *CreateStream(const wxFileName &file, bool loop, TSoundTypeEnum type);
 	/** The backend changes the volume of the whole engine. */
 	virtual void ApplyListenerVolume(float volume);
 

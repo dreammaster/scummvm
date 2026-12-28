@@ -23,6 +23,7 @@
 #ifndef VISIONNAIRE_CONSOLE_H
 #define VISIONNAIRE_CONSOLE_H
 
+#include "common/std/vector.h"
 #include "gui/debugger.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vsplayer/t_paint_control.h"
@@ -34,6 +35,7 @@ class TComposedFile;
 class TFile;
 class TFontManager;
 class TMemoryBuffer;
+class TSoundManager;
 class TTable;
 class TVisionaireGame;
 class TVisionaireObject;
@@ -48,6 +50,8 @@ private:
 	int _shownFont = -1;
 	wxString _shownText;
 	TCAnimation *_animation = nullptr;
+	TSoundManager *_sounds = nullptr;
+	Std::vector<wxString> _soundFiles;
 
 	/** Lists the archives of the game. */
 	bool Cmd_archives(int argc, const char **argv);
@@ -75,6 +79,11 @@ private:
 	/** Plays an animation of the project. */
 	bool Cmd_animation(int argc, const char **argv);
 
+	/** Lists the sound files that the project names. */
+	bool Cmd_sounds(int argc, const char **argv);
+	/** Plays or stops a sound of the list, or shows the sounds that play. */
+	bool Cmd_sound(int argc, const char **argv);
+
 	bool loadProject();
 	/** Opens the archives of the scenes, characters and interfaces that the project names. */
 	void openArchives(const wxString &password);
@@ -82,6 +91,8 @@ private:
 	bool openLua();
 	/** Loads the project, sets the screen to its size and makes its fonts. */
 	bool openGraphics();
+	/** Loads the project, makes the sound manager and finds the sounds. */
+	bool openSounds();
 	/** Loads the script in a field of the object; false (and the error is shown) when it is not right. */
 	bool checkScript(const TVisionaireObject &object, int field);
 	/** The table with the number or name `text`, null if there is none. */
@@ -105,6 +116,8 @@ public:
 	bool drawFrame();
 	/** Ends the showing of a text or an animation. */
 	void clearFrame();
+	/** Lets the sound manager go on; called for each frame. */
+	void updateSounds();
 };
 
 } // End of namespace Visionnaire

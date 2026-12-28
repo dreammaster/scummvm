@@ -24,6 +24,7 @@
 
 // What the sound engines of both versions (v501/, v503/) need of the stream of a sound.
 
+#include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/stubs/wx_stub.h"
 
 namespace Visionnaire {
@@ -55,7 +56,7 @@ public:
 };
 
 /** The stream that decodes a file of the game's data and mixes it (t_sound_streams.cpp); null: the file cannot be played. */
-TSoundStream *createFileSoundStream(const wxFileName &file, bool loop);
+TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTypeEnum type);
 
 } // End of namespace Visionnaire
 

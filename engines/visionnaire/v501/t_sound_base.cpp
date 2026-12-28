@@ -21,25 +21,12 @@
 
 #include "visionnaire/v501/t_sound_base.h"
 
-#include <algorithm>
-
 #include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
 namespace V501 {
 
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/mmedialib/soundBase.cpp";
-
-/** The name of a file as the sounds know it: what is before a '#'. */
-static wxString soundName(const wxFileName &file) {
-	wxString name = file.GetFullPath();
-	int mark = name.Find(wxString(L"#"));
-
-	if (mark != -1)
-		name = name.Mid(0, mark);
-
-	return name;
-}
 
 TSoundBase::TSoundBase() {
 }
@@ -485,7 +472,7 @@ void TSoundBase::Keep(const wxFileName &file) {
 
 TSoundItem *TSoundBase::GetSoundItem(const wxString &file) const {
 	wxString name = file;
-	int mark = name.Find(wxString(L"#"));
+	int mark = name.Find(wxString("#"));
 
 	if (mark != -1)
 		name = name.Mid(0, mark);
@@ -531,52 +518,48 @@ void TSoundBase::DeleteSoundItem(TSoundItem *item) {
 wxString TSoundBase::GetFadeTypeAsString(TFadeEnum fade) const {
 	switch (fade) {
 	case TFadeEnum::kNone:
-		return wxString(L"No Fade");
+		return wxString("No Fade");
 	case TFadeEnum::kIn:
-		return wxString(L"Fade In");
+		return wxString("Fade In");
 	case TFadeEnum::kOut:
-		return wxString(L"Fade Out");
+		return wxString("Fade Out");
 	case TFadeEnum::kInAndOut:
-		return wxString(L"Fade InAndOut");
+		return wxString("Fade InAndOut");
 	case TFadeEnum::kToNew:
-		return wxString(L"Fade To New");
+		return wxString("Fade To New");
 	case TFadeEnum::kKeep:
-		return wxString(L"Keep");
+		return wxString("Keep");
 	}
 
 	return wxString();
 }
 
 // The lines for the console.
-void TSoundBase::PrintSounds(std::list<wxString> &lines) const {
+void TSoundBase::PrintSounds(Std::list<wxString> &lines) const {
 	wxCriticalSectionLocker locker(_lock);
 
 	if (_items.empty()) {
-		lines.push_back(wxString(L"No Loaded Sounds"));
+		lines.push_back(wxString("No Loaded Sounds"));
 		return;
 	}
 
 	if (_soundFade != 0) {
-		lines.push_back(wxString(L"Current Sound Fade: ") + GetFadeTypeAsString(static_cast<TFadeEnum>(_soundFade)));
+		lines.push_back(wxString("Current Sound Fade: ") + GetFadeTypeAsString(static_cast<TFadeEnum>(_soundFade)));
 		lines.push_back(wxString());
 	}
 
-	lines.push_back(wxString(L"Loaded Sounds:"));
+	lines.push_back(wxString("Loaded Sounds:"));
 
 	for (TSoundItem *item : _items) {
 		if (item->_dead)
 			continue;
 
-		wchar_t text[512];
-
-		lines.push_back(wxString(L"Sound File: ") + item->_name);
-		std::swprintf(text, sizeof(text) / sizeof(text[0]), L"Volume: %ld, Balance: %ld, Paused: %ls, Stopped: %ls",
+		lines.push_back(wxString("Sound File: ") + item->_name);
+		lines.push_back(wxString(Common::String::format("Volume: %ld, Balance: %ld, Paused: %s, Stopped: %s",
 		              static_cast<long>(item->GetVolume()), static_cast<long>(item->GetPan()),
-		              item->_paused ? L"True" : L"False", item->_stopped ? L"True" : L"False");
-		lines.push_back(wxString(text));
-		std::swprintf(text, sizeof(text) / sizeof(text[0]), L"Streamed: %ls, Sound Fade: %ls",
-		              item->_streamed ? L"True" : L"False", GetFadeTypeAsString(item->_fade).wc_str());
-		lines.push_back(wxString(text));
+		              item->_paused ? "True" : "False", item->_stopped ? "True" : "False")));
+		lines.push_back(wxString(Common::String::format("Streamed: %s, Sound Fade: %s",
+		              item->_streamed ? "True" : "False", GetFadeTypeAsString(item->_fade).mb_str().c_str())));
 		lines.push_back(wxString());
 	}
 }

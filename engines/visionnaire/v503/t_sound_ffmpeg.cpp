@@ -19,13 +19,10 @@
  *
  */
 
+#include "common/system.h"
+#include "audio/mixer.h"
 #include "visionnaire/v503/t_sound_ffmpeg.h"
 
-#include <algorithm>
-#include <cmath>
-
-#include "visionnaire/soundengine/audioMixer.h"
-#include "visionnaire/soundengine/sdlAudio.h"
 #include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
@@ -43,7 +40,7 @@ static float gainOf(const TFFMPEGSoundItem &item) {
 
 // 100 * 10^(dB / 20): the volume in decibels as a percent.
 static float percentOf(float decibels) {
-	return static_cast<float>(std::pow(10.0, decibels / 20.0) * 100.0);
+	return static_cast<float>(pow(10.0, decibels / 20.0) * 100.0);
 }
 
 TFFMPEGSoundItem::~TFFMPEGSoundItem() {
@@ -123,10 +120,7 @@ TSoundFFMPEG::TSoundFFMPEG() {
 	_globalBase = _globalVolume;
 	_adjustedMovieVolume = static_cast<float>(_movieVolume * _movieBase / 100);
 	_adjustedGlobalVolume = static_cast<float>(_globalVolume * _globalBase / 100);
-
-#ifdef USE_REAL_SDL
-	soundengine::OpenSdlAudio();
-#endif
+	s_listenerGain = 1.0f;
 }
 
 TSoundFFMPEG::~TSoundFFMPEG() {
@@ -145,16 +139,9 @@ float TSoundFFMPEG::ConvertBalance(int balance) const {
 	return static_cast<float>(balance) / 100.0f;
 }
 
-// There is a sound device when the backend says so.
 bool TSoundFFMPEG::IsSoundSystemReady() const {
-#ifdef USE_REAL_SDL
-	return soundengine::IsSdlAudioOpen();
-#else
-	return false;
-#endif
+	return g_system->getMixer()->isReady();
 }
-
-// (CreateStream() is in t_sound_streams.cpp.)
 
 void TSoundFFMPEG::ApplyListenerVolume(float /*volume*/) {
 }
@@ -179,7 +166,7 @@ float TSoundFFMPEG::busFactorOf(TSoundTypeEnum type) const {
 int TSoundFFMPEG::PlaySound(const wxFileName &file, const TVisObjRef &/*bus*/, int volume, int balance, bool loop, bool streamed,
                             int fadeInMs, TSoundTypeEnum type, int offset) {
 	wxString name = file.GetFullPath();
-	int mark = name.Find(wxString(L"#"));
+	int mark = name.Find(wxString("#"));
 
 	if (mark != -1)
 		name = name.Mid(0, mark);
@@ -213,13 +200,13 @@ int TSoundFFMPEG::PlaySound(const wxFileName &file, const TVisObjRef &/*bus*/, i
 
 	if (isNew) {
 		item->_id = GetNextUniqueId();
-		item->_stream = CreateStream(file, loop);
+		item->_stream = CreateStream(file, loop, type);
 	}
 
 	if (!item->_stream) {
 		if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"Failed to open soundfile '%s'. Audio format is probably not supported or file is corrupt.",
-			                   item->_name.wc_str());
+			wxLog::logexpanded("Failed to open soundfile '%s'. Audio format is probably not supported or file is corrupt.",
+			                   item->_name.mb_str().c_str());
 		}
 
 		if (isNew)
@@ -267,9 +254,9 @@ bool TSoundFFMPEG::SetStats(TSoundItem *base, int volume, int balance, TSoundTyp
 	if (!item)
 		return false;
 
-	item->_decibels = static_cast<float>(std::max(-100, std::min(volume, 0)));
+	item->_decibels = static_cast<float>(MAX(-100, MIN(volume, 0)));
 	item->_percent = percentOf(item->_decibels);
-	item->_pan = static_cast<float>(std::max(-100, std::min(balance, 100))) / 100.0f;
+	item->_pan = static_cast<float>(MAX(-100, MIN(balance, 100))) / 100.0f;
 
 	if (TSoundStream *stream = item->_stream) {
 		if (!_muted) {
@@ -373,9 +360,6 @@ void TSoundFFMPEG::updateStreamEnded() {
 
 // The streams that have ended are let go.
 void TSoundFFMPEG::Update() {
-	// (the mixer renders the time that has gone by: the sounds play on, and their ends are known below)
-	soundengine::AudioMixer::Get().Pump();
-
 	wxCriticalSectionLocker locker(_lock);
 
 	updateFinishedStreams();
@@ -434,8 +418,8 @@ void TSoundFFMPEG::Update() {
 	}
 }
 
-TSoundStream *TSoundFFMPEG::CreateStream(const wxFileName &file, bool loop) {
-	return createFileSoundStream(file, loop);
+TSoundStream *TSoundFFMPEG::CreateStream(const wxFileName &file, bool loop, TSoundTypeEnum type) {
+	return createFileSoundStream(file, loop, type);
 }
 
 } // End of namespace V503

@@ -21,25 +21,12 @@
 
 #include "visionnaire/v503/t_sound_base.h"
 
-#include <algorithm>
-
 #include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
 namespace V503 {
 
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/mmedialib/soundBase.cpp";
-
-/** The name of a file as the sounds know it: what is before a '#'. */
-static wxString soundName(const wxFileName &file) {
-	wxString name = file.GetFullPath();
-	int mark = name.Find(wxString(L"#"));
-
-	if (mark != -1)
-		name = name.Mid(0, mark);
-
-	return name;
-}
 
 TSoundBase::TSoundBase() {
 }
@@ -336,7 +323,7 @@ void TSoundBase::FadeAll(int milliseconds, int percent) {
 
 TSoundItem *TSoundBase::GetSoundItem(const wxString &file) const {
 	wxString name = file;
-	int mark = name.Find(wxString(L"#"));
+	int mark = name.Find(wxString("#"));
 
 	if (mark != -1)
 		name = name.Mid(0, mark);
@@ -380,30 +367,26 @@ void TSoundBase::DeleteSoundItem(TSoundItem *item) {
 }
 
 // The lines for the console.
-void TSoundBase::PrintSounds(std::list<wxString> &lines) const {
+void TSoundBase::PrintSounds(Std::list<wxString> &lines) const {
 	wxCriticalSectionLocker locker(_lock);
 
 	if (_items.empty()) {
-		lines.push_back(wxString(L"No Loaded Sounds"));
+		lines.push_back(wxString("No Loaded Sounds"));
 		return;
 	}
 
-	lines.push_back(wxString(L"Loaded Sounds:"));
+	lines.push_back(wxString("Loaded Sounds:"));
 
 	for (TSoundItem *item : _items) {
 		if (item->_dead)
 			continue;
 
-		wchar_t text[512];
-
-		lines.push_back(wxString(L"Sound File: ") + item->_name);
-		std::swprintf(text, sizeof(text) / sizeof(text[0]), L"Volume: %ld, Balance: %ld, Paused: %ls, Stopped: %ls",
+		lines.push_back(wxString("Sound File: ") + item->_name);
+		lines.push_back(wxString(Common::String::format("Volume: %ld, Balance: %ld, Paused: %s, Stopped: %s",
 		              static_cast<long>(item->GetVolume()), static_cast<long>(item->GetPan()),
-		              item->_paused ? L"True" : L"False", item->_stopped ? L"True" : L"False");
-		lines.push_back(wxString(text));
+		              item->_paused ? "True" : "False", item->_stopped ? "True" : "False")));
 		// The line has nothing but the streaming (Deponia 1's has the fade too).
-		std::swprintf(text, sizeof(text) / sizeof(text[0]), L"Streamed: %ls", item->_streamed ? L"True" : L"False");
-		lines.push_back(wxString(text));
+		lines.push_back(wxString(Common::String::format("Streamed: %s", item->_streamed ? "True" : "False")));
 		lines.push_back(wxString());
 	}
 }

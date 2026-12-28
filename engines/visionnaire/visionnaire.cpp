@@ -41,18 +41,7 @@
 #include "visionnaire/mmedialib/t_movie.h"
 #include "visionnaire/mmedialib/t_movie_codecs.h"
 #include "visionnaire/player.h"
-#include "visionnaire/soundengine/audio_data_source.h"
-#include "visionnaire/soundengine/t_sound_manager.h"
-#include "visionnaire/soundengine/t_sound_stream.h"
 #include "visionnaire/stubs/glm_stub.h"
-#include "visionnaire/v501/t_sound_base.h"
-#include "visionnaire/v501/t_sound_ffmpeg.h"
-#include "visionnaire/v501/t_sound_interface.h"
-#include "visionnaire/v501/t_sound_item.h"
-#include "visionnaire/v503/t_sound_base.h"
-#include "visionnaire/v503/t_sound_ffmpeg.h"
-#include "visionnaire/v503/t_sound_interface.h"
-#include "visionnaire/v503/t_sound_item.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
 #include "visionnaire/vsplayer/animation_game.h"
@@ -204,6 +193,7 @@ void VisionnaireEngine::drawPicture() {
 
 Common::Error VisionnaireEngine::run() {
 	initScreen(640, 480);
+	syncSoundSettings();
 
 	// Set the engine's debugger console
 	_console = new Console();
@@ -225,6 +215,7 @@ Common::Error VisionnaireEngine::run() {
 			drawPicture();
 		else
 			_console->drawFrame();
+		_console->updateSounds();
 
 		// Delay for a bit. All events loops should have a delay
 		// to prevent the system being unduly loaded

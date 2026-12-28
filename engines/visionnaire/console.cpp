@@ -41,6 +41,9 @@
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
+#include "visionnaire/soundengine/t_sound_manager.h"
+#include "visionnaire/v501/t_sound_ffmpeg.h"
+#include "visionnaire/v503/t_sound_ffmpeg.h"
 #include "visionnaire/visionnaire.h"
 #include "visionnaire/vscommon/c_animation.h"
 #include "visionnaire/vscommon/c_font.h"
@@ -80,6 +83,8 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("fonts", WRAP_METHOD(Console, Cmd_fonts));
 	registerCmd("text", WRAP_METHOD(Console, Cmd_text));
 	registerCmd("animation", WRAP_METHOD(Console, Cmd_animation));
+	registerCmd("sounds", WRAP_METHOD(Console, Cmd_sounds));
+	registerCmd("sound", WRAP_METHOD(Console, Cmd_sound));
 }
 
 Console::~Console() {
@@ -90,6 +95,9 @@ void Console::close() {
 	clearFrame();
 	delete _fonts;
 	_fonts = nullptr;
+	delete _sounds;
+	_sounds = nullptr;
+	_soundFiles.clear();
 
 	if (_luaOpened)
 		CloseCommands();
@@ -482,6 +490,63 @@ bool Console::openGraphics() {
 	return true;
 }
 
+bool Console::openSounds() {
+	if (!loadProject())
+		return false;
+	if (_sounds)
+		return true;
+
+	if (g_engineVersion >= EngineVersion::k503)
+		_sounds = new V503::TSoundFFMPEG();
+	else
+		_sounds = new V501::TSoundFFMPEG();
+
+	Common::HashMap<Common::String, bool, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> known;
+	const auto add = [&](const wxString &path) {
+		const Common::String name(path.mb_str().c_str());
+		Common::String lower = name;
+
+		lower.toLowercase();
+		if ((lower.contains(".ogg") || lower.contains(".opus")) && !known.contains(name)) {
+			known[name] = true;
+			_soundFiles.push_back(path);
+		}
+	};
+
+	for (int i = 0; i < kTableCount; i++) {
+		TTable *table = nullptr;
+
+		if (!_project->GetTable(i, &table) || !table)
+			continue;
+
+		for (const TVisionaireObject *object : table->GetObjects()) {
+			for (const TTypeData *type : table->GetTypeGroup()->GetTypes()) {
+				void *value = object->GetData()->GetData(*type);
+
+				if (!value)
+					continue;
+
+				if (type->GetType() == eTypeData::kPath) {
+					add(GetRefPath(value));
+				} else if (type->GetType() == eTypeData::kPathList) {
+					for (const TCharHolder &path : GetRefVPath(value))
+						add(path);
+				} else if (type->GetType() == eTypeData::kTextList) {
+					for (const TTextLanguage &text : GetRefVText(value))
+						add(text.audioFile);
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+void Console::updateSounds() {
+	if (_sounds)
+		_sounds->Update();
+}
+
 void Console::clearFrame() {
 	_shownFont = -1;
 	delete _animation;
@@ -697,6 +762,78 @@ bool Console::Cmd_animation(int argc, const char **argv) {
 	if (center != wxPoint())
 		_animation->SetPosition(wxPoint(graphics->GetWidth() / 2, graphics->GetHeight() * 3 / 4), 100.0f);
 
+	return false;
+}
+
+bool Console::Cmd_sounds(int argc, const char **argv) {
+	if (argc > 2) {
+		debugPrintf("Usage: %s [<part of the name>]\n", argv[0]);
+		return true;
+	}
+
+	if (!openSounds())
+		return true;
+
+	Common::String wanted(argc == 2 ? argv[1] : "");
+
+	wanted.toLowercase();
+	for (uint i = 0; i < _soundFiles.size(); i++) {
+		const Common::String name(_soundFiles[i].mb_str().c_str());
+		Common::String lower = name;
+
+		lower.toLowercase();
+		if (lower.contains(wanted))
+			debugPrintf("%6d  %s\n", (int)i, name.c_str());
+	}
+
+	return true;
+}
+
+bool Console::Cmd_sound(int argc, const char **argv) {
+	if (argc > 2 || (argc == 2 && !Common::isDigit(argv[1][0]) && scumm_stricmp(argv[1], "stop"))) {
+		debugPrintf("Usage: %s [<number that 'sounds' gives>|stop]\n", argv[0]);
+		return true;
+	}
+
+	if (!openSounds())
+		return true;
+
+	if (argc == 1) {
+		Std::list<wxString> lines;
+
+		_sounds->PrintSounds(lines);
+		for (const wxString &line : lines)
+			debugPrintf("%s\n", line.mb_str().c_str());
+		return true;
+	}
+
+	if (!Common::isDigit(argv[1][0])) {
+		_sounds->CleanUp();
+		return true;
+	}
+
+	const uint number = atoi(argv[1]);
+
+	if (number >= _soundFiles.size()) {
+		debugPrintf("There are %d sounds\n", (int)_soundFiles.size());
+		return true;
+	}
+
+	const wxFileName file(_soundFiles[number]);
+	int id;
+
+	// The later engines have the volume in decibels
+	if (g_engineVersion >= EngineVersion::k503)
+		id = _sounds->Play(file, TVisObjRef(), 0, 0, false, TSoundTypeEnum::kSound, 0, 0);
+	else
+		id = _sounds->Play(file, 100, 0, false, TSoundTypeEnum::kSound, false, 0);
+
+	if (id == -1) {
+		debugPrintf("The sound could not be played\n");
+		return true;
+	}
+
+	debugPrintf("Sound %d, %d milliseconds\n", id, _sounds->GetDuration(id));
 	return false;
 }
 

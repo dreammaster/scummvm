@@ -19,129 +19,113 @@
  *
  */
 
-// The stream of a sound (TSoundFFMPEG::CreateStream, what a platform backend can replace): the file is decoded as it is played
-// (soundengine::AudioDataSource, the Ogg Opus of the data) and mixed into soundengine::AudioMixer with the volume and the
-// balance of the sound, so that the sound has its real offset, length and end whether or not there is a device behind the mixer.
-#include <algorithm>
-#include <cmath>
-#include <vector>
+#include "common/memstream.h"
+#include "common/mutex.h"
+#include "common/ptr.h"
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "audio/audiostream.h"
+#include "audio/mixer.h"
+#include "audio/decoders/vorbis.h"
 
+#include "visionnaire/baselib/file.h"
 #include "visionnaire/baselib/t_composed_file_manager.h"
 #include "visionnaire/baselib/t_memory_buffer.h"
-#include "visionnaire/baselib/file.h"
 #include "visionnaire/soundengine/t_sound_stream.h"
-#include "visionnaire/soundengine/audio_data_source.h"
-#include "visionnaire/soundengine/audioMixer.h"
 
 namespace Visionnaire {
 
 namespace {
 
-using soundengine::AudioMixer;
-
-class TMixedSoundStream : public TSoundStream, public soundengine::AudioSource {
+/** A sound of the game on a channel of the mixer. The mixer reads from it in its own thread. */
+class TMixedSoundStream : public TSoundStream, public Audio::AudioStream {
 public:
-	TMixedSoundStream(std::vector<char> &&data, bool loop) : _data(std::move(data)), _loop(loop) {
-		_source = soundengine::AudioDataSource::TestOpen(_data.data(), _data.size());
-
-		if (!_source)
-			return;
-
-		_duration = _source->GetDuration();
-		_channels = _source->GetChannels();
-		_rate = _source->GetSampleRate();
-		_raw.resize(4096 * static_cast<size_t>(_channels));
-		// (a file that is not at the mixer's rate - the Vorbis of the 2009 and the 5.3 builds are at 44100 - is resampled while it is read)
-		_step = (_rate > 0 && _rate != AudioMixer::kSampleRate) ? static_cast<double>(_rate) / AudioMixer::kSampleRate : 1.0;
-		_buffer.resize((static_cast<size_t>(4096 / _step) + 8) * static_cast<size_t>(_channels));
-		_last.assign(static_cast<size_t>(_channels), 0);
-		AudioMixer::Get().AddSource(this);
-
-		// (a new sound begins by itself)
-		_playing = true;
+	TMixedSoundStream(Audio::SeekableAudioStream *source, bool loop, Audio::Mixer::SoundType type) :
+			_source(source), _type(type), _loop(loop) {
+		Play();
 	}
 
 	~TMixedSoundStream() override {
-		AudioMixer::Get().RemoveSource(this);
-		delete _source;
+		g_system->getMixer()->stopHandle(_handle);
 	}
 
-	bool IsOpen() const {
-		return _source != nullptr;
-	}
+	// Audio::AudioStream
+	int readBuffer(int16 *buffer, const int numSamples) override {
+		Common::StackLock lock(_mutex);
+		const int channels = isStereo() ? 2 : 1;
+		int made = 0;
 
-	void Mix(float *out, int frames) override {
-		if (!_playing || _ended)
-			return;
+		while (made < numSamples && !_ended) {
+			const int count = _source->readBuffer(buffer + made, numSamples - made);
 
-		float left = (_pan > 0.0f) ? 1.0f - _pan : 1.0f;
-		float right = (_pan < 0.0f) ? 1.0f + _pan : 1.0f;
-		float sum = 0.0f;
-		int mixed = 0;
-
-		while (mixed < frames) {
-			if (_bufferPos >= _bufferFrames && !refill())
-				break;
-
-			int available = std::min(frames - mixed, _bufferFrames - _bufferPos);
-
-			for (int i = 0; i < available; i++) {
-				const int16_t *in = &_buffer[static_cast<size_t>(_bufferPos + i) * _channels];
-				float a = static_cast<float>(in[0]) / 32768.0f;
-				float b = (_channels > 1) ? static_cast<float>(in[1]) / 32768.0f : a;
-
-				out[(mixed + i) * 2] += a * _gain * left;
-				out[(mixed + i) * 2 + 1] += b * _gain * right;
-				sum += std::fabs(a) + std::fabs(b);
+			if (count > 0) {
+				measure(buffer + made, count);
+				made += count;
+				_position += count / channels;
+			} else if (_loop && _position > 0) {
+				_source->rewind();
+				_position = 0;
+			} else {
+				_ended = true;
 			}
-
-			_bufferPos += available;
-			_positionFrames += available;
-			mixed += available;
 		}
 
-		if (mixed > 0)
-			_sampleAverage = sum / static_cast<float>(mixed * 2);
+		return made;
 	}
 
-	void Play() override {
-		auto lock = AudioMixer::Get().Lock();
+	bool isStereo() const override {
+		return _source->isStereo();
+	}
 
-		_playing = true;
+	int getRate() const override {
+		return _source->getRate();
+	}
+
+	bool endOfData() const override {
+		Common::StackLock lock(_mutex);
+
+		return _ended;
+	}
+
+	// TSoundStream
+	void Play() override {
+		if (!_playing) {
+			_playing = true;
+			g_system->getMixer()->pauseHandle(_handle, false);
+		}
+
+		startChannel();
 	}
 
 	void Pause() override {
-		auto lock = AudioMixer::Get().Lock();
-
-		_playing = false;
+		if (_playing) {
+			_playing = false;
+			g_system->getMixer()->pauseHandle(_handle, true);
+		}
 	}
 
 	void Stop() override {
-		auto lock = AudioMixer::Get().Lock();
-
 		_playing = false;
-		_ended = false;
+		g_system->getMixer()->stopHandle(_handle);
 		seekTo(0);
 	}
 
 	bool IsPlaying() const override {
-		return _playing && !_ended;
+		return _playing && !HasEnded();
 	}
 
 	bool HasEnded() const override {
-		return _ended;
+		return endOfData();
 	}
 
 	void SetGain(float gain) override {
-		auto lock = AudioMixer::Get().Lock();
-
-		_gain = gain;
+		_volume = static_cast<byte>(CLIP(gain, 0.0f, 1.0f) * Audio::Mixer::kMaxChannelVolume + 0.5f);
+		g_system->getMixer()->setChannelVolume(_handle, _volume);
 	}
 
 	void SetPan(float pan) override {
-		auto lock = AudioMixer::Get().Lock();
-
-		_pan = std::max(-1.0f, std::min(1.0f, pan));
+		_balance = static_cast<int8>(CLIP(pan, -1.0f, 1.0f) * 127.0f);
+		g_system->getMixer()->setChannelBalance(_handle, _balance);
 	}
 
 	bool IsLoop() const override {
@@ -149,141 +133,124 @@ public:
 	}
 
 	void SetLoop(bool loop) override {
-		auto lock = AudioMixer::Get().Lock();
+		Common::StackLock lock(_mutex);
 
 		_loop = loop;
 	}
 
 	int GetOffset() const override {
-		return static_cast<int>(_positionFrames * 1000 / AudioMixer::kSampleRate);
+		Common::StackLock lock(_mutex);
+
+		return static_cast<int>(_position * 1000 / getRate());
 	}
 
 	void SetOffset(int milliseconds) override {
-		auto lock = AudioMixer::Get().Lock();
-
-		_ended = false;
 		seekTo(milliseconds);
+
+		// (the channel of a sound that was over is gone)
+		if (_playing)
+			startChannel();
 	}
 
 	int GetDuration() const override {
-		return _duration;
+		return _source->getLength().msecs();
 	}
 
 	float GetSampleAverage() const override {
+		Common::StackLock lock(_mutex);
+
 		return _sampleAverage;
 	}
 
 private:
-	/** The next samples of the file; false at its end (a sound that loops starts again). */
-	bool refill() {
-		for (int attempt = 0; attempt < 2; attempt++) {
-			int16_t *target = (_step == 1.0) ? _buffer.data() : _raw.data();
-			int bytes = _source->FillBuffer(reinterpret_cast<char *>(target), _raw.size() * sizeof(int16_t));
+	/** Gives the sound a channel, unless it has one or is over. */
+	void startChannel() {
+		Audio::Mixer *mixer = g_system->getMixer();
 
-			if (bytes > 0) {
-				int frames = bytes / static_cast<int>(sizeof(int16_t) * _channels);
-
-				_bufferFrames = (_step == 1.0) ? frames : resample(frames);
-				_bufferPos = 0;
-
-				if (_bufferFrames > 0)
-					return true;
-				continue;
-			}
-
-			if (!_loop) {
-				_ended = true;
-				return false;
-			}
-
-			_source->Seek(0);
-			_positionFrames = 0;
-			_phase = 0.0;
-		}
-
-		// (a file with nothing in it that loops)
-		_ended = true;
-		return false;
-	}
-
-	/** Linear resampling of `frames` frames of _raw to the mixer's rate into _buffer; the frames made. (The position in the file
-	 *  and the last frame go on to the next block.) */
-	int resample(int frames) {
-		int made = 0;
-		double q = _phase;
-
-		while (q < frames) {
-			int i = static_cast<int>(q);
-			double fraction = q - i;
-
-			for (int c = 0; c < _channels; c++) {
-				double before = (i == 0) ? _last[c] : _raw[static_cast<size_t>(i - 1) * _channels + c];
-				double after = _raw[static_cast<size_t>(i) * _channels + c];
-
-				_buffer[static_cast<size_t>(made) * _channels + c] = static_cast<int16_t>(before + (after - before) * fraction);
-			}
-
-			made++;
-			q += _step;
-		}
-
-		_phase = q - frames;
-
-		for (int c = 0; c < _channels; c++)
-			_last[c] = _raw[static_cast<size_t>(frames - 1) * _channels + c];
-
-		return made;
+		if (!HasEnded() && !mixer->isSoundHandleActive(_handle))
+			mixer->playStream(_type, &_handle, this, -1, _volume, _balance, DisposeAfterUse::NO);
 	}
 
 	void seekTo(int milliseconds) {
-		_source->Seek(milliseconds);
-		_positionFrames = static_cast<long long>(milliseconds) * AudioMixer::kSampleRate / 1000;
-		_bufferFrames = 0;
-		_bufferPos = 0;
-		_phase = 0.0;
+		Common::StackLock lock(_mutex);
+
+		_ended = false;
+		_source->seek(MAX(milliseconds, 0));
+		_position = static_cast<int64>(MAX(milliseconds, 0)) * getRate() / 1000;
 	}
 
-	std::vector<char> _data;
-	soundengine::AudioDataSource *_source = nullptr;
-	std::vector<int16_t> _buffer;       // the samples at the mixer's rate
-	std::vector<int16_t> _raw;          // the samples of the file, when its rate is another
-	std::vector<int16_t> _last;
-	int _rate = 0;
-	double _step = 1.0;                 // the file's frames to a frame of the mixer
-	double _phase = 0.0;
-	int _bufferFrames = 0;
-	int _bufferPos = 0;
-	int _channels = 2;
-	int _duration = 0;
-	long long _positionFrames = 0;
-	bool _loop;
+	/** The average volume, of a sixtieth of a second at a time. */
+	void measure(const int16 *samples, int count) {
+		const int window = getRate() * (isStereo() ? 2 : 1) / 60;
+
+		for (int i = 0; i < count; i++) {
+			_sum += ABS<int>(samples[i]);
+
+			if (++_summed >= window) {
+				_sampleAverage = _sum / 32768.0f / _summed;
+				_sum = 0.0f;
+				_summed = 0;
+			}
+		}
+	}
+
+	Common::ScopedPtr<Audio::SeekableAudioStream> _source;
+	Common::Mutex _mutex;               // for what the mixer's thread uses too
+	Audio::SoundHandle _handle;
+	const Audio::Mixer::SoundType _type;
+	byte _volume = 0;                   // (silent until it is given a volume)
+	int8 _balance = 0;
 	bool _playing = false;
+	bool _loop;
 	bool _ended = false;
-	float _gain = 1.0f;
-	float _pan = 0.0f;
+	int64 _position = 0;                // frames
+	float _sum = 0.0f;
+	int _summed = 0;
 	float _sampleAverage = 0.0f;
 };
 
+Audio::Mixer::SoundType getMixerType(TSoundTypeEnum type) {
+	switch (type) {
+	case TSoundTypeEnum::kMusic:
+		return Audio::Mixer::kMusicSoundType;
+	case TSoundTypeEnum::kSpeech:
+		return Audio::Mixer::kSpeechSoundType;
+	default:
+		return Audio::Mixer::kSFXSoundType;
+	}
+}
+
 } // End of anonymous namespace
 
-TSoundStream *createFileSoundStream(const wxFileName &file, bool loop) {
+TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTypeEnum type) {
 	TFile input;
-	TMemoryBuffer buffer;
+	TMemoryBuffer data;
 
 	if (!TComposedFileManager::Open(input, file))
 		return nullptr;
 
-	input.ReadToBuf(buffer, 0);
+	input.ReadToBuf(data, 0);
 
-	const char *bytes = reinterpret_cast<const char *>(buffer.GetData());
-	TMixedSoundStream *stream = new TMixedSoundStream(std::vector<char>(bytes, bytes + buffer.GetLen()), loop);
+	// The first packet of an Ogg file begins with "OpusHead" or with 1 and "vorbis"
+	const uint32 kPacket = 0x1C;
 
-	if (!stream->IsOpen()) {
-		delete stream;
+	if (data.GetLen() <= kPacket || READ_BE_UINT32(data.GetData()) != MKTAG('O', 'g', 'g', 'S'))
+		return nullptr;
+
+	if (data.GetData()[kPacket] == 'O') {
+		// TODO: Opus needs a decoder in ScummVM
+		warning("Opus sounds are not supported yet");
 		return nullptr;
 	}
 
-	return stream;
+	byte *copy = static_cast<byte *>(malloc(data.GetLen()));
+
+	memcpy(copy, data.GetData(), data.GetLen());
+
+	Audio::SeekableAudioStream *source = Audio::makeVorbisStream(
+		new Common::MemoryReadStream(copy, data.GetLen(), DisposeAfterUse::YES), DisposeAfterUse::YES);
+
+	return source ? new TMixedSoundStream(source, loop, getMixerType(type)) : nullptr;
 }
 
 } // End of namespace Visionnaire

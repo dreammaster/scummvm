@@ -53,6 +53,7 @@ MODULE_OBJS = \
 	graphicslib/t_sprite_handle.o \
 	graphicslib/vector3d.o \
 	p2t/p2t.o \
+	soundengine/t_sound_streams.o \
 	stubs/wx_file_config.o \
 	stubs/wx_stub.o \
 	thirdparty/lua51.o \
@@ -64,6 +65,12 @@ MODULE_OBJS = \
 	utils/event.o \
 	utils/event_handler.o \
 	utils/tween.o \
+	v501/t_sound_base.o \
+	v501/t_sound_ffmpeg.o \
+	v501/t_sound_interface.o \
+	v503/t_sound_base.o \
+	v503/t_sound_ffmpeg.o \
+	v503/t_sound_interface.o \
 	vscommon/c_animation.o \
 	vscommon/c_font.o \
 	vscommon/font_manager.o \

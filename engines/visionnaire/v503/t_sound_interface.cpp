@@ -33,7 +33,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 // version of it is meant).
 static wxString musicName(const wxFileName &file) {
 	wxString name = file.GetFullPath();
-	int mark = name.Find(wxString(L"#"));
+	int mark = name.Find(wxString("#"));
 
 	if (mark != -1)
 		name = name.Mid(0, mark);
@@ -61,7 +61,7 @@ void TSoundInterface::Signal(const TSignalData &signal, TSignalData &result) {
 	switch (signal.type) {
 	case kSignalSoundIsPlaying:
 		result.type = kSignalSoundIsPlaying;
-		result.value = IsPlaying(wxFileName(signal.speechFile.ToStdWstring()));
+		result.value = IsPlaying(wxFileName(signal.speechFile.ToU32String()));
 		break;
 	case kSignalSoundFlag:
 		result.type = kSignalSoundFlag;
@@ -92,11 +92,11 @@ void TSoundInterface::Signal(const TSignalData &signal, TSignalData &result) {
 		break;
 	case kSignalSoundPlay:
 		// (Night of the Rabbit: the sound is played on the audio bus of the message, none here; no fade, no offset)
-		result.value = Play(wxFileName(signal.speechFile.ToStdWstring()), TVisObjRef(), signal.value, signal.value2, signal.value3 != 0,
+		result.value = Play(wxFileName(signal.speechFile.ToU32String()), TVisObjRef(), signal.value, signal.value2, signal.value3 != 0,
 		                    static_cast<TSoundTypeEnum>(signal.value4), 0, 0);
 		break;
 	case kSignalSoundStop:
-		Stop(wxFileName(signal.speechFile.ToStdWstring()));
+		Stop(wxFileName(signal.speechFile.ToU32String()));
 		break;
 	case kSignalSoundFade:
 		// (Night of the Rabbit: the engine goes on, and the answer is the one of the next message)
@@ -276,7 +276,7 @@ float TSoundInterface::GetSampleAvg(int /*id*/) const {
 	return 0.0f;
 }
 
-void TSoundInterface::PrintSounds(std::list<wxString> &/*lines*/) const {
+void TSoundInterface::PrintSounds(Std::list<wxString> &/*lines*/) const {
 }
 
 void TSoundInterface::Play(const wxFileName &/*file*/) {
