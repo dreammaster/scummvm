@@ -240,7 +240,7 @@ void TTDialogPart::OnInit(TVisionaireObject *object) {
 // The position (counted from 1) of each dialog part on the way up, as "n.", the outermost first, a space, and
 // the text of the part - when it is longer than 80 characters, its first 77 and "...".
 wxString TTDialogPart::GenerateName() const {
-	std::wstring name;
+	Common::U32String name;
 	TVisObjRef child(*this);
 	TVisObjRef parent = GetParent();
 
@@ -262,10 +262,7 @@ wxString TTDialogPart::GenerateName() const {
 				position++;
 
 				if (TVisObjRef(part) == child) {
-					wchar_t number[16];
-
-					swprintf(number, 16, L"%d.", position);
-					name = number + name;
+					name = Common::U32String(Common::String::format("%d.", position)) + name;
 					break;
 				}
 			}
@@ -274,15 +271,15 @@ wxString TTDialogPart::GenerateName() const {
 		parent = parent.GetParent();
 	}
 
-	name += L" ";
+	name += ' ';
 
 	TTText text(GetLink(kDialogPartText));
 
 	if (!text.IsEmpty()) {
-		std::wstring line = text.GetTextString().ToStdWstring();
+		Common::U32String line = text.GetTextString().ToU32String();
 
 		if (line.size() > 0x50)
-			line = line.substr(0, 0x4D) + L"...";
+			line = line.substr(0, 0x4D) + Common::U32String("...");
 
 		name += line;
 	}
@@ -305,7 +302,7 @@ void TTFont::OnCreate(TVisionaireObject *object) {
 	object->SetValue(kFontBorderSize, 2.0f, TSendEventEnum::kSendEvent);
 	object->SetValue(kFontShadow, true, TSendEventEnum::kSendEvent);
 	object->SetValue(kFontShadowOffset, wxPoint{1, 1}, TSendEventEnum::kSendEvent);
-	object->SetValue(kFontAlphabet, wxString(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), TSendEventEnum::kSendEvent);
+	object->SetValue(kFontAlphabet, wxString("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"), TSendEventEnum::kSendEvent);
 	object->SetValue(kFontLetterSpacing, -4, TSendEventEnum::kSendEvent);
 	object->SetValue(kVerticalLetterSpacing, 3, TSendEventEnum::kSendEvent);
 	object->SetValue(kFontSpaceWidth, 10, TSendEventEnum::kSendEvent);
@@ -458,8 +455,8 @@ void TTScriptVariable::OnInit(TVisionaireObject *object) {
 }
 
 void TTShader::OnCreate(TVisionaireObject *object) {
-	object->SetValue(kShaderFS, wxString(L"?"), TSendEventEnum::kNoEvent);
-	object->SetValue(kShaderVS, wxString(L"?"), TSendEventEnum::kNoEvent);
+	object->SetValue(kShaderFS, wxString("?"), TSendEventEnum::kNoEvent);
+	object->SetValue(kShaderVS, wxString("?"), TSendEventEnum::kNoEvent);
 }
 
 void TTShader::OnInit(TVisionaireObject *object) {

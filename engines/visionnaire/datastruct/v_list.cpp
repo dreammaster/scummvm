@@ -73,7 +73,11 @@ void TVList::push_back(const TVisObjRef &ref) {
 TVList::iterator TVList::insert(iterator position, TVisionaireObject *object) {
 	x_assert(object != nullptr, "obj != NULL", kSourceFile, 0x60);
 	object->GetReference();
-	return items.insert(position, object);
+
+	const size_t index = position - items.begin();
+
+	items.insert_at(index, object);
+	return items.begin() + index;
 }
 
 TVList::iterator TVList::insert(iterator position, const TVisObjRef &ref) {

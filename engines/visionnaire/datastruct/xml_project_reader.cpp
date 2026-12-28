@@ -21,9 +21,6 @@
 
 #include "visionnaire/datastruct/xml_project_reader.h"
 
-#include <cstring>
-#include <string>
-
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/utils/event_handler.h"
 #include "visionnaire/baselib/t_memory_buffer.h"
@@ -95,16 +92,16 @@ UserData::UserData(TVisionaire *visionaire_, bool saveGame_, int rootTag_, TLoad
 }
 
 // An error of the file: the prefix and the message (the arguments of the message follow the format).
-#define LOG_ERROR(format, ...) 	do { 		if (wxLog::loglevel >= 0) 			wxLog::logexpanded(format, L"Error reading project file. ", ##__VA_ARGS__); 	} while (0)
+#define LOG_ERROR(format, ...) 	do { 		if (wxLog::loglevel >= 0) 			wxLog::logexpanded(format, "Error reading project file. ", ##__VA_ARGS__); 	} while (0)
 
-static wxString utf(const std::string &text) {
+static wxString utf(const Common::String &text) {
 	wxString result;
 
 	toUTF(&result, text.c_str());
 	return result;
 }
 
-static int nameOf(const std::string &name) {
+static int nameOf(const Common::String &name) {
 	return TXMLNames::GetNrByUtf8Name(name.c_str());
 }
 
@@ -131,7 +128,7 @@ static void sendProgress(UserData *ud, int table) {
 
 // A value is put in the place `index` of a list that keeps its elements, or after them.
 template<typename T>
-static void putInList(std::vector<T> &list, int index, const T &value) {
+static void putInList(Std::vector<T> &list, int index, const T &value) {
 	if (index < (int)list.size())
 		list[index] = value;
 	else
@@ -142,7 +139,7 @@ static void putInList(std::vector<T> &list, int index, const T &value) {
 // False if the element is not the one expected (the load stops).
 static bool openRoot(XmlNode *node, int nr, UserData *ud) {
 	if (nr != ud->rootTag) {
-		LOG_ERROR(L"%lsExpected tag %ls but found %ls", TXMLNames::GetString(ud->rootTag).wc_str(), utf(node->name).wc_str());
+		LOG_ERROR("%sExpected tag %s but found %s", TXMLNames::GetString(ud->rootTag).mb_str().c_str(), utf(node->name).mb_str().c_str());
 		ud->error = true;
 		return false;
 	}
@@ -163,7 +160,7 @@ static bool openRoot(XmlNode *node, int nr, UserData *ud) {
 	}
 
 	if (version == -1) {
-		LOG_ERROR(L"%lsMissing file version.");
+		LOG_ERROR("%sMissing file version.");
 		x_assert(false, "false", kSourceFile, 0xD6);
 		ud->error = true;
 		return true;
@@ -202,7 +199,7 @@ static void openGame(XmlNode *node, int nr, UserData *ud) {
 	if (!ud->skip) {
 		if (!typeGroup) {
 			x_assert(false, "false", kSourceFile, 0x12F);
-			LOG_ERROR(L"%lsCould not find type group for game object.");
+			LOG_ERROR("%sCould not find type group for game object.");
 			ud->error = true;
 		} else {
 			int lastModified = -1;
@@ -276,7 +273,7 @@ static void openTable(XmlNode *node, int nr, UserData *ud) {
 
 	if (!visionaire->GetTable(table, &ud->table)) {
 		x_assert(false, "false", kSourceFile, 0x1A8);
-		LOG_ERROR(L"%lsFailed to get table %ls (identifier %d).", utf(node->name).wc_str(), table);
+		LOG_ERROR("%sFailed to get table %s (identifier %d).", utf(node->name).mb_str().c_str(), table);
 		ud->error = true;
 		return;
 	}
@@ -296,7 +293,7 @@ static void openTable(XmlNode *node, int nr, UserData *ud) {
 
 	if (ud->table->GetIdentifier() != tableId) {
 		x_assert(false, "false", kSourceFile, 0x1A0);
-		LOG_ERROR(L"%lsTable %ls has invalid identifier. Expected identifier %d but found %d.", ud->table->GetTableName().wc_str(),
+		LOG_ERROR("%sTable %s has invalid identifier. Expected identifier %d but found %d.", ud->table->GetTableName().mb_str().c_str(),
 		          ud->table->GetIdentifier(), tableId);
 		ud->error = true;
 		return;
@@ -308,7 +305,7 @@ static void openTable(XmlNode *node, int nr, UserData *ud) {
 	ud->typeGroup = ud->table->GetTypeGroup();
 	if (!ud->typeGroup) {
 		x_assert(false, "false", kSourceFile, 0x199);
-		LOG_ERROR(L"%lsCould not find type group for table %ls", ud->table->GetTableName().wc_str());
+		LOG_ERROR("%sCould not find type group for table %s", ud->table->GetTableName().mb_str().c_str());
 		ud->error = true;
 		return;
 	}
@@ -599,7 +596,7 @@ static void readPath(XmlNode *node, UserData *ud) {
 		if (nameOf(attribute->name) == kPath) {
 			wxString text = utf(attribute->value);
 
-			text.Replace(L"\\", L"/", true);
+			text.Replace("\\", "/", true);
 
 			TCharHolder path;
 
@@ -753,8 +750,8 @@ static void openSpriteItem(XmlNode *node, int nr, UserData *ud) {
 		ud->sprite->SetPosition(position, -1.0f);
 	} else if (nr != kCutting && nr != kTransparent) {
 		x_assert(false, "false", kSourceFile, 0x3F0);
-		LOG_ERROR(L"%lsFailed to read sprite. Expected tag %ls but found %ls.", TXMLNames::GetString(kPosition).wc_str(),
-		          utf(node->name).wc_str());
+		LOG_ERROR("%sFailed to read sprite. Expected tag %s but found %s.", TXMLNames::GetString(kPosition).mb_str().c_str(),
+		          utf(node->name).mb_str().c_str());
 		ud->error = true;
 	}
 }
@@ -773,7 +770,7 @@ static void closeField(UserData *ud) {
 
 	switch ((eTypeData)ud->fieldType) {
 	case eTypeData::kRectList: {
-		std::vector<wxRect> &target = GetRefVRect(data);
+		Std::vector<wxRect> &target = GetRefVRect(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -781,7 +778,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kSpriteList: {
-		std::vector<TSprite> &target = GetRefVSprite(data);
+		Std::vector<TSprite> &target = GetRefVSprite(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -793,7 +790,7 @@ static void closeField(UserData *ud) {
 		ud->sprite = nullptr;
 		break;
 	case eTypeData::kPointList: {
-		std::vector<wxPoint> &target = GetRefVPoint(data);
+		Std::vector<wxPoint> &target = GetRefVPoint(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -801,7 +798,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kStringList: {
-		std::vector<TCharHolder> &target = GetRefVString(data);
+		Std::vector<TCharHolder> &target = GetRefVString(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -809,7 +806,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kIntList: {
-		std::vector<int> &target = GetRefVInt(data);
+		Std::vector<int> &target = GetRefVInt(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -817,7 +814,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kPathList: {
-		std::vector<TCharHolder> &target = GetRefVPath(data);
+		Std::vector<TCharHolder> &target = GetRefVPath(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -825,7 +822,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kFloatList: {
-		std::vector<float> &target = GetRefVFloat(data);
+		Std::vector<float> &target = GetRefVFloat(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -833,7 +830,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kBoolList: {
-		std::vector<bool> &target = GetRefVBool(data);
+		Std::vector<bool> &target = GetRefVBool(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -841,7 +838,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kTextList: {
-		std::vector<TTextLanguage> &target = GetRefVText(data);
+		Std::vector<TTextLanguage> &target = GetRefVText(data);
 
 		target.reserve(ud->index);
 		for (int i = 0; i < ud->index; i++)
@@ -849,7 +846,7 @@ static void closeField(UserData *ud) {
 		break;
 	}
 	case eTypeData::kLinkList: {
-		std::vector<TLink> &target = GetRefLinks(data);
+		Std::vector<TLink> &target = GetRefLinks(data);
 
 		// (a savegame is loaded over the data: the links that are there are taken out of the table first)
 		if (ud->saveGame) {
@@ -928,7 +925,7 @@ void TXMLProjectReader::parseNodes(XmlNode *node, UserData *ud) {
 			break;
 		default:
 			x_assert(false, "false", kSourceFile, 0x3F9);
-			LOG_ERROR(L"%lsInvalid parser state.");
+			LOG_ERROR("%sInvalid parser state.");
 			ud->error = true;
 			break;
 		}
@@ -945,7 +942,7 @@ void TXMLProjectReader::parseNodes(XmlNode *node, UserData *ud) {
 					mapped = saveTagName(kSaveObjects, node->name.c_str());
 			}
 			if (mapped == -1) {
-				LOG_ERROR(L"%lsFound unknown tag: %ls.", utf(node->name).wc_str());
+				LOG_ERROR("%sFound unknown tag: %s.", utf(node->name).mb_str().c_str());
 				ud->error = true;
 				return;
 			}
@@ -988,8 +985,8 @@ void TXMLProjectReader::parseNodes(XmlNode *node, UserData *ud) {
 					ud->fieldTag = -1;
 			} else if (nr != kPosition && nr != kCutting) {
 				x_assert(false, "false", kSourceFile, 0x4FA);
-				LOG_ERROR(L"%lsFound invalid end tag. Excepted %ls (id: %d) or %ls (id: %d)", TXMLNames::GetString(ud->itemTag).wc_str(),
-				          ud->itemTag, TXMLNames::GetString(kPosition).wc_str(), kPosition);
+				LOG_ERROR("%sFound invalid end tag. Excepted %s (id: %d) or %s (id: %d)", TXMLNames::GetString(ud->itemTag).mb_str().c_str(),
+				          ud->itemTag, TXMLNames::GetString(kPosition).mb_str().c_str(), kPosition);
 				ud->error = true;
 			}
 			break;
@@ -1011,8 +1008,8 @@ void TXMLProjectReader::parseNodes(XmlNode *node, UserData *ud) {
 				int expected = ud->objectTag == -1 ? ud->tableTag : ud->objectTag;
 
 				x_assert(false, "false", kSourceFile, 0x439);
-				LOG_ERROR(L"%lsFound invalid end tag. Expected %ls (id: %d) but found %ls (id: %d)",
-				          TXMLNames::GetString(expected).wc_str(), expected, utf(node->name).wc_str(), nr);
+				LOG_ERROR("%sFound invalid end tag. Expected %s (id: %d) but found %s (id: %d)",
+				          TXMLNames::GetString(expected).mb_str().c_str(), expected, utf(node->name).mb_str().c_str(), nr);
 				ud->error = true;
 			}
 			break;
@@ -1025,13 +1022,12 @@ void TXMLProjectReader::parseNodes(XmlNode *node, UserData *ud) {
 // Clipboard text, read as a whole project with the root "VisionaireAdventure".
 bool TXMLProjectReader::ReadXMLDoc(const wxString &text) {
 	UserData ud(_visionaire, false, kVisionaireAdventure, TLoadingTypeEnum::kValue2, nullptr, nullptr, nullptr, -1);
-	std::string utf8(text.mb_str());
+	Common::String utf8(text.mb_str());
 	XmlDocument document;
+	XmlParseError error;
 
-	try {
-		document.Parse(utf8.c_str());
-	} catch (const XmlParseError &error) {
-		LOG_ERROR(L"%lsXML parse error: %s at %ld", error.what, (long)error.position);
+	if (!document.Parse(utf8.c_str(), error)) {
+		LOG_ERROR("%sXML parse error: %s at %ld", error.what, (long)error.position);
 		return false;
 	}
 
@@ -1085,7 +1081,7 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 			x_assert(bytesRead == 8, "bytesRead == 8", kSourceFile, 0x546);
 			if (bytesRead < 8) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Invalid chunk header");
+					wxLog::logexpanded("Invalid chunk header");
 				return false;
 			}
 
@@ -1097,24 +1093,24 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 				break;
 			if (storedSize > 0x200000) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Chunk too big");
+					wxLog::logexpanded("Chunk too big");
 				return false;
 			}
 
 			block.ClearMemory();
 			if (file.ReadToBuf(block, storedSize) != storedSize) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Could not read chunk");
+					wxLog::logexpanded("Could not read chunk");
 				return false;
 			}
 			if (file.IsContentEncrypted() && !block.Decrypt(password, nullptr, 0)) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Could not decrypt chunk");
+					wxLog::logexpanded("Could not decrypt chunk");
 				return false;
 			}
 			if (!block.Uncompress((long)uncompressedSize)) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Could not uncompress chunk");
+					wxLog::logexpanded("Could not uncompress chunk");
 				return false;
 			}
 			g_xmlBuffer.AppendData(block.GetData(), block.GetLen());
@@ -1124,13 +1120,13 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 		file.ReadToBuf(g_xmlBuffer, 0);
 		if (file.IsContentEncrypted() && !g_xmlBuffer.Decrypt(password, nullptr, 0)) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Could not decrypt file");
+				wxLog::logexpanded("Could not decrypt file");
 			return false;
 		}
 		// (a whole entry that is zlib compressed: the project of the build of 2009, flags 3, is that)
 		if (file.IsContentCompressed() && !g_xmlBuffer.Uncompress(file.GetUncompressedLength())) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Could not uncompress file");
+				wxLog::logexpanded("Could not uncompress file");
 			return false;
 		}
 		g_xmlBuffer.AppendByte(0);
@@ -1138,18 +1134,18 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 
 	const char *text = reinterpret_cast<const char *>(g_xmlBuffer.GetData());
 
-	try {
-		g_xmlDocument.Parse(text);
-	} catch (const XmlParseError &error) {
+	XmlParseError error;
+
+	if (!g_xmlDocument.Parse(text, error)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"XML parse error: %s at %ld", error.what, (long)error.position);
+			wxLog::logexpanded("XML parse error: %s at %ld", error.what, (long)error.position);
 		release();
 		return false;
 	}
 
 	if (!g_xmlDocument.GetFirstNode()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Empty XML document");
+			wxLog::logexpanded("Empty XML document");
 		release();
 		return false;
 	}

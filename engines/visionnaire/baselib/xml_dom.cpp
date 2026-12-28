@@ -21,14 +21,12 @@
 
 #include "visionnaire/baselib/xml_dom.h"
 
-#include <cstdint>
-#include <cstring>
-
 namespace Visionnaire {
 
 class XmlParser {
 public:
-	XmlParser(XmlDocument &document, const char *text) : _document(document), _begin(text), _text(text) {
+	XmlParser(XmlDocument &document, const char *text, XmlParseError &error) : _document(document), _begin(text),
+		_text(text), _error(error) {
 	}
 
 	void Parse();
@@ -37,9 +35,17 @@ private:
 	XmlDocument &_document;
 	const char *_begin;
 	const char *_text;
+	XmlParseError &_error;
 
-	[[noreturn]] void fail(const char *what) const {
-		throw XmlParseError{what, (size_t)(_text - _begin)};
+	// The first error stays; each caller stops when there is one
+	void fail(const char *what) {
+		if (!_error.what) {
+			_error.what = what;
+			_error.position = (size_t)(_text - _begin);
+		}
+	}
+	bool failed() const {
+		return _error.what != nullptr;
 	}
 	static bool isWhitespace(char c) {
 		return c == ' ' || c == '\n' || c == '\r' || c == '\t';
@@ -58,17 +64,17 @@ private:
 	XmlNode *parseNode(XmlNode *parent);
 	void parseContents(XmlNode *node);
 	void parseAttributes(XmlNode *node);
-	std::string parseValue(char quote);
-	static void appendUtf8(std::string &out, unsigned long code);
+	Common::String parseValue(char quote);
+	static void appendUtf8(Common::String &out, unsigned long code);
 	void skipUntil(const char *end);
 };
 
 XmlNode *XmlParser::newNode() {
-	_document._nodes.push_back(std::unique_ptr<XmlNode>(new XmlNode()));
+	_document._nodes.push_back(Common::SharedPtr<XmlNode>(new XmlNode()));
 	return _document._nodes.back().get();
 }
 
-void XmlParser::appendUtf8(std::string &out, unsigned long code) {
+void XmlParser::appendUtf8(Common::String &out, unsigned long code) {
 	if (code < 0x80) {
 		out += (char)code;
 	} else if (code < 0x800) {
@@ -91,14 +97,16 @@ void XmlParser::skipUntil(const char *end) {
 
 	while (*_text && strncmp(_text, end, length) != 0)
 		_text++;
-	if (!*_text)
+	if (!*_text) {
 		fail("unexpected end of data");
+		return;
+	}
 	_text += length;
 }
 
 // The value of an attribute up to the closing quote, with the character references replaced.
-std::string XmlParser::parseValue(char quote) {
-	std::string value;
+Common::String XmlParser::parseValue(char quote) {
+	Common::String value;
 
 	while (*_text && *_text != quote) {
 		if (*_text != '&') {
@@ -142,8 +150,10 @@ std::string XmlParser::parseValue(char quote) {
 					break;
 				code = code * (hex ? 16 : 10) + digit;
 			}
-			if (p == digits || *p != ';')
+			if (p == digits || *p != ';') {
 				fail("invalid numeric character entity");
+				return value;
+			}
 			appendUtf8(value, code);
 			_text = p + 1;
 		} else {
@@ -162,11 +172,11 @@ void XmlParser::parseAttributes(XmlNode *node) {
 
 		while (!isAttributeNameEnd(*_text))
 			_text++;
-		node->attributes.push_back(std::unique_ptr<XmlAttribute>(new XmlAttribute()));
+		node->attributes.push_back(Common::SharedPtr<XmlAttribute>(new XmlAttribute()));
 
 		XmlAttribute *attribute = node->attributes.back().get();
 
-		attribute->name.assign(start, _text - start);
+		attribute->name = Common::String(start, _text - start);
 		if (last)
 			last->next = attribute;
 		else
@@ -174,19 +184,27 @@ void XmlParser::parseAttributes(XmlNode *node) {
 		last = attribute;
 
 		skipWhitespace();
-		if (*_text != '=')
+		if (*_text != '=') {
 			fail("expected =");
+			return;
+		}
 		_text++;
 		skipWhitespace();
 
 		char quote = *_text;
 
-		if (quote != '\'' && quote != '"')
+		if (quote != '\'' && quote != '"') {
 			fail("expected ' or \"");
+			return;
+		}
 		_text++;
 		attribute->value = parseValue(quote);
-		if (*_text != quote)
+		if (failed())
+			return;
+		if (*_text != quote) {
 			fail("expected ' or \"");
+			return;
+		}
 		_text++;
 		skipWhitespace();
 	}
@@ -210,12 +228,14 @@ XmlNode *XmlParser::parseNode(XmlNode *parent) {
 			const char *start = _text;
 
 			skipUntil("]]>");
+			if (failed())
+				return nullptr;
 
 			XmlNode *data = newNode();
 
 			data->isData = true;
 			data->namePos = start - _begin;
-			data->value.assign(start, _text - 3 - start);
+			data->value = Common::String(start, _text - 3 - start);
 			return data;
 		}
 
@@ -224,8 +244,10 @@ XmlNode *XmlParser::parseNode(XmlNode *parent) {
 
 		_text++;
 		while (depth > 0) {
-			if (!*_text)
+			if (!*_text) {
 				fail("unexpected end of data");
+				return nullptr;
+			}
 			if (*_text == '[')
 				depth++;
 			else if (*_text == ']')
@@ -244,20 +266,26 @@ XmlNode *XmlParser::parseNode(XmlNode *parent) {
 	(void)parent;
 	while (!isNameEnd(*_text))
 		_text++;
-	if (_text == start)
+	if (_text == start) {
 		fail("expected element name");
-	node->name.assign(start, _text - start);
+		return node;
+	}
+	node->name = Common::String(start, _text - start);
 	node->namePos = start - _begin;
 
 	parseAttributes(node);
+	if (failed())
+		return node;
 
 	if (*_text == '>') {
 		_text++;
 		parseContents(node);
 	} else if (*_text == '/') {
 		_text++;
-		if (*_text != '>')
+		if (*_text != '>') {
 			fail("expected >");
+			return node;
+		}
 		_text++;
 	} else {
 		fail("expected >");
@@ -281,11 +309,15 @@ void XmlParser::parseContents(XmlNode *node) {
 
 				while (!isNameEnd(*_text))
 					_text++;
-				if (strlen(node->name.c_str()) != (size_t)(_text - start) || strncmp(node->name.c_str(), start, _text - start) != 0)
+				if (node->name.size() != (size_t)(_text - start) || strncmp(node->name.c_str(), start, _text - start) != 0) {
 					fail("invalid closing tag name");
+					return;
+				}
 				skipWhitespace();
-				if (*_text != '>')
+				if (*_text != '>') {
 					fail("expected >");
+					return;
+				}
 				_text++;
 				return;
 			}
@@ -294,6 +326,8 @@ void XmlParser::parseContents(XmlNode *node) {
 
 			XmlNode *child = parseNode(node);
 
+			if (failed())
+				return;
 			if (child) {
 				if (last)
 					last->next = child;
@@ -303,6 +337,7 @@ void XmlParser::parseContents(XmlNode *node) {
 			}
 		} else if (!*_text) {
 			fail("unexpected end of data");
+			return;
 		} else {
 			// text: a data node with no name (the leading white space is part of it)
 			const char *start = contentsStart;
@@ -314,7 +349,7 @@ void XmlParser::parseContents(XmlNode *node) {
 
 			data->isData = true;
 			data->namePos = start - _begin;
-			data->value.assign(start, _text - start);
+			data->value = Common::String(start, _text - start);
 			if (last)
 				last->next = data;
 			else
@@ -326,7 +361,7 @@ void XmlParser::parseContents(XmlNode *node) {
 
 void XmlParser::Parse() {
 	// (a byte order mark)
-	if ((uint8_t)_text[0] == 0xEF && (uint8_t)_text[1] == 0xBB && (uint8_t)_text[2] == 0xBF)
+	if ((uint8)_text[0] == 0xEF && (uint8)_text[1] == 0xBB && (uint8)_text[2] == 0xBF)
 		_text += 3;
 
 	XmlNode *last = nullptr;
@@ -335,12 +370,16 @@ void XmlParser::Parse() {
 		skipWhitespace();
 		if (!*_text)
 			break;
-		if (*_text != '<')
+		if (*_text != '<') {
 			fail("expected <");
+			return;
+		}
 		_text++;
 
 		XmlNode *node = parseNode(nullptr);
 
+		if (failed())
+			return;
 		if (node) {
 			if (last)
 				last->next = node;
@@ -351,16 +390,16 @@ void XmlParser::Parse() {
 	}
 }
 
-void XmlDocument::Parse(const char *text) {
+bool XmlDocument::Parse(const char *text, XmlParseError &error) {
 	Clear();
-	XmlParser parser(*this, text);
+	error = XmlParseError();
+	XmlParser(*this, text, error).Parse();
 
-	try {
-		parser.Parse();
-	} catch (...) {
-		Clear();
-		throw;
-	}
+	if (!error.what)
+		return true;
+
+	Clear();
+	return false;
 }
 
 void XmlDocument::Clear() {

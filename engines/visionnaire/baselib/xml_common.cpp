@@ -21,9 +21,6 @@
 
 #include "visionnaire/baselib/xml_common.h"
 
-#include <cstdlib>
-#include <string>
-
 #include "visionnaire/utils/diagnostics.h"
 
 namespace Visionnaire {
@@ -31,12 +28,12 @@ namespace Visionnaire {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/baselib/xmlCommon.cpp";
 
 int ConvertToInt(const char *begin, const char *end) {
-	std::string text(begin, end);
+	Common::String text(begin, end);
 	return (int)strtol(text.c_str(), nullptr, 10);
 }
 
 float ConvertToFloat(const char *begin, const char *end) {
-	std::string text(begin, end);
+	Common::String text(begin, end);
 	return (float)strtod(text.c_str(), nullptr);
 }
 
@@ -54,19 +51,19 @@ bool ConvertToBool(const char *begin, const char *end) {
 }
 
 wxString ConvertToString(const char *begin, const char *end) {
-	std::string text(begin, end);
+	Common::String text(begin, end);
 	wxString result;
 	toUTF(&result, text.c_str());
 	return result;
 }
 
 wxFileName ConvertToFileName(const char *begin, const char *end) {
-	std::string text(begin, end);
+	Common::String text(begin, end);
 	wxString name;
 	toUTF(&name, text.c_str());
-	name.Replace(L"\\", L"/", true);
+	name.Replace("\\", "/", true);
 
-	wxFileName result(name.ToStdWstring());
+	wxFileName result(name.ToU32String());
 	result.NormalizePath();
 	return result;
 }

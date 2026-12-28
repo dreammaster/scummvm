@@ -21,8 +21,7 @@
 
 #include "visionnaire/datastruct/visionaire.h"
 
-#include <algorithm>
-
+#include "visionnaire/baselib/sort.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/utils/event_handler.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
@@ -43,7 +42,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 
 bool TVisionaire::IsVisPlayerMode = false;
 int TVisionaire::ActiveInstances = 0;
-wxString TVisionaire::s_tableNameInvalid(L"<invalid table>");
+wxString TVisionaire::s_tableNameInvalid("<invalid table>");
 
 static int s_newGameId = 0;
 
@@ -62,6 +61,22 @@ static bool linkRefLess(const TLinkRef &a, const TLinkRef &b) {
 	if (a.from.getId() != b.from.getId())
 		return a.from.getId() < b.from.getId();
 	return a.field < b.field;
+}
+
+// The place of the first link that is not before `ref`.
+static Std::vector<TLinkRef>::iterator findLink(Std::vector<TLinkRef> &links, const TLinkRef &ref) {
+	size_t low = 0;
+	size_t high = links.size();
+
+	while (low < high) {
+		const size_t middle = (low + high) / 2;
+
+		if (linkRefLess(links[middle], ref))
+			low = middle + 1;
+		else
+			high = middle;
+	}
+	return links.begin() + low;
 }
 
 TVisionaire::TVisionaire(const TTypeGroup &gameTypeGroup, int version)
@@ -165,11 +180,13 @@ int TVisionaire::tableIndex(const TId &id) const {
 }
 
 void TVisionaire::CreateTables(int count) {
-	_tables.assign(count, nullptr);
+	_tables.clear();
+	_tables.resize(count, nullptr);
 	_tableList.clear();
 	for (TTableNamesEntry *names : _tableNames)
 		delete names;
-	_tableNames.assign(count, nullptr);
+	_tableNames.clear();
+	_tableNames.resize(count, nullptr);
 }
 
 bool TVisionaire::AddTable(int description, int identifier, const wxString &visName, const wxString &singular,
@@ -181,7 +198,7 @@ bool TVisionaire::AddTable(int description, int identifier, const wxString &visN
 	if (_tables[identifier]) {
 		x_assert(false, "false", kSourceFile, 0x508);
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"TVisionaire::AddTable: table %ls (id: %d) already exists", visName.c_str(),
+			wxLog::logexpanded("TVisionaire::AddTable: table %s (id: %d) already exists", visName.mb_str().c_str(),
 			                   identifier);
 		return false;
 	}
@@ -191,9 +208,9 @@ bool TVisionaire::AddTable(int description, int identifier, const wxString &visN
 	_tables[identifier] = table;
 	_tableList.push_back(table);
 
-	_visNameIds[visName.ToStdWstring()] = identifier;
-	_singularIds[singular.ToStdWstring()] = identifier;
-	_pluralIds[plural.ToStdWstring()] = identifier;
+	_visNameIds[visName.ToU32String()] = identifier;
+	_singularIds[singular.ToU32String()] = identifier;
+	_pluralIds[plural.ToU32String()] = identifier;
 
 	TTableNamesEntry *names = new TTableNamesEntry;
 	names->visName = visName;
@@ -226,7 +243,7 @@ const TTypeGroup *TVisionaire::GetTypeGroup(int identifier, int &description) co
 		return group;
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"TVisionaire::GetTypeGroup: no table %d", identifier);
+		wxLog::logexpanded("TVisionaire::GetTypeGroup: no table %d", identifier);
 	return group;
 }
 
@@ -238,7 +255,7 @@ void TVisionaire::CompleteTables() const {
 }
 
 const wxString &TVisionaire::GetVisTableName(int identifier, bool warn) const {
-	static const wxString game(L"Game");
+	static const wxString game("Game");
 
 	if (identifier == -1)
 		return game;
@@ -246,13 +263,13 @@ const wxString &TVisionaire::GetVisTableName(int identifier, bool warn) const {
 		return _tableNames[identifier]->visName;
 
 	if (warn && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TVisionaire::GetVisTableName: invalid table %d", identifier);
+		wxLog::logexpanded("TVisionaire::GetVisTableName: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
 	return s_tableNameInvalid;
 }
 
 const wxString &TVisionaire::GetTableNameSingular(int identifier, bool warn) const {
-	static const wxString game(L"Game");
+	static const wxString game("Game");
 
 	if (identifier == -1)
 		return game;
@@ -260,13 +277,13 @@ const wxString &TVisionaire::GetTableNameSingular(int identifier, bool warn) con
 		return _tableNames[identifier]->singular;
 
 	if (warn && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TVisionaire::GetTableNameSingular: invalid table %d", identifier);
+		wxLog::logexpanded("TVisionaire::GetTableNameSingular: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
 	return s_tableNameInvalid;
 }
 
 const wxString &TVisionaire::GetTableNamePlural(int identifier, bool warn) const {
-	static const wxString game(L"Game");
+	static const wxString game("Game");
 
 	if (identifier == -1)
 		return game;
@@ -274,21 +291,21 @@ const wxString &TVisionaire::GetTableNamePlural(int identifier, bool warn) const
 		return _tableNames[identifier]->plural;
 
 	if (warn && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TVisionaire::GetTableNamePlural: invalid table %d", identifier);
+		wxLog::logexpanded("TVisionaire::GetTableNamePlural: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
 	return s_tableNameInvalid;
 }
 
-static int lookupTableName(const std::map<std::wstring, int> &ids, const wxString &name, bool warn) {
-	if (name.Cmp(wxString(L"Game")) == 0)
+static int lookupTableName(const Std::unordered_map<Common::U32String, int> &ids, const wxString &name, bool warn) {
+	if (name.Cmp(wxString("Game")) == 0)
 		return -1;
 
-	auto it = ids.find(name.ToStdWstring());
+	auto it = ids.find(name.ToU32String());
 	if (it != ids.end())
-		return it->second;
+		return it->_value;
 
 	if (warn && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TVisionaire: no table named %ls", name.c_str());
+		wxLog::logexpanded("TVisionaire: no table named %s", name.mb_str().c_str());
 	return -2;
 }
 
@@ -311,7 +328,7 @@ int TVisionaire::GetTableIdentifierByDescription(int description, bool warn) con
 	}
 
 	if (warn && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TVisionaire: no table with description %d", description);
+		wxLog::logexpanded("TVisionaire: no table with description %d", description);
 	return -2;
 }
 
@@ -419,7 +436,7 @@ TVisObjRef TVisionaire::CopyObject(const TVisObjRef &source, TVisObjRef &parent,
 TVisObjRef TVisionaire::CreateActiveObject(int table, const TVisObjRef &source) {
 	if (table < 0 || table >= (int)_tables.size() || !_tables[table])
 		return TVisObjRef();
-	const std::uint8_t *id = source.GetId();
+	const uint8 *id = source.GetId();
 	return TVisObjRef(_tables[table]->CreateActiveObject(TId(PackVisId(id), id[3])));
 }
 
@@ -444,7 +461,7 @@ void TVisionaire::ResetActiveData(eVisionaireTable table) {
 }
 
 bool TVisionaire::RemoveObjectWithoutChildren(TVisObjRef &object) {
-	std::uint8_t const *idBytes = object.GetId();
+	uint8 const *idBytes = object.GetId();
 	int index = (signed char)idBytes[3];
 	if (index >= 0 && index < (int)_tables.size() && _tables[index] && object.GetObjectPointer())
 		return _tables[index]->RemoveObject(object.GetObjectPointer());
@@ -472,7 +489,7 @@ bool TVisionaire::RemoveObjectByParent(TVisionaireObject *object) {
 				if (child)
 					RemoveObject(child);
 			} else if (type->GetType() == eTypeData::kLinkList) {
-				std::vector<TLink> links = GetRefLinks(object->GetValue(field, eTypeData::kLinkList));
+				Std::vector<TLink> links = GetRefLinks(object->GetValue(field, eTypeData::kLinkList));
 				for (const TLink &link : links) {
 					if (!link.IsParentLink() || isEmptyId(link.GetId()))
 						continue;
@@ -542,7 +559,7 @@ bool TVisionaire::ChangeOrder(const TVisObjRef &object, TMoveOrderEnum move) {
 	if (object.IsEmpty() || object.GetParent().IsEmpty())
 		return false;
 
-	const std::uint8_t *id = object.GetId();
+	const uint8 *id = object.GetId();
 	int index = (signed char)id[3];
 	if (index < 0 || index >= (int)_tables.size() || !_tables[index]) {
 		x_assert(false, "false", kSourceFile, 0x1EA);
@@ -640,7 +657,7 @@ void TVisionaire::AddLink(const TId &from, const TId &to, int field, bool sorted
 		return;
 	}
 
-	auto position = std::lower_bound(_links.begin(), _links.end(), ref, linkRefLess);
+	Std::vector<TLinkRef>::iterator position = findLink(_links, ref);
 	if (position != _links.end() && !linkRefLess(ref, *position)) {
 		x_assert(false, "false", kSourceFile, 0x5AD);
 		return;
@@ -658,7 +675,7 @@ bool TVisionaire::RemoveLink(const TId &from, const TId &to, int field) {
 	ref.to = to;
 	ref.field = field;
 
-	auto position = std::lower_bound(_links.begin(), _links.end(), ref, linkRefLess);
+	Std::vector<TLinkRef>::iterator position = findLink(_links, ref);
 	if (position == _links.end() || linkRefLess(ref, *position)) {
 		x_assert(false, "false", kSourceFile, 0x5EC);
 		return false;
@@ -676,7 +693,7 @@ void TVisionaire::AddParentLink(const TId &parent, const TId &child, int field) 
 }
 
 // Every entry whose target is `id`.
-void TVisionaire::GetObjectsLinkedTo(const TId &id, std::vector<TLinkRef> &out) const {
+void TVisionaire::GetObjectsLinkedTo(const TId &id, Std::vector<TLinkRef> &out) const {
 	for (const TLinkRef &ref : _links) {
 		if (ref.to == id)
 			out.push_back(ref);
@@ -698,7 +715,7 @@ void TVisionaire::SetupParents() {
 }
 
 void TVisionaire::SortLinks() {
-	std::sort(_links.begin(), _links.end(), linkRefLess);
+	stableSort(_links.begin(), _links.end(), linkRefLess);
 }
 
 void TVisionaire::BeginPaste() {
@@ -808,7 +825,7 @@ static bool ScrambledSorting(TTable *first, TTable *second) {
 // The tables are put in the scrambled order and every type group scrambles its fields (with the description of
 // its table as the seed). Used when the data are written as XML.
 void TVisionaire::SetScrambled() {
-	std::sort(_tableList.begin(), _tableList.end(), ScrambledSorting);
+	stableSort(_tableList.begin(), _tableList.end(), ScrambledSorting);
 
 	for (TTable *table : _tables) {
 		if (table && table->GetTypeGroup())
@@ -974,7 +991,7 @@ bool TVisionaire::Load(const wxFileName &file, const wxString &extra, eSaveGame 
 	if (ved.IsBinary()) {
 		if (!BinaryLoad(ved, type, slot, outFlag, handler)) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Failed to load ved file %ls", file.GetName().c_str());
+				wxLog::logexpanded("Failed to load ved file %s", file.GetName().mb_str().c_str());
 			return false;
 		}
 	} else {
@@ -982,24 +999,24 @@ bool TVisionaire::Load(const wxFileName &file, const wxString &extra, eSaveGame 
 
 		if (!reader.ReadXMLDoc(ved, extra, xmlRoot, type, outFlag, slot, handler, (int)_tableList.size())) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Failed to load ved file %ls", file.GetName().c_str());
+				wxLog::logexpanded("Failed to load ved file %s", file.GetName().mb_str().c_str());
 			return false;
 		}
 	}
 
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(L"Serialization finished. Needed time: %ld ms", timer.GetTime());
+		wxLog::logexpanded("Serialization finished. Needed time: %ld ms", timer.GetTime());
 	timer.SetTime();
 
 	if (loadType != 0) {
 		SetupParents();
 		if (wxLog::loglevel > 1)
-			wxLog::logexpanded(L"SetupParents finished. Needed time: %ld ms", timer.GetTime());
+			wxLog::logexpanded("SetupParents finished. Needed time: %ld ms", timer.GetTime());
 		timer.SetTime();
 
 		SortLinks();
 		if (wxLog::loglevel > 1)
-			wxLog::logexpanded(L"SortLinks finished. Needed time: %ld ms", timer.GetTime());
+			wxLog::logexpanded("SortLinks finished. Needed time: %ld ms", timer.GetTime());
 		timer.SetTime();
 	}
 

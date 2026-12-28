@@ -19,11 +19,9 @@
  *
  */
 
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vstables/records.h"
-
-#include <cstdlib>
-#include <ctime>
 
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/datastruct/visionaire_object.h"
@@ -36,9 +34,9 @@
 namespace Visionnaire {
 
 // The names a new action gets by where it hangs.
-wxString TTAction::strAction(L"Action");
-wxString TTAction::strRightClickAction(L"Action");
-wxString TTAction::strStartAction(L"Action");
+wxString TTAction::strAction("Action");
+wxString TTAction::strRightClickAction("Action");
+wxString TTAction::strStartAction("Action");
 
 void TTAction::OnCreate(TVisionaireObject *object) {
 	TVisionaireObject *parent = object->GetParent();
@@ -116,11 +114,11 @@ void TTGame::OnCreate(TVisionaireObject *object) {
 	object->SetValue(kGameDisableInteractionDuringAnim, 0, TSendEventEnum::kNoEvent);
 	object->SetValue(kGameAutoHideInterfacesInMenu, true, TSendEventEnum::kNoEvent);
 
-	static const wchar_t *const kInterfaceClassNames[] = {
-		L"MainInterface", L"Inventory", L"SecondaryInterface", L"OptionsInterface", L"Miscellaneous"
+	static const char *const kInterfaceClassNames[] = {
+		"MainInterface", "Inventory", "SecondaryInterface", "OptionsInterface", "Miscellaneous"
 	};
 
-	for (const wchar_t *name : kInterfaceClassNames) {
+	for (const char *name : kInterfaceClassNames) {
 		TVisObjRef interfaceClass = visionaire->CreateObject(31, game, kGameInterfaceClasses);
 
 		interfaceClass.SetValue(kInterfaceClassName, wxString(name), TSendEventEnum::kSendEvent);
@@ -136,9 +134,7 @@ void TTGame::OnCreate(TVisionaireObject *object) {
 	object->SetValue(kGameExecuteCalledActionImmediately, true, TSendEventEnum::kNoEvent);
 
 	// the id of the game is a random number
-	std::srand(static_cast<unsigned int>(std::time(nullptr)));
-
-	int identifier = std::rand();
+	int identifier = g_engine->getRandomNumber(0x7FFFFFFE);
 
 	object->SetValue(kGameId, CONVTOSTR(identifier), TSendEventEnum::kNoEvent);
 
@@ -176,9 +172,9 @@ void TTOutfit::OnCreate(TVisionaireObject *object) {
 
 	static const struct {
 		int direction;
-		const wchar_t *name;
+		const char *name;
 	} kDirections[] = {
-		{270, L"front"}, {90, L"back"}, {180, L"left"}, {0, L"right"}
+		{270, "front"}, {90, "back"}, {180, "left"}, {0, "right"}
 	};
 	static const int kLists[] = {kOutfitWalkAnimations, kOutfitStandingAnimations};
 
@@ -221,9 +217,9 @@ void TTParticles::OnCreate(TVisionaireObject *object) {
 	if (g_engineVersion < EngineVersion::k503)
 		return;
 
-	const std::vector<float> zeros(100, 0.0f);
-	const std::vector<float> ones(100, 1.0f);
-	std::vector<int> controls(100, 0);
+	const Std::vector<float> zeros(100, 0.0f);
+	const Std::vector<float> ones(100, 1.0f);
+	Std::vector<int> controls(100, 0);
 
 	controls[0] = 1;
 	controls[99] = 1;

@@ -28,11 +28,16 @@
 namespace Visionnaire {
 
 class TComposedFile;
+class TFile;
 class TMemoryBuffer;
+class TTable;
+class TVisionaireGame;
 class wxString;
 
 class Console : public GUI::Debugger {
 private:
+	TVisionaireGame *_project = nullptr;
+
 	/** Lists the archives of the game. */
 	bool Cmd_archives(int argc, const char **argv);
 	/** Lists the files in an archive. */
@@ -41,8 +46,20 @@ private:
 	bool Cmd_extract(int argc, const char **argv);
 	/** Shows a picture of an archive on the screen. */
 	bool Cmd_picture(int argc, const char **argv);
+	/** Loads the project of the game and lists its tables. */
+	bool Cmd_project(int argc, const char **argv);
+	/** Lists the objects of a table of the project. */
+	bool Cmd_objects(int argc, const char **argv);
+	/** Shows the fields of an object of the project. */
+	bool Cmd_object(int argc, const char **argv);
+
+	bool loadProject();
+	/** The table with the number or name `text`, null if there is none. */
+	TTable *findTable(const char *text);
 
 	bool openArchive(TComposedFile &archive, const char *path);
+	/** Opens a file of an archive, in its volume if the game has them. */
+	bool openEntry(TFile &file, TComposedFile &archive, int index, const wxString &name);
 	/** Reads a file of an archive, decrypted and unpacked. */
 	bool readEntry(TComposedFile &archive, int index, const wxString &name, TMemoryBuffer &data);
 

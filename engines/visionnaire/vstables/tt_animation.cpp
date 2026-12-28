@@ -21,8 +21,6 @@
 
 #include "visionnaire/vstables/records.h"
 
-#include <vector>
-
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/datastruct/t_sprite.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -41,7 +39,7 @@ bool TTAnimation::IsBonesAnimation(const TVisObjRef &animation) {
 	TVisObjRef parent = animation.GetParent();
 
 	if (parent.GetId()[3] == 0x11) {
-		std::vector<TCharHolder> paths;
+		Std::vector<TCharHolder> paths;
 
 		parent.GetPaths(kOutfitModelFiles, paths);
 		return !paths.empty();
@@ -53,7 +51,7 @@ bool TTAnimation::IsBonesAnimation(const TVisObjRef &animation) {
 
 // Sets or clears the mirrored flag of every sprite of the animation's sprite list.
 void TTAnimation::SetMirrored(bool mirrored) {
-	std::vector<TSprite> sprites;
+	Std::vector<TSprite> sprites;
 
 	GetSprites(kAnimationSprites, sprites);
 	for (TSprite &sprite : sprites)

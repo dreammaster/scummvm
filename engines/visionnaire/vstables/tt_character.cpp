@@ -21,9 +21,6 @@
 
 #include "visionnaire/vstables/records.h"
 
-#include <cstdlib>
-#include <cstring>
-
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -31,7 +28,7 @@
 namespace Visionnaire {
 
 static bool sameId(const TVisObjRef &ref, const TVisionaireObject *object) {
-	return std::memcmp(ref.GetId(), object->GetId(), 4) == 0;
+	return memcmp(ref.GetId(), object->GetId(), 4) == 0;
 }
 
 // Adds an item to the inventory (false if the character already has it).
@@ -65,7 +62,7 @@ bool TTCharacter::AddItem(const TVisObjRef &item, bool scrollIntoView) {
 		if (itemButtons == 0)
 			continue;
 
-		int step = std::abs(interfaceRef.GetInt(kInterfaceScrollStepSize));
+		int step = abs(interfaceRef.GetInt(kInterfaceScrollStepSize));
 		int scroll = interfaceRef.GetInt(kInterfaceItemsScrollPosition);
 
 		if (step != 0 && itemButtons + scroll < (int)items.size()) {
@@ -88,7 +85,7 @@ void TTCharacter::AddItems(const TVList &newItems) {
 		bool found = false;
 
 		for (TVisionaireObject *existing : items) {
-			if (std::memcmp(item->GetId(), existing->GetId(), 4) == 0) {
+			if (memcmp(item->GetId(), existing->GetId(), 4) == 0) {
 				found = true;
 				break;
 			}

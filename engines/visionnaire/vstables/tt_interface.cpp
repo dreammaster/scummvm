@@ -21,8 +21,6 @@
 
 #include "visionnaire/vstables/records.h"
 
-#include <cstring>
-
 #include "visionnaire/vstables/tt_button.h"
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/datastruct/visionaire_object.h"
@@ -39,7 +37,7 @@ void TTInterface::SetNextCommand() {
 	GetLinks(kInterfaceButtons, TypeOrder::kValue1, buttons);
 
 	TVList::iterator current = buttons.begin();
-	while (current != buttons.end() && std::memcmp(active.GetId(), (*current)->GetId(), 4) != 0)
+	while (current != buttons.end() && memcmp(active.GetId(), (*current)->GetId(), 4) != 0)
 		++current;
 	if (current == buttons.end())
 		return;
@@ -55,7 +53,7 @@ void TTInterface::SetNextCommand() {
 	if (next == buttons.end()) {
 		// wrap around: from the first button up to the active one
 		for (next = buttons.begin(); next != buttons.end(); ++next) {
-			if (std::memcmp(active.GetId(), (*next)->GetId(), 4) == 0)
+			if (memcmp(active.GetId(), (*next)->GetId(), 4) == 0)
 				break;
 
 			TTButton button((TVisObjRef(*next)));
@@ -65,7 +63,7 @@ void TTInterface::SetNextCommand() {
 		}
 	}
 
-	if (next == buttons.end() || std::memcmp(active.GetId(), (*next)->GetId(), 4) == 0)
+	if (next == buttons.end() || memcmp(active.GetId(), (*next)->GetId(), 4) == 0)
 		return;
 
 	SetLink(kInterfaceActiveCommand, TVisObjRef(*next), true);

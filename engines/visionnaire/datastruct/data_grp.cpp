@@ -21,8 +21,7 @@
 
 #include "visionnaire/datastruct/data_grp.h"
 
-#include <algorithm>
-
+#include "visionnaire/baselib/sort.h"
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/baselib/xml_writer.h"
 #include "visionnaire/datastruct/visionaire.h"
@@ -107,7 +106,7 @@ void TDataGroup::NotifyEvent(int field, TEventEnum event, TId *linked) {
 		object = visionaire()->GetObjectById(*linked);
 
 	// A handler may unregister itself while it's being called.
-	std::vector<TEventHandlerAndField *> handlers(_handlers);
+	Std::vector<TEventHandlerAndField *> handlers(_handlers);
 	for (TEventHandlerAndField *handler : handlers) {
 		if (handler->event == event)
 			handler->handler->OnEvent(event, field, object);
@@ -151,12 +150,12 @@ void *TDataGroup::GetValue(int field, eTypeData type) const {
 			return value;
 
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"TDataGroup::GetValue: empty field");
+			wxLog::logexpanded("TDataGroup::GetValue: empty field");
 		return nullptr;
 	}
 
 	if (wxLog::loglevel > 0)
-		wxLog::logexpanded(L"TDataGroup::GetValue: Cannot find field in object: %ls", TXMLNames::GetString(field).c_str());
+		wxLog::logexpanded("TDataGroup::GetValue: Cannot find field in object: %s", TXMLNames::GetString(field).mb_str().c_str());
 	return nullptr;
 }
 
@@ -169,7 +168,7 @@ bool TDataGroup::SetValue(int field, const void *value, eTypeData type, TSendEve
 		if (!stringOrPath) {
 			// (not in the original, which refuses without a word: this tells which field a script or a fix set as the wrong type)
 			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"TDataGroup::SetValue: the field %ls is of another type", TXMLNames::GetString(field).c_str());
+				wxLog::logexpanded("TDataGroup::SetValue: the field %s is of another type", TXMLNames::GetString(field).mb_str().c_str());
 			return false;
 		}
 	}
@@ -221,7 +220,7 @@ bool TDataGroup::removeLinkOf(int field, const TId &id, bool notify) {
 			NotifyEvent(field, TEventEnum::kChanged, &oldId);
 		removed = true;
 	} else if (type == eTypeData::kLinkList) {
-		std::vector<TLink> &links = GetRefLinks(GetData(_typeGroup->GetTypeData(field)));
+		Std::vector<TLink> &links = GetRefLinks(GetData(_typeGroup->GetTypeData(field)));
 
 		for (auto it = links.begin(); it != links.end(); ++it) {
 			if (!(it->GetId() == id))
@@ -253,7 +252,7 @@ bool TDataGroup::removeLinkOf(int field, const TId &id, bool notify) {
 // The flag isn't read. A parent link with an empty id can't be removed through RemoveLink(); the original would
 // loop forever on it, this drops it directly.
 void TDataGroup::ClearLinks(int field, bool /*notify*/) {
-	std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
+	Std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
 	markModified();
 
 	while (!links.empty()) {
@@ -297,7 +296,7 @@ void TDataGroup::ValidateAndAdaptLinks() {
 			}
 			link.SetId(mapped);
 		} else if (type->GetType() == eTypeData::kLinkList) {
-			std::vector<TLink> &links = GetRefLinks(GetData(*type));
+			Std::vector<TLink> &links = GetRefLinks(GetData(*type));
 
 			for (auto it = links.begin(); it != links.end();) {
 				TId mapped = visionaire()->GetMappedId(it->GetId());
@@ -359,7 +358,7 @@ unsigned long TDataGroup::GetSizeMemory(bool deep) const {
 }
 
 bool TDataGroup::ForEachCall(eActivity activity, void *a, void *b) {
-	const std::vector<TTypeData *> &needed = _typeGroup->GetNeededTypes();
+	const Std::vector<TTypeData *> &needed = _typeGroup->GetNeededTypes();
 
 	switch (activity) {
 	case eActivity::kSerializeParams: {
@@ -381,7 +380,7 @@ bool TDataGroup::ForEachCall(eActivity activity, void *a, void *b) {
 				continue;
 
 			if (wxLog::loglevel > 1)
-				wxLog::logexpanded(L"Problem reading from field %ls", TXMLNames::GetString(type->GetDescription()).c_str());
+				wxLog::logexpanded("Problem reading from field %s", TXMLNames::GetString(type->GetDescription()).mb_str().c_str());
 			x_assert(false, "false", kSourceFile, 0x1A5);
 			return false;
 		}
@@ -415,8 +414,8 @@ bool TDataGroup::ForEachCall(eActivity activity, void *a, void *b) {
 				if (GetRefLink(mine).IsParentLink() || GetRefLink(theirs).IsParentLink())
 					continue;
 			} else if (type->GetType() == eTypeData::kLinkList) {
-				const std::vector<TLink> &links = GetRefLinks(mine);
-				const std::vector<TLink> &otherLinks = GetRefLinks(theirs);
+				const Std::vector<TLink> &links = GetRefLinks(mine);
+				const Std::vector<TLink> &otherLinks = GetRefLinks(theirs);
 				if ((!links.empty() && links.front().IsParentLink()) ||
 				    (!otherLinks.empty() && otherLinks.front().IsParentLink()))
 					continue;
@@ -496,7 +495,7 @@ bool TDataGroup::SetLink(int field, const TId &id, bool parent, bool notify) {
 			return false;
 		}
 
-		std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
+		Std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
 		markModified();
 		links.push_back(newLink);
 		if (!parent)
@@ -540,12 +539,12 @@ bool TDataGroup::SetLinkAnyObject(int field, bool notify) {
 	return true;
 }
 
-void TDataGroup::CopyContent(const TDataGroup &source, bool copyParents, std::vector<int> *skip) {
+void TDataGroup::CopyContent(const TDataGroup &source, bool copyParents, Std::vector<int> *skip) {
 	_name = source._name;
 
 	for (const TTypeData *type : _typeGroup->GetTypes()) {
 		int field = type->GetDescription();
-		if (skip && std::find(skip->begin(), skip->end(), field) != skip->end())
+		if (skip && Common::find(skip->begin(), skip->end(), field) != skip->end())
 			continue;
 
 		void *dest = GetData(*type);
@@ -624,8 +623,8 @@ void TDataGroup::CopyContent(const TDataGroup &source, bool copyParents, std::ve
 			break;
 		}
 		case eTypeData::kLinkList: {
-			std::vector<TLink> &destLinks = GetRefLinks(dest);
-			std::vector<TLink> links = GetRefLinks(from);
+			Std::vector<TLink> &destLinks = GetRefLinks(dest);
+			Std::vector<TLink> links = GetRefLinks(from);
 
 			// The first entry says whether the list is of parent links.
 			if (!copyParents && !links.empty() && links.front().IsParentLink())
@@ -657,7 +656,7 @@ void TDataGroup::CopyContent(const TDataGroup &source, bool copyParents, std::ve
 }
 
 bool TDataGroup::GetList(int field, TVList &out) const {
-	const std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
+	const Std::vector<TLink> &links = GetRefLinks(GetValue(field, eTypeData::kLinkList));
 
 	out.clear();
 	for (const TLink &link : links) {
@@ -666,9 +665,7 @@ bool TDataGroup::GetList(int field, TVList &out) const {
 			out.push_back(object);
 	}
 
-	std::sort(out.begin(), out.end(), [](const TVisionaireObject *a, const TVisionaireObject *b) {
-		return cmpOrder(a, b);
-	});
+	stableSort(out.begin(), out.end(), cmpOrder);
 	return true;
 }
 

@@ -118,12 +118,12 @@ int TVisObjRef::GetParentField() const {
 	return _object ? _object->GetParentField() : -1;
 }
 
-const std::uint8_t *TVisObjRef::GetId() const {
+const uint8 *TVisObjRef::GetId() const {
 	static const TId emptyId(-1, -1);
 
 	if (_object)
 		return _object->GetId();
-	return reinterpret_cast<const std::uint8_t *>(&emptyId);
+	return reinterpret_cast<const uint8 *>(&emptyId);
 }
 
 long TVisObjRef::GetOrder() const {
@@ -225,57 +225,57 @@ void TVisObjRef::GetLinks(int fieldId, TypeOrder order, TVList &outLinks) const 
 		_object->GetLinks(fieldId, order, outLinks);
 }
 
-void TVisObjRef::GetPoints(int fieldId, std::vector<wxPoint> &outPoints) const {
+void TVisObjRef::GetPoints(int fieldId, Std::vector<wxPoint> &outPoints) const {
 	if (_object)
 		_object->GetPoints(fieldId, outPoints);
 }
 
-void TVisObjRef::GetRects(int fieldId, std::vector<wxRect> &outRects) const {
+void TVisObjRef::GetRects(int fieldId, Std::vector<wxRect> &outRects) const {
 	if (_object)
 		_object->GetRects(fieldId, outRects);
 }
 
-void TVisObjRef::GetSprites(int fieldId, std::vector<TSprite> &outSprites) const {
+void TVisObjRef::GetSprites(int fieldId, Std::vector<TSprite> &outSprites) const {
 	if (_object)
 		_object->GetSprites(fieldId, outSprites);
 }
 
-void TVisObjRef::GetStrings(int fieldId, std::vector<TCharHolder> &outStrings) const {
+void TVisObjRef::GetStrings(int fieldId, Std::vector<TCharHolder> &outStrings) const {
 	if (_object)
 		_object->GetStrings(fieldId, outStrings);
 }
 
-void TVisObjRef::GetPaths(int fieldId, std::vector<TCharHolder> **outPaths) const {
+void TVisObjRef::GetPaths(int fieldId, Std::vector<TCharHolder> **outPaths) const {
 	if (_object)
 		_object->GetPaths(fieldId, outPaths);
 }
 
-void TVisObjRef::GetPaths(int fieldId, std::vector<TCharHolder> &outPaths) const {
+void TVisObjRef::GetPaths(int fieldId, Std::vector<TCharHolder> &outPaths) const {
 	if (_object)
 		_object->GetPaths(fieldId, outPaths);
 }
 
-void TVisObjRef::GetInts(int fieldId, std::vector<int> &outInts) const {
+void TVisObjRef::GetInts(int fieldId, Std::vector<int> &outInts) const {
 	if (_object)
 		_object->GetInts(fieldId, outInts);
 }
 
-void TVisObjRef::GetBools(int fieldId, std::vector<bool> &outBools) const {
+void TVisObjRef::GetBools(int fieldId, Std::vector<bool> &outBools) const {
 	if (_object)
 		_object->GetBools(fieldId, outBools);
 }
 
-void TVisObjRef::GetFloats(int fieldId, std::vector<float> &outFloats) const {
+void TVisObjRef::GetFloats(int fieldId, Std::vector<float> &outFloats) const {
 	if (_object)
 		_object->GetFloats(fieldId, outFloats);
 }
 
-void TVisObjRef::GetTexts(int fieldId, std::vector<TTextLanguage> **outTexts) const {
+void TVisObjRef::GetTexts(int fieldId, Std::vector<TTextLanguage> **outTexts) const {
 	if (_object)
 		_object->GetTexts(fieldId, outTexts);
 }
 
-void TVisObjRef::GetTextsCopy(int fieldId, std::vector<TTextLanguage> &outTexts) const {
+void TVisObjRef::GetTextsCopy(int fieldId, Std::vector<TTextLanguage> &outTexts) const {
 	if (_object)
 		_object->GetTextsCopy(fieldId, outTexts);
 }
@@ -343,47 +343,47 @@ void TVisObjRef::SetValue(int fieldId, const TVList &value, bool notify) {
 		_object->SetValue(fieldId, value, notify);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<wxRect> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<wxRect> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<TSprite> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<TSprite> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<wxPoint> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<wxPoint> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<TCharHolder> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<TCharHolder> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetPathList(int fieldId, const std::vector<TCharHolder> &value, TSendEventEnum event) {
+void TVisObjRef::SetPathList(int fieldId, const Std::vector<TCharHolder> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetPathList(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<int> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<int> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<bool> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<bool> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<float> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<float> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
 
-void TVisObjRef::SetValue(int fieldId, const std::vector<TTextLanguage> &value, TSendEventEnum event) {
+void TVisObjRef::SetValue(int fieldId, const Std::vector<TTextLanguage> &value, TSendEventEnum event) {
 	if (_object)
 		_object->SetValue(fieldId, value, event);
 }
@@ -410,13 +410,13 @@ void TVisObjRef::ClearLink(int fieldId, bool notify) {
 		_object->ClearLink(fieldId, notify);
 }
 
-void TVisObjRef::GetObjectsLinkedTo(TVList &out, std::vector<int> &fields) const {
+void TVisObjRef::GetObjectsLinkedTo(TVList &out, Std::vector<int> &fields) const {
 	if (_object)
 		_object->GetObjectsLinkedTo(out, fields);
 }
 
-bool TVisObjRef::ContainsLinkTo(const TVisObjRef &other, std::vector<int> &fields, std::vector<bool> &isList,
-                                std::vector<bool> &isParent) {
+bool TVisObjRef::ContainsLinkTo(const TVisObjRef &other, Std::vector<int> &fields, Std::vector<bool> &isList,
+                                Std::vector<bool> &isParent) {
 	return _object && other._object && _object->ContainsLinkTo(*other._object, fields, isList, isParent);
 }
 
@@ -424,7 +424,7 @@ unsigned long TVisObjRef::GetSizeMemory(bool deep, bool unused) const {
 	return _object ? _object->GetSizeMemory(deep, unused) : 0;
 }
 
-void TVisObjRef::CopyContent(const TVisObjRef &source, bool copyParents, std::vector<int> *skip) {
+void TVisObjRef::CopyContent(const TVisObjRef &source, bool copyParents, Std::vector<int> *skip) {
 	if (_object)
 		_object->CopyContent(source._object, copyParents, skip);
 }

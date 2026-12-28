@@ -50,14 +50,14 @@ struct XmlNode {
 };
 
 struct XmlParseError {
-	const char *what;
-	size_t position;
+	const char *what = nullptr;
+	size_t position = 0;
 };
 
 class XmlDocument {
 public:
-	/** Parses the NUL terminated text; replaces the document. Throws XmlParseError. */
-	void Parse(const char *text);
+	/** Parses the NUL terminated text; replaces the document. False and the error if it is not well-formed. */
+	bool Parse(const char *text, XmlParseError &error);
 	/** The first element of the document (null if it has none). */
 	XmlNode *GetFirstNode() const {
 		return _firstNode;

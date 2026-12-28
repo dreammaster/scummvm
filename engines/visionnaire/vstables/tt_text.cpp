@@ -64,7 +64,7 @@ void TTText::SetSpeechLanguage(const TVisObjRef &language) {
 static const TTextLanguage &findLanguage(const TTText &text, int languageId) {
 	static TTextLanguage empty;
 
-	std::vector<TTextLanguage> *texts = nullptr;
+	Std::vector<TTextLanguage> *texts = nullptr;
 	text.GetTexts(kTextTextLanguages, &texts);
 
 	for (const TTextLanguage &entry : *texts) {
@@ -102,7 +102,7 @@ TTextLanguage &TTText::GetTextLanguageOrCreate(int languageId) {
 		return empty;
 	}
 
-	std::vector<TTextLanguage> *texts = nullptr;
+	Std::vector<TTextLanguage> *texts = nullptr;
 	GetTexts(kTextTextLanguages, &texts);
 
 	for (TTextLanguage &entry : *texts) {
@@ -125,21 +125,21 @@ void TTText::GetTextProperties(wxString &text, wxFileName &audioFile) const {
 
 	text = wxString(entry.text);
 	if (s_speechLanguageId != -1)
-		audioFile = wxFileName(GetTextLanguage(s_speechLanguageId).audioFile);
+		audioFile = GetTextLanguage(s_speechLanguageId).audioFile;
 	else
-		audioFile = wxFileName(entry.audioFile);
+		audioFile = entry.audioFile;
 }
 
 bool TTText::ReplaceValues(wxString &text, TVisionaire *visionaire) {
-	std::wstring string = text.ToStdWstring();
+	Common::U32String string = text.ToU32String();
 
 	for (;;) {
-		size_t begin = string.find(L"<v");
-		if (begin == std::wstring::npos)
+		size_t begin = string.find(Common::U32String("<v"));
+		if (begin == Common::U32String::npos)
 			break;
 
-		size_t end = string.find(L">", begin);
-		if (end == std::wstring::npos) {
+		size_t end = string.find('>', begin);
+		if (end == Common::U32String::npos) {
 			text = wxString(string);
 			return false;
 		}
@@ -147,11 +147,11 @@ bool TTText::ReplaceValues(wxString &text, TVisionaire *visionaire) {
 		// <v=name> or <vi=name> (an integer), <vs=name> (a string)
 		bool isInteger = true;
 		size_t nameStart;
-		if (string.size() > begin + 2 && string[begin + 2] == L'=') {
+		if (string.size() > begin + 2 && string[begin + 2] == '=') {
 			nameStart = begin + 3;
-		} else if (string.size() - begin > 5 && string[begin + 3] == L'=' &&
-		           (string[begin + 2] == L'i' || string[begin + 2] == L's')) {
-			isInteger = string[begin + 2] == L'i';
+		} else if (string.size() - begin > 5 && string[begin + 3] == '=' &&
+		           (string[begin + 2] == 'i' || string[begin + 2] == 's')) {
+			isInteger = string[begin + 2] == 'i';
 			nameStart = begin + 4;
 		} else {
 			text = wxString(string);
@@ -160,14 +160,14 @@ bool TTText::ReplaceValues(wxString &text, TVisionaire *visionaire) {
 
 		wxString name(string.substr(nameStart, end - nameStart));
 		TVisObjRef value;
-		std::wstring replacement;
+		Common::U32String replacement;
 
 		if (!visionaire->GetObjectByName(name, 0x14, value))
-			replacement = L"'?'";
+			replacement = "'?'";
 		else if (isInteger)
-			replacement = CONVTOSTR(value.GetInt(kValueInt)).ToStdWstring();
+			replacement = CONVTOSTR(value.GetInt(kValueInt)).ToU32String();
 		else
-			replacement = value.GetStr(kValueString).ToStdWstring();
+			replacement = value.GetStr(kValueString).ToU32String();
 
 		string.replace(begin, end - begin + 1, replacement);
 	}

@@ -21,12 +21,6 @@
 
 #include "visionnaire/baselib/t_xml_names.h"
 
-#include <cstdlib>
-#include <cstring>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 #include "visionnaire/baselib/xml_common.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vstables/xml_names_data.h"
@@ -36,9 +30,9 @@ namespace Visionnaire {
 namespace {
 bool g_xmlNamesScrambled = false;
 bool g_xmlNamesInternInitialized = false;
-std::vector<wxString> g_xmlNames;
-std::vector<const char *> g_xmlNamesUtf8;
-std::unordered_map<std::string, int> g_xmlNamesMap;
+Std::vector<wxString> g_xmlNames;
+Std::vector<const char *> g_xmlNamesUtf8;
+Common::HashMap<Common::String, int> g_xmlNamesMap;
 }
 
 bool TXMLNames::IsScrambled() {
@@ -71,9 +65,9 @@ const char *TXMLNames::GetStringUtf8(int id) {
 }
 
 int TXMLNames::GetNr(const wxString &name) {
-	std::string narrow((const char *)name.mb_str());
+	Common::String narrow((const char *)name.mb_str());
 	auto it = g_xmlNamesMap.find(narrow);
-	return (it == g_xmlNamesMap.end()) ? -1 : it->second;
+	return (it == g_xmlNamesMap.end()) ? -1 : it->_value;
 }
 
 int TXMLNames::GetNrByUtf8Name(const char *name) {
@@ -89,19 +83,19 @@ int TXMLNames::GetNrByUtf8Name(const char *name) {
 	}
 
 	auto it = g_xmlNamesMap.find(name);
-	return (it == g_xmlNamesMap.end()) ? -1 : it->second;
+	return (it == g_xmlNamesMap.end()) ? -1 : it->_value;
 }
 
 // The third argument is never read.
 bool TXMLNames::AddXMLName(const wxString &name, int id, bool /*readable*/) {
 	if (id - 1 != (int)g_xmlNames.size()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"AddXMLName failed: %ls", name.c_str());
+			wxLog::logexpanded("AddXMLName failed: %s", name.mb_str().c_str());
 		return false;
 	}
 
 	g_xmlNames.push_back(name);
-	const char *narrow = strdup((const char *)name.mb_str());
+	const char *narrow = scumm_strdup(name.mb_str());
 	g_xmlNamesUtf8.push_back(narrow);
 	g_xmlNamesMap[narrow] = id;
 	return true;

@@ -21,8 +21,6 @@
 
 #include "visionnaire/vstables/visionaire_game.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include "visionnaire/vstables/visionaire_game_upgrade.h"
 
 #include "visionnaire/utils/event_handler.h"
@@ -54,54 +52,54 @@ TVisionaireGame::TVisionaireGame() : TVisionaire(TTGame::GetTypeGroup(), current
 	// (engine 5.3: 44 tables, Night of the Rabbit: 42, Deponia 1: 39; the savegames of an engine hold its tables)
 	CreateTables(g_engineVersion >= EngineVersion::k53 ? 0x2C : (g_engineVersion >= EngineVersion::k503 ? 0x2A : 0x27));
 
-	AddTable(351, 21, L"eLoadings", L"Loading", L"Loadings", TTLoading::GetTypeGroup(), -1, true);
-	AddTable(105, 0, L"eCharacters", L"Character", L"Characters", TTCharacter::GetTypeGroup(), -1, false);
-	AddTable(102, 1, L"eInterfaces", L"Interface", L"Interfaces", TTInterface::GetTypeGroup(), -1, false);
-	AddTable(106, 2, L"eButtons", L"Button", L"Buttons", TTButton::GetTypeGroup(), -1, false);
-	AddTable(103, 3, L"eFonts", L"Font", L"Fonts", TTFont::GetTypeGroup(), -1, false);
-	AddTable(101, 4, L"eScenes", L"Scene", L"Scenes", TTScene::GetTypeGroup(), -1, false);
-	AddTable(104, 5, L"ePoints", L"Point", L"Points", TTPoint::GetTypeGroup(), -1, false);
-	AddTable(107, 6, L"eObjects", L"Object", L"Objects", TTObject::GetTypeGroup(), -1, false);
-	AddTable(108, 7, L"eActions", L"Action", L"Actions", TTAction::GetTypeGroup(), -1, false);
-	AddTable(109, 8, L"eActionParts", L"ActionPart", L"ActionParts", TTActionPart::GetTypeGroup(), -1, false);
-	AddTable(110, 9, L"eAnimations", L"Animation", L"Animations", TTAnimation::GetTypeGroup(), -1, false);
-	AddTable(111, 10, L"eConditions", L"Condition", L"Conditions", TTCondition::GetTypeGroup(), -1, false);
-	AddTable(112, 11, L"eDialogs", L"Dialog", L"Dialogs", TTDialog::GetTypeGroup(), -1, false);
-	AddTable(113, 12, L"eDialogParts", L"DialogPart", L"DialogParts", TTDialogPart::GetTypeGroup(), -1, false);
-	AddTable(114, 13, L"eSprites", L"Sprite", L"Sprites", TTSprite::GetTypeGroup(), -1, false);
-	AddTable(115, 14, L"eTexts", L"Text", L"Texts", TTText::GetTypeGroup(), -1, false);
-	AddTable(225, 15, L"eCursors", L"Cursor", L"Cursors", TTCursor::GetTypeGroup(), -1, false);
-	AddTable(262, 16, L"eCommentSets", L"CommentSet", L"CommentSets", TTCommentSet::GetTypeGroup(), -1, false);
-	AddTable(265, 17, L"eOutfits", L"Outfit", L"Outfits", TTOutfit::GetTypeGroup(), -1, false);
-	AddTable(260, 18, L"eLanguages", L"Language", L"Languages", TTLanguage::GetTypeGroup(), -1, true);
-	AddTable(254, 19, L"eTextLanguages", L"TextLanguage", L"TextLanguages", TTTextLanguage::GetTypeGroup(), -1, false);
-	AddTable(326, 20, L"eValues", L"Value", L"Values", TTValue::GetTypeGroup(), -1, false);
-	AddTable(390, 22, L"eParticles", L"Particle", L"Particles", TTParticles::GetTypeGroup(), -1, false);
-	AddTable(449, 23, L"eParticleContainers", L"ParticleContainer", L"ParticleContainers", TTParticleContainer::GetTypeGroup(), -1, false);
-	AddTable(532, 24, L"eActiveTexts", L"ActiveText", L"ActiveTexts", TSText::GetTypeGroup(), 624, false);
-	AddTable(534, 25, L"eActiveActions", L"ActiveAction", L"ActiveActions", TSAction::GetTypeGroup(), 625, false);
-	AddTable(536, 26, L"eActiveAnimations", L"ActiveAnimation", L"ActiveAnimations", TSAnimation::GetTypeGroup(), 626, false);
-	AddTable(557, 27, L"eCommentSetEntries", L"CommentSetEntry", L"CommentSetEntries", TTCommentSetEntry::GetTypeGroup(), -1, false);
-	AddTable(569, 28, L"eAnimationFrames", L"AnimationFrame", L"AnimationFrames", TTAnimationFrame::GetTypeGroup(), -1, false);
-	AddTable(636, 29, L"eWaySystems", L"WaySystem", L"WaySystems", TTWaySystem::GetTypeGroup(), -1, false);
-	AddTable(649, 30, L"eScripts", L"Script", L"Scripts", TTScript::GetTypeGroup(), -1, false);
-	AddTable(657, 31, L"eInterfaceClasses", L"InterfaceClass", L"InterfaceClasses", TTInterfaceClass::GetTypeGroup(), -1, false);
-	AddTable(672, 32, L"eActionAreas", L"ActionArea", L"ActionAreas", TTActionArea::GetTypeGroup(), -1, false);
-	AddTable(676, 33, L"eAreaActions", L"AreaAction", L"AreaActions", TTAreaAction::GetTypeGroup(), -1, false);
-	AddTable(692, 34, L"eScriptVariables", L"ScriptVariable", L"ScriptVariables", TTScriptVariable::GetTypeGroup(), -1, false);
-	AddTable(704, 35, L"eModels", L"Model", L"Models", TTModel::GetTypeGroup(), -1, false);
-	AddTable(816, 36, L"eShaders", L"Shader", L"Shaders", TTShader::GetTypeGroup(), -1, false);
-	AddTable(828, 37, L"eAudioBusses", L"AudioBus", L"AudioBusses", TTAudioBus::GetTypeGroup(), -1, false);
-	AddTable(833, 38, L"eEvents", L"Event", L"Events", TTEvent::GetTypeGroup(), -1, false);
+	AddTable(351, 21, "eLoadings", "Loading", "Loadings", TTLoading::GetTypeGroup(), -1, true);
+	AddTable(105, 0, "eCharacters", "Character", "Characters", TTCharacter::GetTypeGroup(), -1, false);
+	AddTable(102, 1, "eInterfaces", "Interface", "Interfaces", TTInterface::GetTypeGroup(), -1, false);
+	AddTable(106, 2, "eButtons", "Button", "Buttons", TTButton::GetTypeGroup(), -1, false);
+	AddTable(103, 3, "eFonts", "Font", "Fonts", TTFont::GetTypeGroup(), -1, false);
+	AddTable(101, 4, "eScenes", "Scene", "Scenes", TTScene::GetTypeGroup(), -1, false);
+	AddTable(104, 5, "ePoints", "Point", "Points", TTPoint::GetTypeGroup(), -1, false);
+	AddTable(107, 6, "eObjects", "Object", "Objects", TTObject::GetTypeGroup(), -1, false);
+	AddTable(108, 7, "eActions", "Action", "Actions", TTAction::GetTypeGroup(), -1, false);
+	AddTable(109, 8, "eActionParts", "ActionPart", "ActionParts", TTActionPart::GetTypeGroup(), -1, false);
+	AddTable(110, 9, "eAnimations", "Animation", "Animations", TTAnimation::GetTypeGroup(), -1, false);
+	AddTable(111, 10, "eConditions", "Condition", "Conditions", TTCondition::GetTypeGroup(), -1, false);
+	AddTable(112, 11, "eDialogs", "Dialog", "Dialogs", TTDialog::GetTypeGroup(), -1, false);
+	AddTable(113, 12, "eDialogParts", "DialogPart", "DialogParts", TTDialogPart::GetTypeGroup(), -1, false);
+	AddTable(114, 13, "eSprites", "Sprite", "Sprites", TTSprite::GetTypeGroup(), -1, false);
+	AddTable(115, 14, "eTexts", "Text", "Texts", TTText::GetTypeGroup(), -1, false);
+	AddTable(225, 15, "eCursors", "Cursor", "Cursors", TTCursor::GetTypeGroup(), -1, false);
+	AddTable(262, 16, "eCommentSets", "CommentSet", "CommentSets", TTCommentSet::GetTypeGroup(), -1, false);
+	AddTable(265, 17, "eOutfits", "Outfit", "Outfits", TTOutfit::GetTypeGroup(), -1, false);
+	AddTable(260, 18, "eLanguages", "Language", "Languages", TTLanguage::GetTypeGroup(), -1, true);
+	AddTable(254, 19, "eTextLanguages", "TextLanguage", "TextLanguages", TTTextLanguage::GetTypeGroup(), -1, false);
+	AddTable(326, 20, "eValues", "Value", "Values", TTValue::GetTypeGroup(), -1, false);
+	AddTable(390, 22, "eParticles", "Particle", "Particles", TTParticles::GetTypeGroup(), -1, false);
+	AddTable(449, 23, "eParticleContainers", "ParticleContainer", "ParticleContainers", TTParticleContainer::GetTypeGroup(), -1, false);
+	AddTable(532, 24, "eActiveTexts", "ActiveText", "ActiveTexts", TSText::GetTypeGroup(), 624, false);
+	AddTable(534, 25, "eActiveActions", "ActiveAction", "ActiveActions", TSAction::GetTypeGroup(), 625, false);
+	AddTable(536, 26, "eActiveAnimations", "ActiveAnimation", "ActiveAnimations", TSAnimation::GetTypeGroup(), 626, false);
+	AddTable(557, 27, "eCommentSetEntries", "CommentSetEntry", "CommentSetEntries", TTCommentSetEntry::GetTypeGroup(), -1, false);
+	AddTable(569, 28, "eAnimationFrames", "AnimationFrame", "AnimationFrames", TTAnimationFrame::GetTypeGroup(), -1, false);
+	AddTable(636, 29, "eWaySystems", "WaySystem", "WaySystems", TTWaySystem::GetTypeGroup(), -1, false);
+	AddTable(649, 30, "eScripts", "Script", "Scripts", TTScript::GetTypeGroup(), -1, false);
+	AddTable(657, 31, "eInterfaceClasses", "InterfaceClass", "InterfaceClasses", TTInterfaceClass::GetTypeGroup(), -1, false);
+	AddTable(672, 32, "eActionAreas", "ActionArea", "ActionAreas", TTActionArea::GetTypeGroup(), -1, false);
+	AddTable(676, 33, "eAreaActions", "AreaAction", "AreaActions", TTAreaAction::GetTypeGroup(), -1, false);
+	AddTable(692, 34, "eScriptVariables", "ScriptVariable", "ScriptVariables", TTScriptVariable::GetTypeGroup(), -1, false);
+	AddTable(704, 35, "eModels", "Model", "Models", TTModel::GetTypeGroup(), -1, false);
+	AddTable(816, 36, "eShaders", "Shader", "Shaders", TTShader::GetTypeGroup(), -1, false);
+	AddTable(828, 37, "eAudioBusses", "AudioBus", "AudioBusses", TTAudioBus::GetTypeGroup(), -1, false);
+	AddTable(833, 38, "eEvents", "Event", "Events", TTEvent::GetTypeGroup(), -1, false);
 	if (g_engineVersion >= EngineVersion::k503) {
-		AddTable(858, 39, L"ePlugins", L"Plugin", L"Plugins", TTPlugin::GetTypeGroup(), -1, false);
-		AddTable(868, 40, L"eBlockContainers", L"BlockContainer", L"BlockContainers", TTBlockContainer::GetTypeGroup(), -1, false);
-		AddTable(871, 41, L"eBlocks", L"Block", L"Blocks", TTBlock::GetTypeGroup(), -1, false);
+		AddTable(858, 39, "ePlugins", "Plugin", "Plugins", TTPlugin::GetTypeGroup(), -1, false);
+		AddTable(868, 40, "eBlockContainers", "BlockContainer", "BlockContainers", TTBlockContainer::GetTypeGroup(), -1, false);
+		AddTable(871, 41, "eBlocks", "Block", "Blocks", TTBlock::GetTypeGroup(), -1, false);
 	}
 
 	if (g_engineVersion >= EngineVersion::k53) {
-		AddTable(893, 42, L"eCurves", L"Curve", L"Curves", TTCurve::GetTypeGroup(), -1, false);
-		AddTable(897, 43, L"eComponents", L"Component", L"Components", TTComponent::GetTypeGroup(), -1, false);
+		AddTable(893, 42, "eCurves", "Curve", "Curves", TTCurve::GetTypeGroup(), -1, false);
+		AddTable(897, 43, "eComponents", "Component", "Components", TTComponent::GetTypeGroup(), -1, false);
 	}
 
 	CompleteTables();
@@ -226,7 +224,7 @@ bool TVisionaireGame::LoadDataGame(const wxFileName &file, const wxString &extra
 	path.SetFullName(file.GetFullName());
 
 	if (handler)
-		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString(L"ProgressLoad")));
+		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString("ProgressLoad")));
 
 	int version = 0;
 
@@ -238,7 +236,7 @@ bool TVisionaireGame::LoadDataGame(const wxFileName &file, const wxString &extra
 	}
 
 	if (handler)
-		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString(L"ProgressUpdateVersion")));
+		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString("ProgressUpdateVersion")));
 
 	if (!UpdateVersion(version, type == TLoadingTypeEnum::kValue2)) {
 		x_assert(false, "false", kSourceFile, 0x4B7);
@@ -246,7 +244,7 @@ bool TVisionaireGame::LoadDataGame(const wxFileName &file, const wxString &extra
 	}
 
 	if (handler)
-		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString(L"ProgressLoadFinalizing")));
+		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString("ProgressLoadFinalizing")));
 
 	// (Weekend's engine compares with 0xCD)
 	if (version != (g_engineVersion >= EngineVersion::k53 ? 0xCD : currentProjectVersion())) {
@@ -345,7 +343,7 @@ bool TVisionaireGame::UpdateVersion(int version, bool allAtOnce) {
 
 	if (version <= 0x62) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"only games in Version >= 99 are supported... (please convert your game from 2.x to 3.0 with the converter tool)");
+			wxLog::logexpanded("only games in Version >= 99 are supported... (please convert your game from 2.x to 3.0 with the converter tool)");
 		return false;
 	}
 
@@ -402,7 +400,7 @@ bool TVisionaireGame::UpdateVersion(int version, bool allAtOnce) {
 
 		if (!mirror.IsEmpty()) {
 			if (animation == mirror && wxLog::loglevel > 0)
-				wxLog::logexpanded(L"The animation '%ls' (id: %d) mirrors itself.", animation.GetNameWithParents(3).c_str(),
+				wxLog::logexpanded("The animation '%s' (id: %d) mirrors itself.", animation.GetNameWithParents(3).mb_str().c_str(),
 				                   animation.GetObjectPointer()->GetId24());
 
 			int direction = animation.GetInt(kAnimationDirection);
@@ -431,7 +429,7 @@ bool TVisionaireGame::UpdateVersion(int version, bool allAtOnce) {
 	// a game with scenes needs its first character
 	if (GetListSize(4) != 0 && game.GetLink(kGameFirstCharacter).IsEmpty()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"The game must have one character activated as first character in the game settings");
+			wxLog::logexpanded("The game must have one character activated as first character in the game settings");
 		return false;
 	}
 

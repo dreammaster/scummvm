@@ -21,9 +21,6 @@
 
 #include "visionnaire/baselib/t_field_value.h"
 
-#include <clocale>
-#include <cstdio>
-
 namespace Visionnaire {
 
 TFieldValue::TFieldValue(bool value) : _bool(value), _kind(kBool) {
@@ -45,7 +42,7 @@ TFieldValue::TFieldValue(const wxFileName &value) : _kind(kPath) {
 
 TFieldValue::TFieldValue(const wxFileName &value, const wxFileName &base) : _path(value), _kind(kPath) {
 	if (base.IsOk() && value.IsOk()) {
-		wxFileName baseDir(base.GetFullPath().ToStdWstring());
+		wxFileName baseDir(base.GetFullPath().ToU32String());
 		baseDir.NormalizePath();
 		_path.MakeRelativeTo(baseDir);
 	}
@@ -55,19 +52,12 @@ wxString TFieldValue::ToString() const {
 	wxString result;
 
 	switch (_kind) {
-	case kInt: {
-		wchar_t buffer[32];
-		swprintf(buffer, 32, L"%ld", _int);
-		return wxString(buffer);
-	}
+	case kInt:
+		return wxString(Common::String::format("%ld", _int));
 	case kBool:
-		return wxString(_bool ? L"T" : L"F");
-	case kFloat: {
-		setlocale(LC_NUMERIC, "C");
-		wchar_t buffer[64];
-		swprintf(buffer, 64, L"%f", (double)_float);
-		return wxString(buffer);
-	}
+		return wxString(_bool ? "T" : "F");
+	case kFloat:
+		return wxString(Common::String::format("%f", (double)_float));
 	case kString:
 		result = _string;
 		break;
@@ -80,11 +70,11 @@ wxString TFieldValue::ToString() const {
 
 	// The replacement order matters: '&' first, so the entities added by the
 	// later passes aren't escaped again.
-	result.Replace(L"&", L"&amp;", true);
-	result.Replace(L"<", L"&lt;", true);
-	result.Replace(L">", L"&gt;", true);
-	result.Replace(L"\"", L"&quot;", true);
-	result.Replace(L"'", L"&apos;", true);
+	result.Replace("&", "&amp;", true);
+	result.Replace("<", "&lt;", true);
+	result.Replace(">", "&gt;", true);
+	result.Replace("\"", "&quot;", true);
+	result.Replace("'", "&apos;", true);
 	return result;
 }
 

@@ -198,7 +198,7 @@ const TTypeData &TTypeGroup::GetTypeData(int description) const {
 
 	x_assert(false, "false", kSourceFile, 0x13A);
 	if (wxLog::loglevel > 0)
-		wxLog::logexpanded(L"T");
+		wxLog::logexpanded("T");
 	return noType;
 }
 
@@ -222,7 +222,7 @@ eTypeData TTypeGroup::GetType(int description, bool logMissing) const {
 
 	if (logMissing) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"T");
+			wxLog::logexpanded("T");
 		x_assert(false, "false", kSourceFile, 0x15E);
 	}
 	return static_cast<eTypeData>(-1);

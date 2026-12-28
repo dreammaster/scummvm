@@ -21,10 +21,6 @@
 
 #include "visionnaire/baselib/xml_writer.h"
 
-#include <cstdio>
-#include <cstring>
-#include <string>
-
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -72,19 +68,16 @@ void TXMLWriter::StartTagS(const char *name) {
 
 // ` name="value"`
 void TXMLWriter::AddAttribute(int name, int value) {
-	_buffer << ' ' << TXMLNames::GetStringUtf8(name) << '=' << '"' << std::to_string(value).c_str() << '"';
+	_buffer << ' ' << TXMLNames::GetStringUtf8(name) << '=' << '"' << Common::String::format("%d", value).c_str() << '"';
 }
 
 // The unsigned twin of the above.
 void TXMLWriter::AddAttribute(int name, unsigned int value) {
-	_buffer << ' ' << TXMLNames::GetStringUtf8(name) << '=' << '"' << std::to_string(value).c_str() << '"';
+	_buffer << ' ' << TXMLNames::GetStringUtf8(name) << '=' << '"' << Common::String::format("%u", value).c_str() << '"';
 }
 
-// Printed with "%f" in whatever the C locale currently is.
 void TXMLWriter::AddAttribute(int name, float value) {
-	char text[64];
-	snprintf(text, sizeof(text), "%f", (double)value);
-	_buffer << " " << TXMLNames::GetStringUtf8(name) << "=" << '"' << text << '"';
+	_buffer << " " << TXMLNames::GetStringUtf8(name) << "=" << '"' << Common::String::format("%f", (double)value).c_str() << '"';
 }
 
 // "T" or "F".
@@ -135,7 +128,7 @@ void TXMLWriter::AddAttributeS(const char *name, const wxString &value) {
 }
 
 // No escaping.
-void TXMLWriter::AddAttributeS(const char *name, const std::string &value) {
+void TXMLWriter::AddAttributeS(const char *name, const Common::String &value) {
 	_buffer << " " << name << "=" << '"' << value.c_str() << '"';
 }
 
@@ -150,7 +143,7 @@ void TXMLWriter::FinishAttributes(bool hasChildren) {
 }
 
 void TXMLWriter::FinishTag(int name) {
-	std::string text((const char *)TXMLNames::GetString(name).mb_str());
+	Common::String text((const char *)TXMLNames::GetString(name).mb_str());
 	FinishTagS(text.c_str());
 }
 
@@ -221,14 +214,14 @@ void TXMLWriter::Serialize(int name, const TSprite &value) {
 	FinishTag(name);
 }
 
-void TXMLWriter::Serialize(int name, const std::vector<wxRect> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<wxRect> &values) {
 	StartTagWithoutAttributes(name);
 	for (const wxRect &rect : values)
 		Serialize(kRect, rect);
 	FinishTag(name);
 }
 
-void TXMLWriter::Serialize(int name, const std::vector<TSprite> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<TSprite> &values) {
 	StartTagWithoutAttributes(name);
 	for (const TSprite &sprite : values)
 		Serialize(kSprite, sprite);
@@ -236,24 +229,26 @@ void TXMLWriter::Serialize(int name, const std::vector<TSprite> &values) {
 }
 
 // Each string is written as a `path` element.
-void TXMLWriter::Serialize(int name, const std::vector<TCharHolder> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<TCharHolder> &values) {
 	StartTagWithoutAttributes(name);
 	for (const TCharHolder &value : values) {
+		const wxFileName path = value;
+
 		StartTag(kPath);
-		Serialize(kPath, (wxFileName)value);
+		Serialize(kPath, path);
 		FinishAttributes(false);
 	}
 	FinishTag(name);
 }
 
-void TXMLWriter::Serialize(int name, const std::vector<wxPoint> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<wxPoint> &values) {
 	StartTagWithoutAttributes(name);
 	for (const wxPoint &point : values)
 		Serialize(kPoint, point);
 	FinishTag(name);
 }
 
-void TXMLWriter::Serialize(int name, const std::vector<int> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<int> &values) {
 	StartTagWithoutAttributes(name);
 	for (int value : values) {
 		StartTag(kInt);
@@ -263,7 +258,7 @@ void TXMLWriter::Serialize(int name, const std::vector<int> &values) {
 	FinishTag(name);
 }
 
-void TXMLWriter::Serialize(int name, const std::vector<float> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<float> &values) {
 	StartTagWithoutAttributes(name);
 	for (float value : values) {
 		StartTag(kFloat);
@@ -274,7 +269,7 @@ void TXMLWriter::Serialize(int name, const std::vector<float> &values) {
 }
 
 // An empty list writes nothing at all, not even the enclosing tag.
-void TXMLWriter::Serialize(int name, const std::vector<TTextLanguage> &values) {
+void TXMLWriter::Serialize(int name, const Std::vector<TTextLanguage> &values) {
 	if (values.empty())
 		return;
 

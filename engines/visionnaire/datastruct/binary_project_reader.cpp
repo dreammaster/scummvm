@@ -21,9 +21,6 @@
 
 #include "visionnaire/datastruct/binary_project_reader.h"
 
-#include <cstring>
-#include <string>
-
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/utils/event_handler.h"
 #include "visionnaire/datastruct/load_save_progress_event.h"
@@ -58,27 +55,33 @@ float X_LoadProgress = 0.0f;
 // is too short - the original reads whatever is there).
 static bool readBytes(void *dest, unsigned long size) {
 	if (offset + size > membuf.GetLen() || !membuf.GetData()) {
-		std::memset(dest, 0, size);
+		memset(dest, 0, size);
 		g_binaryReadOverrun = true;
 		offset += size;
 		return false;
 	}
 
-	std::memcpy(dest, membuf.GetData() + offset, size);
+	memcpy(dest, membuf.GetData() + offset, size);
 	offset += size;
 	return true;
 }
 
 static int readInt() {
-	int value = 0;
-	readBytes(&value, 4);
-	return value;
+	byte value[4];
+	readBytes(value, 4);
+	return (int32)READ_LE_UINT32(value);
 }
 
 static unsigned short readUShort() {
-	unsigned short value = 0;
-	readBytes(&value, 2);
-	return value;
+	byte value[2];
+	readBytes(value, 2);
+	return READ_LE_UINT16(value);
+}
+
+static float readFloat() {
+	byte value[4];
+	readBytes(value, 4);
+	return READ_LE_FLOAT32(value);
 }
 
 static unsigned char readByte() {
@@ -125,7 +128,7 @@ void load(char &value) {
 }
 
 void load(float &value) {
-	readBytes(&value, 4);
+	value = readFloat();
 }
 
 // Int length, then that many bytes (the length includes the terminator).
@@ -193,7 +196,7 @@ static unsigned long readCount() {
 	return (unsigned long)count;
 }
 
-void load(std::vector<TLink> &values, int field) {
+void load(Std::vector<TLink> &values, int field) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -202,7 +205,7 @@ void load(std::vector<TLink> &values, int field) {
 		load(values[i], field);
 }
 
-void load(std::vector<wxRect> &values) {
+void load(Std::vector<wxRect> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -211,7 +214,7 @@ void load(std::vector<wxRect> &values) {
 		load(values[i]);
 }
 
-void load(std::vector<wxPoint> &values) {
+void load(Std::vector<wxPoint> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -220,7 +223,7 @@ void load(std::vector<wxPoint> &values) {
 		load(values[i]);
 }
 
-void load(std::vector<TSprite> &values) {
+void load(Std::vector<TSprite> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -229,7 +232,7 @@ void load(std::vector<TSprite> &values) {
 		load(values[i]);
 }
 
-void load(std::vector<TCharHolder> &values) {
+void load(Std::vector<TCharHolder> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -238,7 +241,7 @@ void load(std::vector<TCharHolder> &values) {
 		load(values[i]);
 }
 
-void load(std::vector<float> &values) {
+void load(Std::vector<float> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -247,7 +250,7 @@ void load(std::vector<float> &values) {
 		load(values[i]);
 }
 
-void load(std::vector<bool> &values) {
+void load(Std::vector<bool> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -256,7 +259,7 @@ void load(std::vector<bool> &values) {
 		values[i] = readByte() != 0;
 }
 
-void load(std::vector<int> &values) {
+void load(Std::vector<int> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -266,7 +269,7 @@ void load(std::vector<int> &values) {
 }
 
 // text, audio file, language id.
-void load(std::vector<TTextLanguage> &values) {
+void load(Std::vector<TTextLanguage> &values) {
 	unsigned long count = readCount();
 
 	values.clear();
@@ -294,7 +297,7 @@ void loadObject(void *data, int type, int field) {
 		load(GetRefPath(data));
 		break;
 	case 4:
-		readBytes(&GetRefFloat(data), 4);
+		GetRefFloat(data) = readFloat();
 		break;
 	case 6:
 		load(GetRefVRect(data));
@@ -358,7 +361,7 @@ static void removeOldLinks(TVisionaire *visionaire, TVisionaireObject *object, i
 		if (!isEmptyId(link.GetId()) && !link.IsParentLink())
 			visionaire->RemoveLink(object->GetTId(), link.GetId(), link.GetField());
 	} else if (type == 17) {
-		std::vector<TLink> &links = GetRefLinks(data);
+		Std::vector<TLink> &links = GetRefLinks(data);
 
 		for (const TLink &link : links) {
 			x_assert(!isEmptyId(link.GetId()), "!it->GetId().IsEmpty()", kSourceFile, 0x44C);
@@ -382,7 +385,7 @@ static void addNewLinks(TVisionaire *visionaire, TVisionaireObject *object, int 
 		else
 			visionaire->AddLink(object->GetTId(), link.GetId(), link.GetField(), false);
 	} else if (type == 17) {
-		std::vector<TLink> &links = GetRefLinks(data);
+		Std::vector<TLink> &links = GetRefLinks(data);
 
 		for (const TLink &link : links) {
 			if (link.IsParentLink())
@@ -437,13 +440,20 @@ bool TVisionaire::BinaryLoad(TVedFile &file, TLoadingTypeEnum type, TSignalSlot 
 	if (readFile) {
 		file.Seek(4, 1);
 
-		int header0 = 0, uncompressedSize = 0, storedSize = 0;
-		file.ReadMem(&header0, 4);
-		file.ReadMem(&uncompressedSize, 4);
-		file.ReadMem(&storedSize, 4);
+		// The number of records, then the sizes
+		byte header[12] = {};
+
+		file.ReadMem(header, 12);
+
+		const int uncompressedSize = READ_LE_UINT32(header + 4);
+		const int storedSize = READ_LE_UINT32(header + 8);
+
+		if (storedSize < 0 || uncompressedSize < 0)
+			return false;
 
 		membuf.Init(storedSize);
-		file.ReadMem(membuf.GetData(), storedSize);
+		if (file.ReadMem(membuf.GetData(), storedSize) != (unsigned long)storedSize)
+			return false;
 		// the original only records the length if the data is compressed
 		membuf.SetLen(storedSize);
 		if (storedSize != uncompressedSize)
@@ -592,31 +602,18 @@ static void append(const void *data, unsigned long size) {
 	offset += size;
 }
 
-/** UTF-8 of a string (what wxString::mb_str() gives on the original's Linux). */
-static std::string narrow(const wxString &text) {
-	std::string result;
+static void appendUShort(unsigned short value) {
+	byte data[2];
 
-	for (wchar_t c : text.ToStdWstring()) {
-		unsigned int code = static_cast<unsigned int>(c);
+	WRITE_LE_UINT16(data, value);
+	append(data, 2);
+}
 
-		if (code < 0x80) {
-			result += static_cast<char>(code);
-		} else if (code < 0x800) {
-			result += static_cast<char>(0xC0 | (code >> 6));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		} else if (code < 0x10000) {
-			result += static_cast<char>(0xE0 | (code >> 12));
-			result += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		} else {
-			result += static_cast<char>(0xF0 | (code >> 18));
-			result += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
-			result += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-			result += static_cast<char>(0x80 | (code & 0x3F));
-		}
-	}
+static void appendInt(int value) {
+	byte data[4];
 
-	return result;
+	WRITE_LE_UINT32(data, value);
+	append(data, 4);
 }
 
 // The id, the number of children and the children.
@@ -624,8 +621,8 @@ void writeStructure(bin_structure &structure) {
 	unsigned short id = structure.id;
 	unsigned short count = static_cast<unsigned short>(structure.children.size());
 
-	append(&id, 2);
-	append(&count, 2);
+	appendUShort(id);
+	appendUShort(count);
 
 	for (bin_structure &child : structure.children)
 		writeStructure(child);
@@ -633,19 +630,20 @@ void writeStructure(bin_structure &structure) {
 
 // The bytes of the string, without a length.
 void savec(const wxString &value) {
-	std::string text = narrow(value);
+	Common::String text(value.mb_str());
 
-	append(text.data(), text.size());
+	append(text.c_str(), text.size());
 }
 
 void save(int value) {
-	append(&value, 4);
+	appendInt(value);
 }
 
 void save(long value) {
-	long long wide = value;
+	byte data[8];
 
-	append(&wide, 8);
+	WRITE_LE_UINT64(data, (int64)value);
+	append(data, 8);
 }
 
 void save(char value) {
@@ -659,23 +657,26 @@ void save(bool value) {
 }
 
 void save(float value) {
-	append(&value, 4);
+	byte data[4];
+
+	WRITE_LE_FLOAT32(data, value);
+	append(data, 4);
 }
 
 // The length of the narrow string (without a terminator), then its bytes.
 void save(const wxString &value) {
-	std::string text = narrow(value);
+	Common::String text(value.mb_str());
 	int length = static_cast<int>(text.size());
 
-	append(&length, 4);
-	append(text.data(), text.size());
+	appendInt(length);
+	append(text.c_str(), text.size());
 }
 
 // The size (it includes the terminator) and the bytes.
 void save(TCharHolder &value) {
 	int length = static_cast<int>(value.size());
 
-	append(&length, 4);
+	appendInt(length);
 
 	if (length > 0)
 		append(value.mb_str(), static_cast<unsigned long>(length));
@@ -691,15 +692,15 @@ void save(wxFileName value, int /*byValue*/) {
 }
 
 void save(const wxPoint &value) {
-	append(&value.x, 4);
-	append(&value.y, 4);
+	appendInt(value.x);
+	appendInt(value.y);
 }
 
 void save(wxRect &value) {
-	append(&value.x, 4);
-	append(&value.y, 4);
-	append(&value.width, 4);
-	append(&value.height, 4);
+	appendInt(value.x);
+	appendInt(value.y);
+	appendInt(value.width);
+	appendInt(value.height);
 }
 
 // path, pause, name, position, transparency mode and colour (as load()).
@@ -727,63 +728,63 @@ void save(TLink &value) {
 }
 
 // The vector savers: an int count, then the elements.
-void save(std::vector<TLink> &values) {
+void save(Std::vector<TLink> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (TLink &link : values)
 		save(link);
 }
 
-void save(std::vector<wxRect> &values) {
+void save(Std::vector<wxRect> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (wxRect &rect : values)
 		save(rect);
 }
 
-void save(std::vector<wxPoint> &values) {
+void save(Std::vector<wxPoint> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (wxPoint &point : values)
 		save(point);
 }
 
-void save(std::vector<TSprite> &values) {
+void save(Std::vector<TSprite> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (TSprite &sprite : values)
 		save(sprite);
 }
 
-void save(std::vector<TCharHolder> &values) {
+void save(Std::vector<TCharHolder> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (TCharHolder &text : values)
 		save(text);
 }
 
-void save(std::vector<float> &values) {
+void save(Std::vector<float> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (float value : values)
 		save(value);
 }
 
-void save(std::vector<bool> &values) {
+void save(Std::vector<bool> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (bool value : values)
 		save(value);
 }
 
-void save(std::vector<int> &values) {
+void save(Std::vector<int> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (int value : values)
 		save(value);
 }
 
-void save(std::vector<wxString> &values) {
+void save(Std::vector<wxString> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (wxString &text : values)
@@ -791,7 +792,7 @@ void save(std::vector<wxString> &values) {
 }
 
 // text, audio file, language id (as load()).
-void save(std::vector<TTextLanguage> &values) {
+void save(Std::vector<TTextLanguage> &values) {
 	save(static_cast<int>(values.size()));
 
 	for (TTextLanguage &entry : values) {
@@ -1026,7 +1027,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 	}
 
 	if (handler)
-		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString(L"Saving")));
+		handler->AddPendingEvent(new LoadSaveProgressEvent(wxString("Saving")));
 
 	if (writer) {
 		// The savegame: into the buffer of the writer.
@@ -1034,34 +1035,34 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 
 		if (buffered) {
 			unsigned long length = membuf.GetLen();
-			int number = recordCount;
-			int size = static_cast<int>(length);
 			TMemoryBuffer &out = buffered->GetBufferNonConst();
 
 			out.ClearMemory();
-			out.AppendData("VBIN", 4);
-			out.AppendData(&number, 4);
-			out.AppendData(&size, 4);
-			out.AppendData(&size, 4);
+			byte header[16];
+
+			memcpy(header, "VBIN", 4);
+			WRITE_LE_UINT32(header + 4, recordCount);
+			WRITE_LE_UINT32(header + 8, length);
+			WRITE_LE_UINT32(header + 12, length);
+			out.AppendData(header, 16);
 			out.AppendData(membuf.GetData(), length);
 		}
 	} else {
 		wxFile output;
 
-		if (output.Open(file.GetFullPath(), wxString(L"wb"))) {
-			int number = recordCount;
-			int size = static_cast<int>(membuf.GetLen());
+		if (output.Open(file.GetFullPath(), wxString("wb"))) {
+			byte header[16];
 
-			output.Write("VBIN", 4);
-			output.Write(&number, 4);
-			output.Write(&size, 4);
+			memcpy(header, "VBIN", 4);
+			WRITE_LE_UINT32(header + 4, recordCount);
+			WRITE_LE_UINT32(header + 8, membuf.GetLen());
 			membuf.Compress();
-			size = static_cast<int>(membuf.GetLen());
-			output.Write(&size, 4);
+			WRITE_LE_UINT32(header + 12, membuf.GetLen());
+			output.Write(header, 16);
 			output.Write(membuf.GetData(), membuf.GetLen());
 			output.Close();
 		} else if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"can't open %s", file.GetFullPath().wc_str());
+			wxLog::logexpanded("can't open %s", file.GetFullPath().mb_str().c_str());
 		}
 	}
 

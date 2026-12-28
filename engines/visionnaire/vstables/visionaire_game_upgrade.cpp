@@ -23,9 +23,6 @@
 // the file does for a version up to the number in its name.
 #include "visionnaire/vstables/visionaire_game_upgrade.h"
 
-#include <climits>
-#include <cmath>
-
 #include "visionnaire/baselib/t_text_language.h"
 #include "visionnaire/vstables/tt_text.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -60,19 +57,19 @@ void forEach(TVisionaireGame &game, int table, F fix) {
 
 /** All the places of `from` in `text` are `to`. */
 wxString replaceAll(const wxString &text, const wxString &from, const wxString &to) {
-	const std::wstring source = text.ToStdWstring();
-	const std::wstring search = from.ToStdWstring();
-	std::wstring result;
+	const Common::U32String source = text.ToU32String();
+	const Common::U32String search = from.ToU32String();
+	Common::U32String result;
 	size_t position = 0;
 
 	while (!search.empty()) {
 		size_t found = source.find(search, position);
 
-		if (found == std::wstring::npos)
+		if (found == Common::U32String::npos)
 			break;
 
 		result += source.substr(position, found - position);
-		result += to.ToStdWstring();
+		result += to.ToU32String();
 		position = found + search.size();
 	}
 
@@ -148,13 +145,13 @@ void fix63(TVisionaireGame &game) {
 		wxString alphabet = font.GetStr(kFontAlphabet);
 		size_t index = 0;
 
-		while (index < alphabet.Length() && alphabet.GetChar(index) != L'a')
+		while (index < alphabet.Length() && alphabet.GetChar(index) != 'a')
 			index++;
 
 		if (index == alphabet.Length())
 			index = 0;
 
-		std::vector<wxRect> letters;
+		Std::vector<wxRect> letters;
 
 		font.GetRects(kFontLetters, letters);
 		font.SetValue(kFontSpaceWidth, (index < letters.size()) ? letters[index].GetWidth() : 10, Event::kNoEvent);
@@ -175,8 +172,8 @@ void fix63(TVisionaireGame &game) {
 	gameRef.SetValue(kGameDisableInteractionDuringAnim, 1, Event::kSendEvent);
 
 	// the line breaks of the about text and of the texts are written <br/>
-	const wxString oldBreak(L"<br>");
-	const wxString newBreak(L"<br/>");
+	const wxString oldBreak("<br>");
+	const wxString newBreak("<br/>");
 
 	game.GetGame().SetValue(kGameAbout, replaceAll(game.GetGame().GetStr(kGameAbout), oldBreak, newBreak), Event::kSendEvent);
 
@@ -184,13 +181,13 @@ void fix63(TVisionaireGame &game) {
 		wxString text = textLanguage.GetStr(kTextLanguageText);
 
 		if (text.Length() != 0) {
-			std::wstring changed = replaceAll(text, oldBreak, newBreak).ToStdWstring();
+			Common::U32String changed = replaceAll(text, oldBreak, newBreak).ToU32String();
 
 			// no spaces and line ends at the end of the text (not the first character)
 			size_t last = changed.size() - 1;
 
 			if (last != 0) {
-				while (last > 0 && (changed[last] == L' ' || changed[last] == L'\n'))
+				while (last > 0 && (changed[last] == ' ' || changed[last] == '\n'))
 					last--;
 
 				changed = changed.substr(0, last + 1);
@@ -549,7 +546,7 @@ void fix6e(TVisionaireGame &game) {
 				continue;
 
 			TVisObjRef created = game.CreateObject(9, outfit, kOutfitStandingAnimations);
-			std::vector<TSprite> sprites;
+			Std::vector<TSprite> sprites;
 
 			created.SetName(walk.GetName());
 			sprites.push_back(walk.GetSprite(kAnimationStandingSprite));
@@ -601,7 +598,7 @@ void fix6e(TVisionaireGame &game) {
 		// a walk animation with nothing in it and no mirror goes
 		for (TVisionaireObject *item : walkAnimations) {
 			TVisObjRef walk(item);
-			std::vector<TSprite> sprites;
+			Std::vector<TSprite> sprites;
 
 			walk.GetSprites(kAnimationSprites, sprites);
 
@@ -624,7 +621,7 @@ void fix6e(TVisionaireGame &game) {
 		if (!applies || animation.GetBool(kAnimationResetPosition) || animation.GetInt(kAnimationNumberOfLoops) == 1)
 			return;
 
-		std::vector<TSprite> sprites;
+		Std::vector<TSprite> sprites;
 
 		animation.GetSprites(kAnimationSprites, sprites);
 
@@ -772,7 +769,7 @@ void moveToCopy(TVisObjRef &holder, int linkField, const TVisObjRef &old, const 
  */
 void fix71(TVisionaireGame &game) {
 	TVisObjRef gameRef = game.GetGame();
-	const wchar_t *const names[] = {L"MainInterface", L"Inventory", L"SecondaryInterface", L"OptionsInterface", L"Miscellaneous"};
+	const char *const names[] = {"MainInterface", "Inventory", "SecondaryInterface", "OptionsInterface", "Miscellaneous"};
 	TVisObjRef classes[5];
 
 	for (int i = 0; i < 5; i++) {
@@ -1011,10 +1008,10 @@ void logInvalidCurrentObject(TVisionaireGame &game, const TVisObjRef &part) {
 	TVisObjRef action = part.GetParent();
 	TVisObjRef stored = action.GetParent();
 
-	wxLog::logexpanded(L"IF_CURRENT_OBJECT action part (id: %d) of action '%s' (id: %d) contains invalid settings. Action is stored in '%s' (id %d, table: %s). Please correct this settings.",
-	                   PackVisId(part.GetId()), action.GetName().c_str().wc_str(), PackVisId(action.GetId()),
-	                   stored.GetName().c_str().wc_str(), PackVisId(stored.GetId()),
-	                   game.GetTableNameSingular((std::int8_t)stored.GetId()[3], true).wc_str());
+	wxLog::logexpanded("IF_CURRENT_OBJECT action part (id: %d) of action '%s' (id: %d) contains invalid settings. Action is stored in '%s' (id %d, table: %s). Please correct this settings.",
+	                   PackVisId(part.GetId()), action.GetName().mb_str(), PackVisId(action.GetId()),
+	                   stored.GetName().mb_str(), PackVisId(stored.GetId()),
+	                   game.GetTableNameSingular((int8)stored.GetId()[3], true).mb_str().c_str());
 }
 
 void fix7b(TVisionaireGame &game) {
@@ -1086,7 +1083,7 @@ void fix80(TVisionaireGame &game) {
 
 void fix82(TVisionaireGame &game) {
 	// the animations that were only made to mirror others
-	const wxString temporary(L"<TempMirroredAnimation>");
+	const wxString temporary("<TempMirroredAnimation>");
 
 	forEach(game, 9, [&temporary](TVisObjRef &animation) {
 		if (animation.GetName() == temporary)
@@ -1108,7 +1105,7 @@ void fix86(TVisionaireGame &game) {
 		if (frames.empty())
 			return;
 
-		std::vector<TSprite> sprites;
+		Std::vector<TSprite> sprites;
 
 		animation.GetSprites(kAnimationSprites, sprites);
 
@@ -1258,7 +1255,7 @@ void fixa6(TVisionaireGame &game) {
 	// the texts keep their languages in themselves; the objects of the language table are no more
 	forEach(game, 14, [](TVisObjRef &text) {
 		TVList languages;
-		std::vector<TTextLanguage> *entries = nullptr;
+		Std::vector<TTextLanguage> *entries = nullptr;
 
 		text.GetLinks(kTextAll, TypeOrder::kValue0, languages);
 		text.GetTexts(kTextTextLanguages, &entries);
@@ -1368,19 +1365,19 @@ void fixb3(TVisionaireGame &game) {
 	const int movieFiles = gameRef.GetInt(kGameMovieComposedFiles);
 	const int interfaceFiles = gameRef.GetInt(kGameInterfaceComposedFiles);
 	const int gameFiles = gameRef.GetInt(kGameGameComposedFiles);
-	std::vector<TCharHolder> rules;
+	Std::vector<TCharHolder> rules;
 
-	auto addRule = [&](int files, const wchar_t *kind, int pathField, const wchar_t *suffix) {
+	auto addRule = [&](int files, const char *kind, int pathField, const char *suffix) {
 		if (files > 1)
 			rules.push_back(TCharHolder(wxString(kind) + gameRef.GetPath(pathField).GetFullPath() + wxString(suffix)));
 	};
 
-	addRule(movieFiles, L"\\eActionParts(VActionPartCommand=66);", kGameMovieComposedFile, L".vv<3c>;copy");
-	addRule(sceneFiles, L"\\eScenes;", kGameSceneComposedFile, L".vs<3i>");
-	addRule(characterFiles, L"\\eCharacters;", kGameCharacterComposedFile, L".vc<3i>");
-	addRule(interfaceFiles, L"\\eInterfaces;", kGameInterfaceComposedFile, L".vc<3i>");
-	addRule(gameFiles, L"\\eObjects;", kGameGameComposedFile, L".vi<3i>");
-	rules.push_back(TCharHolder(wxString(L"\\eGame;<Main.vis>")));
+	addRule(movieFiles, "\\eActionParts(VActionPartCommand=66);", kGameMovieComposedFile, ".vv<3c>;copy");
+	addRule(sceneFiles, "\\eScenes;", kGameSceneComposedFile, ".vs<3i>");
+	addRule(characterFiles, "\\eCharacters;", kGameCharacterComposedFile, ".vc<3i>");
+	addRule(interfaceFiles, "\\eInterfaces;", kGameInterfaceComposedFile, ".vc<3i>");
+	addRule(gameFiles, "\\eObjects;", kGameGameComposedFile, ".vi<3i>");
+	rules.push_back(TCharHolder(wxString("\\eGame;<Main.vis>")));
 
 	gameRef.SetValue(kGameBuildRules, rules, Event::kSendEvent);
 }
@@ -1404,9 +1401,9 @@ void fixb8(TVisionaireGame &game) {
 			if (slides || !animation.GetLink(kAnimationMirror).IsEmpty())
 				continue;
 
-			std::vector<float> steps;
-			std::vector<float> result;
-			std::vector<TSprite> sprites;
+			Std::vector<float> steps;
+			Std::vector<float> result;
+			Std::vector<TSprite> sprites;
 
 			animation.GetFloats(kAnimationWalkSteps, steps);
 			animation.GetSprites(kAnimationSprites, sprites);
@@ -1533,7 +1530,7 @@ static void fixba(TVisionaireGame &game) {
 			return;
 
 		TVList links;
-		std::vector<bool> negate;
+		Std::vector<bool> negate;
 		TVisObjRef first = condition.GetLink(kConditionCondition1);
 
 		if (!first.IsEmpty()) {

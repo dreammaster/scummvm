@@ -70,7 +70,7 @@ void TLink::Serialize(TProjectFileWriter &writer, int name) {
 	writer.FinishAttributes(false);
 }
 
-bool TLink::Serialize(TProjectFileWriter &writer, int name, std::vector<TLink> &links) {
+bool TLink::Serialize(TProjectFileWriter &writer, int name, Std::vector<TLink> &links) {
 	writer.StartTagWithoutAttributes(name);
 	for (TLink &link : links)
 		link.Serialize(writer, kLink);

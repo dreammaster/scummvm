@@ -19,19 +19,18 @@
  *
  */
 
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vstables/records.h"
-
-#include <cstdlib>
 
 #include "visionnaire/vstables/field_ids.h"
 
 namespace Visionnaire {
 
-// A random integer in [minimum, maximum] (rand() modulo the span, so not evenly distributed) becomes the value.
+// A random integer in [minimum, maximum] becomes the value.
 void TTValue::SetRandomValue(int minimum, int maximum) {
 	int span = maximum - minimum;
 
-	SetValue(kValueInt, rand() % (span + 1) + minimum, TSendEventEnum::kSendEvent);
+	SetValue(kValueInt, (int)g_engine->getRandomNumber(0x7FFFFFFE) % (span + 1) + minimum, TSendEventEnum::kSendEvent);
 }
 
 } // End of namespace Visionnaire

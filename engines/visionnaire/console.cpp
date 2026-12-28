@@ -27,24 +27,40 @@
 
 #include "visionnaire/baselib/composed_file.h"
 #include "visionnaire/baselib/file.h"
+#include "visionnaire/baselib/t_composed_file_manager.h"
+#include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/console.h"
+#include "visionnaire/datastruct/data.h"
+#include "visionnaire/datastruct/data_grp.h"
+#include "visionnaire/datastruct/table.h"
+#include "visionnaire/datastruct/type_grp.h"
+#include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vstables/field_ids.h"
+#include "visionnaire/vstables/visionaire_game.h"
 
 namespace Visionnaire {
 
 // The part of a file that kContentEncryptedHeader encrypts
 static const uint32 kHeaderSize = 300;
+// More than any version of the engine has
+static const int kTableCount = 64;
 
 Console::Console() : GUI::Debugger() {
 	registerCmd("archives", WRAP_METHOD(Console, Cmd_archives));
 	registerCmd("files", WRAP_METHOD(Console, Cmd_files));
 	registerCmd("extract", WRAP_METHOD(Console, Cmd_extract));
 	registerCmd("picture", WRAP_METHOD(Console, Cmd_picture));
+	registerCmd("project", WRAP_METHOD(Console, Cmd_project));
+	registerCmd("objects", WRAP_METHOD(Console, Cmd_objects));
+	registerCmd("object", WRAP_METHOD(Console, Cmd_object));
 }
 
 Console::~Console() {
+	delete _project;
 }
 
 static const char *getExtension(const byte *data, uint32 size) {
@@ -84,11 +100,38 @@ bool Console::openArchive(TComposedFile &archive, const char *path) {
 	return false;
 }
 
+bool Console::openEntry(TFile &file, TComposedFile &archive, int index, const wxString &name) {
+	if (index < 0 || index >= archive.GetNumberOfEntries())
+		return false;
+
+	Std::vector<TCharHolder> volumes;
+
+	// Only the project knows the files of the volumes
+	if (archive.IsVis5() && loadProject())
+		_project->GetGame().GetStrings(kGameContainers, volumes);
+	if (volumes.empty())
+		return archive.Open(file, wxFileName(name), index);
+
+	const int number = archive.GetEntry(index)->container;
+
+	if (number < 1 || number > (int)volumes.size())
+		return false;
+
+	const wxFileName path = volumes[number - 1];
+	TComposedFile volume;
+
+	// A movie is a file of its own
+	if (archive.GetEntry(index)->containerOffset == 0)
+		return file.OpenRead(path);
+
+	return volume.Init(path, g_engine->getArchivePassword(), -2) && volume.Open(file, wxFileName(name), index);
+}
+
 bool Console::readEntry(TComposedFile &archive, int index, const wxString &name, TMemoryBuffer &data) {
 	const wxString password(g_engine->getArchivePassword());
 	TFile file;
 
-	if (!archive.Open(file, wxFileName(name), index))
+	if (!openEntry(file, archive, index, name))
 		return false;
 
 	if (file.IsContentCompressedChunks()) {
@@ -222,10 +265,6 @@ bool Console::Cmd_extract(int argc, const char **argv) {
 		const SEntryInfo &entry = *archive.GetEntry(i);
 		TMemoryBuffer data;
 
-		if (entry.container != 1) {
-			debugPrintf("File %d is in volume %d\n", i, (int)entry.container);
-			continue;
-		}
 		if (!readEntry(archive, i, name, data)) {
 			debugPrintf("File %d could not be read\n", i);
 			continue;
@@ -267,12 +306,12 @@ bool Console::Cmd_picture(int argc, const char **argv) {
 	const int index = atoi(argv[2]);
 	TFile file;
 
-	if (!archive.Open(file, wxFileName(argc == 4 ? argv[3] : ""), index)) {
+	if (index >= archive.GetNumberOfEntries()) {
 		debugPrintf("The archive has %d files\n", archive.GetNumberOfEntries());
 		return true;
 	}
-	if (archive.GetEntry(index)->container != 1) {
-		debugPrintf("File %d is in volume %d\n", index, (int)archive.GetEntry(index)->container);
+	if (!openEntry(file, archive, index, argc == 4 ? argv[3] : "")) {
+		debugPrintf("File %d could not be read\n", index);
 		return true;
 	}
 
@@ -303,6 +342,131 @@ bool Console::Cmd_picture(int argc, const char **argv) {
 	debugPrintf("%d x %d pixels\n", width, height);
 	g_engine->showPicture(picture.release());
 	return false;
+}
+
+bool Console::loadProject() {
+	if (_project)
+		return true;
+
+	const char *archive = g_engine->getMainArchive();
+	const wxString password(g_engine->getArchivePassword());
+
+	if (!TComposedFileManager::InitMainContainer(wxFileName(wxString(archive)), password)) {
+		debugPrintf("'%s' could not be read as an archive\n", archive);
+		return false;
+	}
+
+	// The project is the last file of a VIS3 archive, a VIS5 one finds it by name
+	const TComposedFile *container = TComposedFileManager::GetMainContainer();
+	Common::String name = "game.veb";
+
+	if (!container->IsVis5())
+		name = Common::String::format("%s#v#-01#%05d#", archive, MAX<int>(container->GetNumberOfEntries() - 1, 0));
+
+	const wxFileName path((wxString(name)));
+	int version = 0;
+
+	TVisionaire::SetVisPlayerMode(true);
+	_project = new TVisionaireGame();
+
+	// As in the game, the loading screens are read first, then the rest
+	if (_project->Load(path, password, eSaveGame::kValue0, TLoadingTypeEnum::kValue0, &version, nullptr, nullptr)) {
+		g_projectVersion = version;
+		if (_project->LoadDataGame(path, password, TLoadingTypeEnum::kValue1, false, nullptr, nullptr))
+			return true;
+	}
+
+	debugPrintf("The project could not be read\n");
+	delete _project;
+	_project = nullptr;
+	return false;
+}
+
+TTable *Console::findTable(const char *text) {
+	int number = atoi(text);
+	TTable *table = nullptr;
+
+	if (!Common::isDigit(text[0]))
+		number = _project->GetTableIdentifierByPluralName(wxString(text), false);
+
+	if (number < 0 || number >= kTableCount || !_project->GetTable(number, &table) || !table) {
+		debugPrintf("There is no table '%s'\n", text);
+		return nullptr;
+	}
+
+	return table;
+}
+
+bool Console::Cmd_project(int argc, const char **argv) {
+	if (!loadProject())
+		return true;
+
+	debugPrintf("Version %d, revision %d\n", g_projectVersion, _project->GetRevision());
+	debugPrintf("Table  Objects  Name\n");
+
+	for (int i = 0; i < kTableCount; i++) {
+		TTable *table = nullptr;
+
+		if (_project->GetTable(i, &table) && table && table->GetCount() > 0)
+			debugPrintf("%5d  %7d  %s\n", i, (int)table->GetCount(), _project->GetTableNamePlural(i, false).mb_str().c_str());
+	}
+
+	return true;
+}
+
+bool Console::Cmd_objects(int argc, const char **argv) {
+	if (argc != 2) {
+		debugPrintf("Usage: %s <table>\n", argv[0]);
+		debugPrintf("The table is a number or a name of the list that 'project' gives\n");
+		return true;
+	}
+
+	if (!loadProject())
+		return true;
+
+	const TTable *table = findTable(argv[1]);
+
+	if (table) {
+		for (const TVisionaireObject *object : table->GetObjects())
+			debugPrintf("%6d  %s\n", object->GetId24(), object->GetName().mb_str());
+	}
+
+	return true;
+}
+
+bool Console::Cmd_object(int argc, const char **argv) {
+	if (argc != 3) {
+		debugPrintf("Usage: %s <table> <id>\n", argv[0]);
+		return true;
+	}
+
+	if (!loadProject())
+		return true;
+
+	TTable *table = findTable(argv[1]);
+
+	if (!table)
+		return true;
+
+	TVisionaireObject *object = !Common::isDigit(argv[2][0]) ? nullptr :
+		table->GetObject(TId(atoi(argv[2]), table->GetIdentifier()));
+
+	if (!object) {
+		debugPrintf("The table has no object %s\n", argv[2]);
+		return true;
+	}
+
+	debugPrintf("%s\n", object->GetName().mb_str());
+
+	for (const TTypeData *type : table->GetTypeGroup()->GetTypes()) {
+		void *value = object->GetData()->GetData(*type);
+
+		if (value)
+			debugPrintf("%s: %s\n", TXMLNames::GetString(type->GetDescription()).mb_str().c_str(),
+				TData::ToString(type->GetType(), value, _project).mb_str().c_str());
+	}
+
+	return true;
 }
 
 } // End of namespace Visionnaire

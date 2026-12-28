@@ -21,8 +21,7 @@
 
 #include "visionnaire/datastruct/visionaire_object.h"
 
-#include <algorithm>
-
+#include "visionnaire/baselib/sort.h"
 #include "visionnaire/datastruct/table.h"
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -88,7 +87,7 @@ void TVisionaireObject::unlinkFromObjectsLinkedTo() {
 	if (_id.getId() == -1 || _id.getTable() == 0xFF)
 		return;
 
-	std::vector<TLinkRef> linked;
+	Std::vector<TLinkRef> linked;
 	_visionaire->GetObjectsLinkedTo(_id, linked);
 	for (const TLinkRef &ref : linked) {
 		TVisionaireObject *object = _visionaire->GetObjectById(ref.from);
@@ -256,7 +255,7 @@ wxString TVisionaireObject::GetNameWithParents(int depth) const {
 		if (!parent || !parent->isValid() || parent->_id.getTable() == 0xFF)
 			break;
 
-		result = wxString(parent->_data->GetName()) + wxString(L": ") + result;
+		result = wxString(parent->_data->GetName()) + wxString(": ") + result;
 		current = parent;
 	}
 	return result;
@@ -312,8 +311,8 @@ void *TVisionaireObject::GetValue(int field, eTypeData type) const {
 	return _data->GetValue(field, type);
 }
 
-void TVisionaireObject::GetTexts(int field, std::vector<TTextLanguage> **out) const {
-	static std::vector<TTextLanguage> empty;
+void TVisionaireObject::GetTexts(int field, Std::vector<TTextLanguage> **out) const {
+	static Std::vector<TTextLanguage> empty;
 
 	if (!isValid()) {
 		*out = &empty;
@@ -322,7 +321,7 @@ void TVisionaireObject::GetTexts(int field, std::vector<TTextLanguage> **out) co
 	*out = &GetRefVText(_data->GetValue(field, eTypeData::kTextList));
 }
 
-void TVisionaireObject::GetPaths(int field, std::vector<TCharHolder> **out) const {
+void TVisionaireObject::GetPaths(int field, Std::vector<TCharHolder> **out) const {
 	if (!isValid())
 		return;
 	*out = &GetRefVPath(_data->GetValue(field, eTypeData::kPathList));
@@ -366,7 +365,7 @@ wxFileName TVisionaireObject::GetPath(int field) const {
 
 	if (!isValid())
 		return empty;
-	return (wxFileName)GetRefPath(_data->GetValue(field, eTypeData::kPath));
+	return GetRefPath(_data->GetValue(field, eTypeData::kPath));
 }
 
 const wxPoint *TVisionaireObject::GetPoint(int field) const {
@@ -461,7 +460,7 @@ bool TVisionaireObject::GetLinks(int field, TypeOrder order, TVList &out) const 
 	}
 
 	if (order == TypeOrder::kValue1)
-		std::sort(out.begin(), out.end(), cmpOrder);
+		stableSort(out.begin(), out.end(), cmpOrder);
 	return !out.empty();
 }
 
@@ -543,39 +542,39 @@ bool TVisionaireObject::SetValue(int field, const TSprite &value, TSendEventEnum
 	return SetValue(field, &value, eTypeData::kSprite, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<wxRect> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<wxRect> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kRectList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<TSprite> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<TSprite> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kSpriteList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<wxPoint> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<wxPoint> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kPointList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<TCharHolder> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<TCharHolder> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kStringList, event);
 }
 
-bool TVisionaireObject::SetPathList(int field, const std::vector<TCharHolder> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetPathList(int field, const Std::vector<TCharHolder> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kPathList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<int> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<int> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kIntList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<bool> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<bool> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kBoolList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<float> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<float> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kFloatList, event);
 }
 
-bool TVisionaireObject::SetValue(int field, const std::vector<TTextLanguage> &value, TSendEventEnum event) {
+bool TVisionaireObject::SetValue(int field, const Std::vector<TTextLanguage> &value, TSendEventEnum event) {
 	return SetValue(field, &value, eTypeData::kTextList, event);
 }
 
@@ -645,7 +644,7 @@ bool TVisionaireObject::IsLinked(int field, const TVisionaireObject *other) cons
 }
 
 // Copies the record, then the name through SetName() so the table notices.
-void TVisionaireObject::CopyContent(const TVisionaireObject *source, bool copyParents, std::vector<int> *skip) {
+void TVisionaireObject::CopyContent(const TVisionaireObject *source, bool copyParents, Std::vector<int> *skip) {
 	x_assert(source != nullptr, "srcObject != NULL", kSourceFile, 0x49D);
 	if (!isValid() || !source || !source->isValid())
 		return;
@@ -684,57 +683,57 @@ void TVisionaireObject::UnRegisterEventHandler(TEventHandlerInterface *handler) 
 }
 
 // The "copy a list out" getters leave the output alone for an invalid object.
-void TVisionaireObject::GetRects(int field, std::vector<wxRect> &out) const {
+void TVisionaireObject::GetRects(int field, Std::vector<wxRect> &out) const {
 	if (isValid())
 		out = GetRefVRect(_data->GetValue(field, eTypeData::kRectList));
 }
 
-void TVisionaireObject::GetPoints(int field, std::vector<wxPoint> &out) const {
+void TVisionaireObject::GetPoints(int field, Std::vector<wxPoint> &out) const {
 	if (isValid())
 		out = GetRefVPoint(_data->GetValue(field, eTypeData::kPointList));
 }
 
-void TVisionaireObject::GetSprites(int field, std::vector<TSprite> &out) const {
+void TVisionaireObject::GetSprites(int field, Std::vector<TSprite> &out) const {
 	if (isValid())
 		out = GetRefVSprite(_data->GetValue(field, eTypeData::kSpriteList));
 }
 
-void TVisionaireObject::GetPaths(int field, std::vector<TCharHolder> &out) const {
+void TVisionaireObject::GetPaths(int field, Std::vector<TCharHolder> &out) const {
 	if (isValid())
 		out = GetRefVPath(_data->GetValue(field, eTypeData::kPathList));
 }
 
-void TVisionaireObject::GetStrings(int field, std::vector<TCharHolder> &out) const {
+void TVisionaireObject::GetStrings(int field, Std::vector<TCharHolder> &out) const {
 	if (isValid())
 		out = GetRefVString(_data->GetValue(field, eTypeData::kStringList));
 }
 
-void TVisionaireObject::GetInts(int field, std::vector<int> &out) const {
+void TVisionaireObject::GetInts(int field, Std::vector<int> &out) const {
 	if (isValid())
 		out = GetRefVInt(_data->GetValue(field, eTypeData::kIntList));
 }
 
-void TVisionaireObject::GetBools(int field, std::vector<bool> &out) const {
+void TVisionaireObject::GetBools(int field, Std::vector<bool> &out) const {
 	if (isValid())
 		out = GetRefVBool(_data->GetValue(field, eTypeData::kBoolList));
 }
 
-void TVisionaireObject::GetFloats(int field, std::vector<float> &out) const {
+void TVisionaireObject::GetFloats(int field, Std::vector<float> &out) const {
 	if (isValid())
 		out = GetRefVFloat(_data->GetValue(field, eTypeData::kFloatList));
 }
 
-void TVisionaireObject::GetTextsCopy(int field, std::vector<TTextLanguage> &out) const {
+void TVisionaireObject::GetTextsCopy(int field, Std::vector<TTextLanguage> &out) const {
 	if (isValid())
 		out = GetRefVText(_data->GetValue(field, eTypeData::kTextList));
 }
 
-void TVisionaireObject::GetObjectsLinkedTo(TVList &out, std::vector<int> &fields) const {
+void TVisionaireObject::GetObjectsLinkedTo(TVList &out, Std::vector<int> &fields) const {
 	out.clear();
 	if (!isValid())
 		return;
 
-	std::vector<TLinkRef> linked;
+	Std::vector<TLinkRef> linked;
 	_visionaire->GetObjectsLinkedTo(_id, linked);
 	for (const TLinkRef &ref : linked) {
 		TVisionaireObject *object = _visionaire->GetObjectById(ref.from);
@@ -762,7 +761,7 @@ void TVisionaireObject::GetChildren(TVList &out) const {
 			if (object)
 				out.push_back(object);
 		} else if (type->GetType() == eTypeData::kLinkList) {
-			const std::vector<TLink> &links = GetRefLinks(_data->GetValue(field, eTypeData::kLinkList));
+			const Std::vector<TLink> &links = GetRefLinks(_data->GetValue(field, eTypeData::kLinkList));
 			if (links.empty() || !links.front().IsParentLink())
 				continue;
 
@@ -775,8 +774,8 @@ void TVisionaireObject::GetChildren(TVList &out) const {
 	}
 }
 
-bool TVisionaireObject::ContainsLinkTo(const TVisionaireObject &other, std::vector<int> &fields,
-                                       std::vector<bool> &isList, std::vector<bool> &isParent) {
+bool TVisionaireObject::ContainsLinkTo(const TVisionaireObject &other, Std::vector<int> &fields,
+                                       Std::vector<bool> &isList, Std::vector<bool> &isParent) {
 	if (!isValid())
 		return false;
 
@@ -794,7 +793,7 @@ bool TVisionaireObject::ContainsLinkTo(const TVisionaireObject &other, std::vect
 			isParent.push_back(link.IsParentLink());
 			found = true;
 		} else if (type->GetType() == eTypeData::kLinkList) {
-			const std::vector<TLink> &links = GetRefLinks(_data->GetValue(field, eTypeData::kLinkList));
+			const Std::vector<TLink> &links = GetRefLinks(_data->GetValue(field, eTypeData::kLinkList));
 			for (const TLink &link : links) {
 				if (link.GetId().getId() != other._id.getId() || link.GetId().getTable() != other._id.getTable())
 					continue;

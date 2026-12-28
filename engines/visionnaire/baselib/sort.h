@@ -23,6 +23,7 @@
 #define VISIONNAIRE_BASELIB_SORT_H
 
 #include "common/scummsys.h"
+#include "common/std/vector.h"
 
 namespace Visionnaire {
 
@@ -54,6 +55,36 @@ private:
 	uint32 _histogram[4][256];
 	uint32 _offset[256];
 };
+
+/** Sorts and keeps the order of equal elements, which Common::sort() does not. */
+template<typename Iterator, typename Less>
+void stableSort(Iterator begin, Iterator end, Less less) {
+	const size_t count = end - begin;
+
+	if (count < 2)
+		return;
+
+	Iterator middle = begin + count / 2;
+
+	stableSort(begin, middle, less);
+	stableSort(middle, end, less);
+	if (!less(*middle, *(middle - 1)))
+		return;
+
+	auto left = Std::vector<typename Common::remove_reference<decltype(*begin)>::type>();
+
+	for (Iterator it = begin; it != middle; ++it)
+		left.push_back(*it);
+
+	size_t next = 0;
+
+	while (next < left.size()) {
+		if (middle != end && less(*middle, left[next]))
+			*begin++ = *middle++;
+		else
+			*begin++ = left[next++];
+	}
+}
 
 } // End of namespace Visionnaire
 

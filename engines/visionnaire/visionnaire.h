@@ -65,6 +65,11 @@ public:
 	 */
 	Common::String getGameId() const;
 
+	/**
+	 * Returns the file name of the archive with the project
+	 */
+	const char *getMainArchive() const;
+
 	EngineVersion getEngineVersion() const {
 		return _gameDescription->engineVersion;
 	}

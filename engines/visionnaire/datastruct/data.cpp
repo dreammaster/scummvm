@@ -21,12 +21,6 @@
 
 #include "visionnaire/datastruct/data.h"
 
-#include <cstdarg>
-#include <cstdio>
-#include <cstring>
-#include <new>
-#include <string>
-
 #include "visionnaire/baselib/xml_common.h"
 #include "visionnaire/baselib/xml_writer.h"
 #include "visionnaire/datastruct/data_grp.h"
@@ -41,9 +35,9 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 static const char *const kValueNull = "value != NULL";
 
 // Reports a null value address: logged at verbosity > 1, then asserted.
-static void reportNullValue(const wchar_t *message, int line) {
+static void reportNullValue(const char *message, int line) {
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(message);
+		wxLog::logexpanded("%s", message);
 	x_assert(false, kValueNull, kSourceFile, line);
 }
 
@@ -53,7 +47,7 @@ int &GetRefInt(const void *value) {
 	if (value)
 		return *const_cast<int *>(static_cast<const int *>(value));
 
-	reportNullValue(L"value for int is NULL", 0x1A);
+	reportNullValue("value for int is NULL", 0x1A);
 	emptyInt = 0;
 	return emptyInt;
 }
@@ -64,7 +58,7 @@ float &GetRefFloat(const void *value) {
 	if (value)
 		return *const_cast<float *>(static_cast<const float *>(value));
 
-	reportNullValue(L"value for float is NULL", 0x27);
+	reportNullValue("value for float is NULL", 0x27);
 	emptyFloat = 0;
 	return emptyFloat;
 }
@@ -75,7 +69,7 @@ bool &GetRefBool(const void *value) {
 	if (value)
 		return *const_cast<bool *>(static_cast<const bool *>(value));
 
-	reportNullValue(L"value for bool is NULL", 0x34);
+	reportNullValue("value for bool is NULL", 0x34);
 	emptybool = false;
 	return emptybool;
 }
@@ -86,7 +80,7 @@ TCharHolder &GetRefString(const void *value) {
 	if (value)
 		return *const_cast<TCharHolder *>(static_cast<const TCharHolder *>(value));
 
-	reportNullValue(L"value for string is NULL", 0x41);
+	reportNullValue("value for string is NULL", 0x41);
 	return emptyString;
 }
 
@@ -96,7 +90,7 @@ TCharHolder &GetRefPath(const void *value) {
 	if (value)
 		return *const_cast<TCharHolder *>(static_cast<const TCharHolder *>(value));
 
-	reportNullValue(L"value for path is NULL", 0x4E);
+	reportNullValue("value for path is NULL", 0x4E);
 	return emptyFileName;
 }
 
@@ -106,7 +100,7 @@ wxRect &GetRefRect(const void *value) {
 	if (value)
 		return *const_cast<wxRect *>(static_cast<const wxRect *>(value));
 
-	reportNullValue(L"value for rect is NULL", 0x5B);
+	reportNullValue("value for rect is NULL", 0x5B);
 	emptyRect = wxRect();
 	return emptyRect;
 }
@@ -117,7 +111,7 @@ wxPoint &GetRefPoint(const void *value) {
 	if (value)
 		return *const_cast<wxPoint *>(static_cast<const wxPoint *>(value));
 
-	reportNullValue(L"value for point is NULL", 0x68);
+	reportNullValue("value for point is NULL", 0x68);
 	emptyPoint = wxPoint();
 	return emptyPoint;
 }
@@ -128,7 +122,7 @@ TSprite &GetRefSprite(const void *value) {
 	if (value)
 		return *const_cast<TSprite *>(static_cast<const TSprite *>(value));
 
-	reportNullValue(L"value for sprite is NULL", 0x75);
+	reportNullValue("value for sprite is NULL", 0x75);
 	emptySprite.Clear();
 	return emptySprite;
 }
@@ -139,7 +133,7 @@ TLink &GetRefLink(const void *value) {
 	if (value)
 		return *const_cast<TLink *>(static_cast<const TLink *>(value));
 
-	reportNullValue(L"value for TLink is NULL", 0x82);
+	reportNullValue("value for TLink is NULL", 0x82);
 	emptyLink.Clear();
 	return emptyLink;
 }
@@ -158,16 +152,16 @@ TLink &GetRefLink(const void *value) {
 		return emptyList;                                                         \
 	}
 
-GET_REF_LIST(GetRefLinks, std::vector<TLink>, 0x97, L"value for list is NULL")
-GET_REF_LIST(GetRefVRect, std::vector<wxRect>, 0x9C, L"value for list is NULL")
-GET_REF_LIST(GetRefVPoint, std::vector<wxPoint>, 0xA1, L"value for list is NULL")
-GET_REF_LIST(GetRefVPath, std::vector<TCharHolder>, 0xA6, L"value for list is NULL")
-GET_REF_LIST(GetRefVInt, std::vector<int>, 0xAB, L"value for list is NULL")
-GET_REF_LIST(GetRefVFloat, std::vector<float>, 0xB0, L"value for list is NULL")
-GET_REF_LIST(GetRefVBool, std::vector<bool>, 0xB5, L"value for list is NULL")
-GET_REF_LIST(GetRefVString, std::vector<TCharHolder>, 0xBA, L"value for list is NULL")
-GET_REF_LIST(GetRefVSprite, std::vector<TSprite>, 0xBF, L"value for list is NULL")
-GET_REF_LIST(GetRefVText, std::vector<TTextLanguage>, 0xC4, L"value for list is NULL")
+GET_REF_LIST(GetRefLinks, Std::vector<TLink>, 0x97, "value for list is NULL")
+GET_REF_LIST(GetRefVRect, Std::vector<wxRect>, 0x9C, "value for list is NULL")
+GET_REF_LIST(GetRefVPoint, Std::vector<wxPoint>, 0xA1, "value for list is NULL")
+GET_REF_LIST(GetRefVPath, Std::vector<TCharHolder>, 0xA6, "value for list is NULL")
+GET_REF_LIST(GetRefVInt, Std::vector<int>, 0xAB, "value for list is NULL")
+GET_REF_LIST(GetRefVFloat, Std::vector<float>, 0xB0, "value for list is NULL")
+GET_REF_LIST(GetRefVBool, Std::vector<bool>, 0xB5, "value for list is NULL")
+GET_REF_LIST(GetRefVString, Std::vector<TCharHolder>, 0xBA, "value for list is NULL")
+GET_REF_LIST(GetRefVSprite, Std::vector<TSprite>, 0xBF, "value for list is NULL")
+GET_REF_LIST(GetRefVText, Std::vector<TTextLanguage>, 0xC4, "value for list is NULL")
 
 #undef GET_REF_LIST
 
@@ -189,20 +183,20 @@ int TData::GetDataSize(eTypeData type) {
 	case eTypeData::kUnused5:
 		return 0;
 	case eTypeData::kRectList:
-		return roundUp8(sizeof(std::vector<wxRect>));
+		return roundUp8(sizeof(Std::vector<wxRect>));
 	case eTypeData::kSpriteList:
-		return roundUp8(sizeof(std::vector<TSprite>));
+		return roundUp8(sizeof(Std::vector<TSprite>));
 	case eTypeData::kPointList:
-		return roundUp8(sizeof(std::vector<wxPoint>));
+		return roundUp8(sizeof(Std::vector<wxPoint>));
 	case eTypeData::kStringList:
 	case eTypeData::kPathList:
-		return roundUp8(sizeof(std::vector<TCharHolder>));
+		return roundUp8(sizeof(Std::vector<TCharHolder>));
 	case eTypeData::kIntList:
-		return roundUp8(sizeof(std::vector<int>));
+		return roundUp8(sizeof(Std::vector<int>));
 	case eTypeData::kFloatList:
-		return roundUp8(sizeof(std::vector<float>));
+		return roundUp8(sizeof(Std::vector<float>));
 	case eTypeData::kBoolList:
-		return roundUp8(sizeof(std::vector<bool>));
+		return roundUp8(sizeof(Std::vector<bool>));
 	case eTypeData::kPoint:
 		return roundUp8(sizeof(wxPoint));
 	case eTypeData::kRect:
@@ -212,9 +206,9 @@ int TData::GetDataSize(eTypeData type) {
 	case eTypeData::kLink:
 		return roundUp8(sizeof(TLink));
 	case eTypeData::kLinkList:
-		return roundUp8(sizeof(std::vector<TLink>));
+		return roundUp8(sizeof(Std::vector<TLink>));
 	case eTypeData::kTextList:
-		return roundUp8(sizeof(std::vector<TTextLanguage>));
+		return roundUp8(sizeof(Std::vector<TTextLanguage>));
 	}
 	return 0;
 }
@@ -243,26 +237,26 @@ void TData::CreateDataInstance(eTypeData type, void *value) {
 		new (value) TCharHolder();
 		break;
 	case eTypeData::kRectList:
-		new (value) std::vector<wxRect>();
+		new (value) Std::vector<wxRect>();
 		break;
 	case eTypeData::kSpriteList:
-		new (value) std::vector<TSprite>();
+		new (value) Std::vector<TSprite>();
 		break;
 	case eTypeData::kPointList:
-		new (value) std::vector<wxPoint>();
+		new (value) Std::vector<wxPoint>();
 		break;
 	case eTypeData::kStringList:
 	case eTypeData::kPathList:
-		new (value) std::vector<TCharHolder>();
+		new (value) Std::vector<TCharHolder>();
 		break;
 	case eTypeData::kIntList:
-		new (value) std::vector<int>();
+		new (value) Std::vector<int>();
 		break;
 	case eTypeData::kFloatList:
-		new (value) std::vector<float>();
+		new (value) Std::vector<float>();
 		break;
 	case eTypeData::kBoolList:
-		new (value) std::vector<bool>();
+		new (value) Std::vector<bool>();
 		break;
 	case eTypeData::kPoint:
 		*static_cast<wxPoint *>(value) = wxPoint();
@@ -277,10 +271,10 @@ void TData::CreateDataInstance(eTypeData type, void *value) {
 		new (value) TLink();
 		break;
 	case eTypeData::kLinkList:
-		new (value) std::vector<TLink>();
+		new (value) Std::vector<TLink>();
 		break;
 	case eTypeData::kTextList:
-		new (value) std::vector<TTextLanguage>();
+		new (value) Std::vector<TTextLanguage>();
 		break;
 	default:
 		break;
@@ -316,26 +310,26 @@ void TData::DeleteDataInstance(eTypeData type, void *value, TDataGroup *group) {
 		static_cast<TCharHolder *>(value)->~TCharHolder();
 		break;
 	case eTypeData::kRectList:
-		static_cast<std::vector<wxRect> *>(value)->~vector();
+		static_cast<Std::vector<wxRect> *>(value)->~vector();
 		break;
 	case eTypeData::kSpriteList:
-		static_cast<std::vector<TSprite> *>(value)->~vector();
+		static_cast<Std::vector<TSprite> *>(value)->~vector();
 		break;
 	case eTypeData::kPointList:
-		static_cast<std::vector<wxPoint> *>(value)->~vector();
+		static_cast<Std::vector<wxPoint> *>(value)->~vector();
 		break;
 	case eTypeData::kStringList:
 	case eTypeData::kPathList:
-		static_cast<std::vector<TCharHolder> *>(value)->~vector();
+		static_cast<Std::vector<TCharHolder> *>(value)->~vector();
 		break;
 	case eTypeData::kIntList:
-		static_cast<std::vector<int> *>(value)->~vector();
+		static_cast<Std::vector<int> *>(value)->~vector();
 		break;
 	case eTypeData::kFloatList:
-		static_cast<std::vector<float> *>(value)->~vector();
+		static_cast<Std::vector<float> *>(value)->~vector();
 		break;
 	case eTypeData::kBoolList:
-		static_cast<std::vector<bool> *>(value)->~vector();
+		static_cast<Std::vector<bool> *>(value)->~vector();
 		break;
 	case eTypeData::kSprite:
 		static_cast<TSprite *>(value)->~TSprite();
@@ -349,7 +343,7 @@ void TData::DeleteDataInstance(eTypeData type, void *value, TDataGroup *group) {
 		break;
 	}
 	case eTypeData::kLinkList: {
-		std::vector<TLink> *links = static_cast<std::vector<TLink> *>(value);
+		Std::vector<TLink> *links = static_cast<Std::vector<TLink> *>(value);
 		TVisionaire *visionaire = groupVisionaire(group);
 		if (visionaire && !visionaire->IsLinkRemovalSuppressed()) {
 			for (const TLink &link : *links) {
@@ -362,7 +356,7 @@ void TData::DeleteDataInstance(eTypeData type, void *value, TDataGroup *group) {
 		break;
 	}
 	case eTypeData::kTextList:
-		static_cast<std::vector<TTextLanguage> *>(value)->~vector();
+		static_cast<Std::vector<TTextLanguage> *>(value)->~vector();
 		break;
 	default:
 		break;
@@ -447,7 +441,7 @@ void TData::SerializeParam(const char *begin, const char *end, eTypeData type, v
 		GetRefBool(value) = ConvertToBool(begin, end);
 		break;
 	case eTypeData::kInt: {
-		std::string text(begin, end);
+		Common::String text(begin, end);
 		GetRefInt(value) = (int)dtol(text.c_str());
 		break;
 	}
@@ -539,7 +533,7 @@ bool TData::SerializeContent(TProjectFileWriter &writer, eTypeData type, int nam
 	return true;
 }
 
-static bool sameRects(const std::vector<wxRect> &a, const std::vector<wxRect> &b) {
+static bool sameRects(const Std::vector<wxRect> &a, const Std::vector<wxRect> &b) {
 	if (a.size() != b.size())
 		return false;
 	for (size_t i = 0; i < a.size(); i++) {
@@ -550,7 +544,7 @@ static bool sameRects(const std::vector<wxRect> &a, const std::vector<wxRect> &b
 }
 
 template<typename T>
-static bool sameElements(const std::vector<T> &a, const std::vector<T> &b) {
+static bool sameElements(const Std::vector<T> &a, const Std::vector<T> &b) {
 	if (a.size() != b.size())
 		return false;
 	for (size_t i = 0; i < a.size(); i++) {
@@ -560,7 +554,7 @@ static bool sameElements(const std::vector<T> &a, const std::vector<T> &b) {
 	return true;
 }
 
-static bool sameStrings(const std::vector<TCharHolder> &a, const std::vector<TCharHolder> &b) {
+static bool sameStrings(const Std::vector<TCharHolder> &a, const Std::vector<TCharHolder> &b) {
 	if (a.size() != b.size())
 		return false;
 	for (size_t i = 0; i < a.size(); i++) {
@@ -572,7 +566,7 @@ static bool sameStrings(const std::vector<TCharHolder> &a, const std::vector<TCh
 
 // Every link of `a` has to be somewhere in `b`, and the lists have to be the
 // same length.
-static bool sameLinks(const std::vector<TLink> &a, const std::vector<TLink> &b) {
+static bool sameLinks(const Std::vector<TLink> &a, const Std::vector<TLink> &b) {
 	if (a.size() != b.size())
 		return false;
 	for (const TLink &link : a) {
@@ -663,19 +657,9 @@ int TData::CompareDataWithValue(eTypeData type, const void *data, const void *va
 	return compareValues(type, data, value);
 }
 
-static wxString formatText(const wchar_t *format, ...) {
-	wchar_t buffer[128];
-	va_list args;
-
-	va_start(args, format);
-	vswprintf(buffer, 128, format, args);
-	va_end(args);
-	return wxString(buffer);
-}
-
 // Joins the printed elements with the separator.
 template<typename T, typename F>
-static wxString joinList(const std::vector<T> &list, const wchar_t *separator, F toText) {
+static wxString joinList(const Std::vector<T> &list, const char *separator, F toText) {
 	wxString result;
 	bool first = true;
 
@@ -690,7 +674,7 @@ static wxString joinList(const std::vector<T> &list, const wchar_t *separator, F
 
 static wxString linkText(const TLink &link, TVisionaire *visionaire) {
 	if (link.GetId().getId() == -1 && link.GetId().getTable() == 0xFF)
-		return wxString(L"[empty]");
+		return wxString("[empty]");
 
 	TVisionaireObject *object = visionaire->GetObjectById(link.GetId());
 	if (!object)
@@ -701,67 +685,67 @@ static wxString linkText(const TLink &link, TVisionaire *visionaire) {
 wxString TData::ToString(eTypeData type, void *value, TVisionaire *visionaire) {
 	switch (type) {
 	case eTypeData::kBool:
-		return wxString(GetRefBool(value) ? L"true" : L"false");
+		return wxString(GetRefBool(value) ? "true" : "false");
 	case eTypeData::kInt:
-		return formatText(L"%d", GetRefInt(value));
+		return Common::String::format("%d", GetRefInt(value));
 	case eTypeData::kString:
 		return wxString(GetRefString(value));
 	case eTypeData::kPath:
 		return GetRefPath(value).GetFullPath();
 	case eTypeData::kFloat:
-		return formatText(L"%f", (double)GetRefFloat(value));
+		return Common::String::format("%f", (double)GetRefFloat(value));
 	case eTypeData::kRectList:
-		return joinList(GetRefVRect(value), L", ", [](const wxRect &rect) {
-			return formatText(L"(%d,%d)-(%d,%d)", rect.GetLeft(), rect.GetTop(), rect.GetRight(), rect.GetBottom());
+		return joinList(GetRefVRect(value), ", ", [](const wxRect &rect) -> wxString {
+			return Common::String::format("(%d,%d)-(%d,%d)", rect.GetLeft(), rect.GetTop(), rect.GetRight(), rect.GetBottom());
 		});
 	case eTypeData::kSpriteList:
-		return joinList(GetRefVSprite(value), L", ", [](const TSprite &sprite) {
+		return joinList(GetRefVSprite(value), ", ", [](const TSprite &sprite) -> wxString {
 			return sprite.ToLuaString();
 		});
 	case eTypeData::kPointList:
-		return joinList(GetRefVPoint(value), L", ", [](const wxPoint &point) {
-			return formatText(L"(%d,%d)", point.x, point.y);
+		return joinList(GetRefVPoint(value), ", ", [](const wxPoint &point) -> wxString {
+			return Common::String::format("(%d,%d)", point.x, point.y);
 		});
 	case eTypeData::kStringList:
-		return joinList(GetRefVString(value), L", ", [](const TCharHolder &text) {
+		return joinList(GetRefVString(value), ", ", [](const TCharHolder &text) -> wxString {
 			return wxString(text);
 		});
 	case eTypeData::kIntList:
-		return joinList(GetRefVInt(value), L", ", [](int number) {
+		return joinList(GetRefVInt(value), ", ", [](int number) -> wxString {
 			return CONVTOSTR(number);
 		});
 	case eTypeData::kPathList:
-		return joinList(GetRefVPath(value), L", ", [](const TCharHolder &path) {
+		return joinList(GetRefVPath(value), ", ", [](const TCharHolder &path) -> wxString {
 			wxString text;
 			toUTF(&text, path.mb_str());
 			return text;
 		});
 	case eTypeData::kFloatList:
-		return joinList(GetRefVFloat(value), L", ", [](float number) {
-			return formatText(L"%.2f", (double)number);
+		return joinList(GetRefVFloat(value), ", ", [](float number) -> wxString {
+			return Common::String::format("%.2f", (double)number);
 		});
 	case eTypeData::kBoolList: // (the format of the original was not read: it is only the text of the console)
-		return joinList(GetRefVBool(value), L", ", [](bool flag) {
-			return wxString(flag ? L"1" : L"0");
+		return joinList(GetRefVBool(value), ", ", [](bool flag) -> wxString {
+			return wxString(flag ? "1" : "0");
 		});
 	case eTypeData::kPoint: {
 		const wxPoint &point = GetRefPoint(value);
-		return formatText(L"%d,%d", point.x, point.y);
+		return Common::String::format("%d,%d", point.x, point.y);
 	}
 	case eTypeData::kRect: {
 		const wxRect &rect = GetRefRect(value);
-		return formatText(L"%d,%d-%d,%d", rect.GetLeft(), rect.GetTop(), rect.GetRight(), rect.GetBottom());
+		return Common::String::format("%d,%d-%d,%d", rect.GetLeft(), rect.GetTop(), rect.GetRight(), rect.GetBottom());
 	}
 	case eTypeData::kSprite:
 		return GetRefSprite(value).ToLuaString();
 	case eTypeData::kLink: {
 		const TLink &link = GetRefLink(value);
 		if (link.IsAnyLink())
-			return wxString(L"[any]");
+			return wxString("[any]");
 		return linkText(link, visionaire);
 	}
 	case eTypeData::kLinkList:
-		return joinList(GetRefLinks(value), L"\n", [visionaire](const TLink &link) {
+		return joinList(GetRefLinks(value), "\n", [visionaire](const TLink &link) -> wxString {
 			return linkText(link, visionaire);
 		});
 	default:
@@ -838,28 +822,28 @@ void TData::Assign(eTypeData type, void *dest, const void *source) {
 		GetRefFloat(dest) = *static_cast<const float *>(source);
 		break;
 	case eTypeData::kRectList:
-		GetRefVRect(dest) = *static_cast<const std::vector<wxRect> *>(source);
+		GetRefVRect(dest) = *static_cast<const Std::vector<wxRect> *>(source);
 		break;
 	case eTypeData::kSpriteList:
-		GetRefVSprite(dest) = *static_cast<const std::vector<TSprite> *>(source);
+		GetRefVSprite(dest) = *static_cast<const Std::vector<TSprite> *>(source);
 		break;
 	case eTypeData::kPointList:
-		GetRefVPoint(dest) = *static_cast<const std::vector<wxPoint> *>(source);
+		GetRefVPoint(dest) = *static_cast<const Std::vector<wxPoint> *>(source);
 		break;
 	case eTypeData::kStringList:
-		GetRefVString(dest) = *static_cast<const std::vector<TCharHolder> *>(source);
+		GetRefVString(dest) = *static_cast<const Std::vector<TCharHolder> *>(source);
 		break;
 	case eTypeData::kIntList:
-		GetRefVInt(dest) = *static_cast<const std::vector<int> *>(source);
+		GetRefVInt(dest) = *static_cast<const Std::vector<int> *>(source);
 		break;
 	case eTypeData::kPathList:
-		GetRefVPath(dest) = *static_cast<const std::vector<TCharHolder> *>(source);
+		GetRefVPath(dest) = *static_cast<const Std::vector<TCharHolder> *>(source);
 		break;
 	case eTypeData::kFloatList:
-		GetRefVFloat(dest) = *static_cast<const std::vector<float> *>(source);
+		GetRefVFloat(dest) = *static_cast<const Std::vector<float> *>(source);
 		break;
 	case eTypeData::kBoolList:
-		GetRefVBool(dest) = *static_cast<const std::vector<bool> *>(source);
+		GetRefVBool(dest) = *static_cast<const Std::vector<bool> *>(source);
 		break;
 	case eTypeData::kPoint:
 		GetRefPoint(dest) = *static_cast<const wxPoint *>(source);
@@ -871,7 +855,7 @@ void TData::Assign(eTypeData type, void *dest, const void *source) {
 		GetRefSprite(dest) = *static_cast<const TSprite *>(source);
 		break;
 	case eTypeData::kTextList:
-		GetRefVText(dest) = *static_cast<const std::vector<TTextLanguage> *>(source);
+		GetRefVText(dest) = *static_cast<const Std::vector<TTextLanguage> *>(source);
 		break;
 	default:
 		break;

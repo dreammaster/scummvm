@@ -62,7 +62,7 @@ wxString TTScene::GetNameLanguage() const {
 	return name.GetTextString();
 }
 
-void TTScene::GetSoundsOnScene(std::vector<TCharHolder> &sounds) const {
+void TTScene::GetSoundsOnScene(Std::vector<TCharHolder> &sounds) const {
 	TVList actions;
 	TVList parts;
 

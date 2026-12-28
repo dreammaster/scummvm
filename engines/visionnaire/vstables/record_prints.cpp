@@ -20,12 +20,9 @@
  */
 
 // The lists that the console prints: each makes the lines of one table, by name.
-#include <algorithm>
-#include <cstdarg>
-#include <cwchar>
-#include <list>
 
 #include "visionnaire/datastruct/visionaire_object.h"
+#include "visionnaire/baselib/sort.h"
 #include "visionnaire/vstables/tt_scene.h"
 #include "visionnaire/vstables/field_ids.h"
 #include "visionnaire/vstables/records.h"
@@ -38,125 +35,105 @@ static bool cmpName(const TVisionaireObject *left, const TVisionaireObject *righ
 	return left->GetName().Cmp(right->GetName()) < 0;
 }
 
-static const wchar_t *trueOrFalse(bool value) {
-	return value ? L"T" : L"F";
-}
-
-static wxString format(const wchar_t *text, ...);
-
-static wxString formatV(const wchar_t *text, va_list arguments) {
-	wchar_t buffer[1024];
-
-	std::vswprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), text, arguments);
-	return wxString(buffer);
-}
-
-static wxString format(const wchar_t *text, ...) {
-	va_list arguments;
-
-	va_start(arguments, text);
-
-	wxString result = formatV(text, arguments);
-
-	va_end(arguments);
-	return result;
+static const char *trueOrFalse(bool value) {
+	return value ? "T" : "F";
 }
 
 // Table 4. A line of the scene (name, id, menu or playable scene, the brightness in percent), then one of its
 // music (the file, the volume, the balance), then an empty one.
-void TTScene::PrintScenes(std::list<wxString> &lines, TVisionaireGame &game) {
+void TTScene::PrintScenes(Std::list<wxString> &lines, TVisionaireGame &game) {
 	TVList scenes;
 
 	game.GetList(4, scenes, false);
 
 	if (scenes.size() == 0) {
-		lines.push_back(wxString(L"This Game Has No Scenes"));
+		lines.push_back(wxString("This Game Has No Scenes"));
 		return;
 	}
 
-	lines.push_back(wxString(L"All Scenes:"));
-	std::sort(scenes.begin(), scenes.end(), cmpName);
+	lines.push_back(wxString("All Scenes:"));
+	stableSort(scenes.begin(), scenes.end(), cmpName);
 
 	for (TVisionaireObject *object : scenes) {
 		TVisObjRef scene(object);
-		const wchar_t *kind = scene.GetBool(kSceneIsMenu) ? L"Menu" : L"Playable Scene";
+		const char *kind = scene.GetBool(kSceneIsMenu) ? "Menu" : "Playable Scene";
 
-		lines.push_back(format(L"Scene: \"%ls\" (Id: %d), %ls, Brightness: %d%%", scene.GetName().c_str().c_str(), PackVisId(scene.GetId()), kind,
-		                       scene.GetInt(kSceneBrightness)));
-		lines.push_back(format(L"Background Music: %ls, Volume: %d, Balance: %d", scene.GetPath(kSceneBackgroundMusic).GetFullPath().wc_str(),
-		                       scene.GetInt(kSceneMusicVolume), scene.GetInt(kSceneMusicBalance)));
+		lines.push_back(wxString(Common::String::format("Scene: \"%s\" (Id: %d), %s, Brightness: %d%%", scene.GetName().mb_str(), PackVisId(scene.GetId()), kind,
+		                       scene.GetInt(kSceneBrightness))));
+		lines.push_back(wxString(Common::String::format("Background Music: %s, Volume: %d, Balance: %d", scene.GetPath(kSceneBackgroundMusic).GetFullPath().mb_str().c_str(),
+		                       scene.GetInt(kSceneMusicVolume), scene.GetInt(kSceneMusicBalance))));
 		lines.push_back(wxString());
 	}
 }
 
 // Table 0. The line of the character (name, id, the scene and its id), the line of whether it is active (T or F)
 // and its visibility, an empty one.
-void TTCharacter::PrintCharacters(std::list<wxString> &lines, TVisionaireGame &game) {
+void TTCharacter::PrintCharacters(Std::list<wxString> &lines, TVisionaireGame &game) {
 	TVList characters;
 
 	game.GetList(0, characters, false);
 
 	if (characters.size() == 0) {
-		lines.push_back(wxString(L"This Game Has No Scenes"));
+		lines.push_back(wxString("This Game Has No Scenes"));
 		return;
 	}
 
-	lines.push_back(wxString(L"All Characters:"));
-	std::sort(characters.begin(), characters.end(), cmpName);
+	lines.push_back(wxString("All Characters:"));
+	stableSort(characters.begin(), characters.end(), cmpName);
 
 	for (TVisionaireObject *object : characters) {
 		TVisObjRef character(*object);
 		TVisObjRef scene = character.GetLink(kCharacterScene);
 
-		lines.push_back(format(L"Character: \"%ls\" (Id: %d), Current Scene: \"%ls\" (Id: %d)", character.GetName().c_str().c_str(),
-		                       PackVisId(character.GetId()), scene.GetName().c_str().c_str(), PackVisId(scene.GetId())));
-		lines.push_back(format(L"Active: %ls, Visibility: %d%%", trueOrFalse(character.GetBool(kCharacterActive)),
-		                       character.GetInt(kCharacterVisibility)));
+		lines.push_back(wxString(Common::String::format("Character: \"%s\" (Id: %d), Current Scene: \"%s\" (Id: %d)", character.GetName().mb_str(),
+		                       PackVisId(character.GetId()), scene.GetName().mb_str(), PackVisId(scene.GetId()))));
+		lines.push_back(wxString(Common::String::format("Active: %s, Visibility: %d%%", trueOrFalse(character.GetBool(kCharacterActive)),
+		                       character.GetInt(kCharacterVisibility))));
 		lines.push_back(wxString());
 	}
 }
 
 // Table 10, a line for each condition with its value (T or F).
-void TTCondition::PrintConditions(std::list<wxString> &lines, TVisionaireGame &game) {
+void TTCondition::PrintConditions(Std::list<wxString> &lines, TVisionaireGame &game) {
 	TVList conditions;
 
 	game.GetList(10, conditions, false);
 
 	if (conditions.size() == 0) {
-		lines.push_back(wxString(L"This Game Has No Conditions"));
+		lines.push_back(wxString("This Game Has No Conditions"));
 		return;
 	}
 
-	lines.push_back(wxString(L"All Conditions:"));
-	std::sort(conditions.begin(), conditions.end(), cmpName);
+	lines.push_back(wxString("All Conditions:"));
+	stableSort(conditions.begin(), conditions.end(), cmpName);
 
 	for (TVisionaireObject *object : conditions) {
 		TVisObjRef condition(object);
 
-		lines.push_back(format(L"Condition: \"%ls\" (Id: %d), Value: %ls", condition.GetName().c_str().c_str(), PackVisId(condition.GetId()),
-		                       trueOrFalse(condition.GetBool(kConditionValue))));
+		lines.push_back(wxString(Common::String::format("Condition: \"%s\" (Id: %d), Value: %s", condition.GetName().mb_str(), PackVisId(condition.GetId()),
+		                       trueOrFalse(condition.GetBool(kConditionValue)))));
 	}
 }
 
 // Table 20, a line for each value with its number.
-void TTValue::PrintValues(std::list<wxString> &lines, TVisionaireGame &game) {
+void TTValue::PrintValues(Std::list<wxString> &lines, TVisionaireGame &game) {
 	TVList values;
 
 	game.GetList(20, values, false);
 
 	if (values.size() == 0) {
-		lines.push_back(wxString(L"This Game Has No Values"));
+		lines.push_back(wxString("This Game Has No Values"));
 		return;
 	}
 
-	lines.push_back(wxString(L"All Values:"));
-	std::sort(values.begin(), values.end(), cmpName);
+	lines.push_back(wxString("All Values:"));
+	stableSort(values.begin(), values.end(), cmpName);
 
 	for (TVisionaireObject *object : values) {
 		TVisObjRef value(object);
 
-		lines.push_back(format(L"Value: \"%ls\" (Id: %d), Value: %d", value.GetName().c_str().c_str(), PackVisId(value.GetId()),
-		                       value.GetInt(kValueInt)));
+		lines.push_back(wxString(Common::String::format("Value: \"%s\" (Id: %d), Value: %d", value.GetName().mb_str(), PackVisId(value.GetId()),
+		                       value.GetInt(kValueInt))));
 	}
 }
 

@@ -21,8 +21,7 @@
 
 #include "visionnaire/datastruct/table.h"
 
-#include <algorithm>
-
+#include "visionnaire/baselib/sort.h"
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/baselib/xml_writer.h"
 #include "visionnaire/datastruct/visionaire.h"
@@ -59,8 +58,8 @@ bool TTable::GetObjectAtPosition(TVisionaireObject **object, int position) const
 // The hash index first, then a binary search of the (id-ordered) list.
 TVisionaireObject *TTable::GetObject(const TId &id) const {
 	auto it = _index.find(id.getId());
-	if (it != _index.end() && it->second >= 0 && (size_t)it->second < _objects.size())
-		return _objects[it->second];
+	if (it != _index.end() && it->_value >= 0 && (size_t)it->_value < _objects.size())
+		return _objects[it->_value];
 
 	size_t low = 0;
 	size_t high = _objects.size();
@@ -81,8 +80,8 @@ bool TTable::GetObject(const TId &id, TVisObjRef &out, bool quiet) const {
 	TVisionaireObject *object = GetObject(id);
 	if (!object) {
 		if (!quiet && wxLog::loglevel > 0)
-			wxLog::logexpanded(L"TTable::GetObject: object %d not found in table %ls", id.getId(),
-			                   _name.c_str());
+			wxLog::logexpanded("TTable::GetObject: object %d not found in table %s", id.getId(),
+			                   _name.mb_str().c_str());
 		return false;
 	}
 
@@ -103,7 +102,7 @@ TVisionaireObject *TTable::GetObject(const wxString &name) const {
 bool TTable::GetObjectPosition(const TId &id, unsigned long &position) const {
 	auto it = _index.find(id.getId());
 	if (it != _index.end()) {
-		position = it->second;
+		position = it->_value;
 		return true;
 	}
 
@@ -130,7 +129,7 @@ void TTable::ensureNameIndex() const {
 		return;
 
 	_byName = _objects;
-	std::stable_sort(_byName.begin(), _byName.end(), [](const TVisionaireObject *a, const TVisionaireObject *b) {
+	stableSort(_byName.begin(), _byName.end(), [](const TVisionaireObject *a, const TVisionaireObject *b) {
 		return a->GetName().Cmp(b->GetName()) < 0;
 	});
 	_nameIndexBuilt = true;
@@ -184,7 +183,7 @@ bool TTable::GetList(TVList &out, bool sortByOrder) const {
 		out.push_back(object);
 
 	if (sortByOrder)
-		std::sort(out.begin(), out.end(), cmpOrder);
+		stableSort(out.begin(), out.end(), cmpOrder);
 	return true;
 }
 
@@ -192,8 +191,8 @@ TVisionaireObject *TTable::GetActiveObject(const TId &id) {
 	if (_activeLinkField == -1) {
 		x_assert(false, "false", kSourceFile, 0x140);
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"TTable::GetActiveObject: table %ls (id: %d) does not store active objects",
-			                   TXMLNames::GetString(_description).c_str(), _description);
+			wxLog::logexpanded("TTable::GetActiveObject: table %s (id: %d) does not store active objects",
+			                   TXMLNames::GetString(_description).mb_str().c_str(), _description);
 		return nullptr;
 	}
 
@@ -217,8 +216,8 @@ TVisionaireObject *TTable::CreateActiveObject(const TId &id) {
 	if (id.getId() == -1 && id.getTable() == 0xFF) {
 		x_assert(false, "false", kSourceFile, 0x2A4);
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"TTable::CreateActiveObject: table %ls (id: %d) does not store active objects",
-			                   TXMLNames::GetString(_description).c_str(), _description);
+			wxLog::logexpanded("TTable::CreateActiveObject: table %s (id: %d) does not store active objects",
+			                   TXMLNames::GetString(_description).mb_str().c_str(), _description);
 		return object;
 	}
 
@@ -239,18 +238,25 @@ void TTable::addObject(TVisionaireObject *object, bool atEnd) {
 		_objects.push_back(object);
 		_index[object->GetId24()] = (int)_objects.size() - 1;
 	} else {
-		auto position = std::lower_bound(_objects.begin(), _objects.end(), object,
-		                                 [](const TVisionaireObject *a, const TVisionaireObject *b) {
-			                                 return a->GetId24() < b->GetId24();
-		                                 });
-		_objects.insert(position, object);
+		size_t low = 0;
+		size_t high = _objects.size();
+
+		while (low < high) {
+			const size_t middle = (low + high) / 2;
+
+			if (_objects[middle]->GetId24() < object->GetId24())
+				low = middle + 1;
+			else
+				high = middle;
+		}
+		_objects.insert(_objects.begin() + low, object);
 		rebuildIndex();
 	}
 
 	x_assert(_index.size() == _objects.size(), "ObjectsHash.size() == Objects.size()", kSourceFile, 0x28A);
 	if (_index.size() != _objects.size()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"table %d not in sync, recreating index", _identifier);
+			wxLog::logexpanded("table %d not in sync, recreating index", _identifier);
 		// The original recreates the index here.
 	}
 
@@ -332,7 +338,7 @@ void TTable::BeginPaste() {
 // The objects made since BeginPaste() get their parent ids mapped and their links validated.
 void TTable::EndPaste(bool notify) {
 	if (_pasteBase >= 0 && _pasteBase < _nextId) {
-		std::vector<TVisionaireObject *> pasted;
+		Std::vector<TVisionaireObject *> pasted;
 
 		for (TVisionaireObject *object : _objects) {
 			if (object->GetId24() >= _pasteBase)
@@ -371,7 +377,7 @@ bool TTable::RemoveObject(TVisionaireObject *object) {
 	x_assert(object != nullptr, "obj != NULL", kSourceFile, 0x321);
 
 	if (_nameIndexBuilt) {
-		auto it = std::find(_byName.begin(), _byName.end(), object);
+		auto it = Common::find(_byName.begin(), _byName.end(), object);
 		if (it != _byName.end())
 			_byName.erase(it);
 	}
@@ -392,7 +398,7 @@ void TTable::Clear() {
 	_nextId = 0;
 	_versionedId = -1;
 
-	std::vector<TVisionaireObject *> objects;
+	Std::vector<TVisionaireObject *> objects;
 	objects.swap(_objects);
 	_index.clear();
 	_byName.clear();
@@ -436,9 +442,9 @@ void TTable::ValidateParentLinks() {
 		}
 
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"TTable::ValidateParentLinks: object '%hs' (id: %d) in table %ls (id: %d) does not have a valid parent",
+			wxLog::logexpanded("TTable::ValidateParentLinks: object '%s' (id: %d) in table %s (id: %d) does not have a valid parent",
 			                   object->GetName().mb_str(), object->GetId24(),
-			                   TXMLNames::GetString(_description).c_str(), _description);
+			                   TXMLNames::GetString(_description).mb_str().c_str(), _description);
 	}
 }
 

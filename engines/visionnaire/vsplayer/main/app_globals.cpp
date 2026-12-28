@@ -21,10 +21,6 @@
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 
-#include "visionnaire/graphicslib/vector3d.h"
-#include "visionnaire/vsplayer/control/th_game_control.h"
-#include "visionnaire/vsplayer/control/game_control.h"
-
 namespace Visionnaire {
 
 SDL_Window *VSPlayerWindow = nullptr;
@@ -36,14 +32,12 @@ wxString strAppName;
 wxSize surfaceSize = {0x500, 0x2D0};
 wxSize renderSize = {0x500, 0x2D0};
 bool g_unlockAspect = false;
-const wchar_t *g_loadingState = L"Loading";
-wxString passwd(L"SAVEGAMEPWD30");
+const char *g_loadingState = "Loading";
+wxString passwd("SAVEGAMEPWD30");
 
 TStandardPaths standardPaths;
 
 wxFileName g_logfile;
-
-std::FILE *LogFile = nullptr;
 
 int AppStatus = 0;
 int isProgramLooping = 0;
@@ -70,23 +64,23 @@ float startspeed = 0.1f;
 
 bool matricesActive = false;
 
-std::vector<float> matrix1;
-std::vector<float> matrix2;
-std::vector<float> textMatrix;
-std::vector<float> invMatrix1;
-std::vector<int> fontShaderIndizes;
+Std::vector<float> matrix1;
+Std::vector<float> matrix2;
+Std::vector<float> textMatrix;
+Std::vector<float> invMatrix1;
+Std::vector<int> fontShaderIndizes;
 int fontShader = 0;
-std::vector<std::string> luaDrawBeforeScene;
-std::vector<std::string> luaDrawAfterScene;
-std::vector<std::string> luaDrawAfterInterfaces;
-std::string drawLua;
+Std::vector<Common::String> luaDrawBeforeScene;
+Std::vector<Common::String> luaDrawAfterScene;
+Std::vector<Common::String> luaDrawAfterInterfaces;
+Common::String drawLua;
 float b2xoffset = 0.0f;
 float b2yoffset = 0.0f;
 
 wxString passw("AGAME4VISPL4");
 unsigned int Vflags = 0;
 wxString FirstSceneName;
-wxString VSPlayerTitle(L"Visionaire Player");
+wxString VSPlayerTitle("Visionaire Player");
 
 bool EngineUpdatePaused = false;
 
@@ -97,8 +91,8 @@ int bLeftButtonPressed = 0;
 unsigned int lastMultigestureTicks = 0xFFFFFFFFu;
 bool CanLoseFocus = true;
 bool g_bMoviePauseAllowed = true;
-std::string protectedEngineEventHandler;
-std::string subtitleHook;
+Common::String protectedEngineEventHandler;
+Common::String subtitleHook;
 wxCriticalSection g_loadingScreenLock;
 unsigned int lastFrameEnd = 0;
 float fps = 0.0f;
@@ -110,7 +104,7 @@ bool hasInverseMatrix() {
 	return invMatrix1.size() == 9;
 }
 
-static idVec3 transformThrough(const std::vector<float> &numbers, const wxPoint &point) {
+static idVec3 transformThrough(const Std::vector<float> &numbers, const wxPoint &point) {
 	idMat3 matrix;
 
 	for (int i = 0; i < 9; i++)

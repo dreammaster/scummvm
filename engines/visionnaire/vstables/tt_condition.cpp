@@ -41,20 +41,15 @@ bool TTCondition::IsTrue(TVList &evaluating) const {
 			continue;
 
 		if (wxLog::loglevel > 0) {
-			std::wstring chain;
+			Common::String chain;
 
 			for (TVisionaireObject *entry : evaluating) {
-				wchar_t text[512];
-
-				swprintf(text, 512, L"'%ls' (id: %d) ", entry->GetName().c_str().c_str(), entry->GetId24());
-				chain += text;
+				chain += Common::String::format("'%s' (id: %d) ", entry->GetName().mb_str(), entry->GetId24());
 			}
-			wchar_t last[512];
-			swprintf(last, 512, L"'%ls' (id: %d)", GetName().c_str().c_str(), GetObjectPointer()->GetId24());
-			chain += last;
+			chain += Common::String::format("'%s' (id: %d)", GetName().mb_str(), GetObjectPointer()->GetId24());
 
-			wxLog::logexpanded(L"Tried to evaluate condition '%ls' (id: %d) which has a cyclic reference: %ls",
-			                   evaluating.front()->GetName().c_str().c_str(), evaluating.front()->GetId24(),
+			wxLog::logexpanded("Tried to evaluate condition '%s' (id: %d) which has a cyclic reference: %s",
+			                   evaluating.front()->GetName().mb_str(), evaluating.front()->GetId24(),
 			                   chain.c_str());
 		}
 		return false;
@@ -96,14 +91,14 @@ bool TTCondition::IsTrue(TVList &evaluating) const {
 	// inverted when its flag in ConditionConditionsNegate (a list of booleans) says so; ConditionOperator 0 is
 	// the AND of all of them, 1 the OR of all of them, any other operator gives false.
 	TVList conditions;
-	std::vector<bool> negate;
+	Std::vector<bool> negate;
 
 	GetLinks(kConditionConditions, TypeOrder::kValue0, conditions);
 	GetBools(kConditionConditionsNegate, negate);
 
 	evaluating.push_back(*this);
 
-	std::vector<bool> results;
+	Std::vector<bool> results;
 	size_t index = 0;
 
 	for (TVisionaireObject *object : conditions) {

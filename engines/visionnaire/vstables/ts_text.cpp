@@ -21,10 +21,6 @@
 
 #include "visionnaire/vstables/ts_text.h"
 
-#include <cstdio>
-#include <cwchar>
-#include <string>
-
 #include "visionnaire/baselib/t_composed_file_manager.h"
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/datastruct/visionaire_object.h"
@@ -128,7 +124,7 @@ void TSText::InvalidTag() {
 	wxString text = _active.GetStr(kTextRemainingText);
 
 	if (wxLog::loglevel > 0)
-		wxLog::logexpanded(L"Invalid tag in text: '%s'", text.wc_str());
+		wxLog::logexpanded("Invalid tag in text: '%s'", text.mb_str().c_str());
 }
 
 int TSText::GetPauseLength(unsigned long characters) {
@@ -138,15 +134,15 @@ int TSText::GetPauseLength(unsigned long characters) {
 // The text that is left is cut at its first pause tag: what is before the tag is the part shown now, what is
 // after it stays.
 void TSText::CalculateRestText() {
-	std::wstring rest = _active.GetStr(kTextRemainingText).ToStdWstring();
-	std::wstring current = _active.GetStr(kTextCurrentText).ToStdWstring();
+	Common::U32String rest = _active.GetStr(kTextRemainingText).ToU32String();
+	Common::U32String current = _active.GetStr(kTextCurrentText).ToU32String();
 	int duration = _active.GetInt(kTextTimeToWait);
-	std::size_t tag = rest.find(L"<p");
+	size_t tag = rest.find(Common::U32String("<p"));
 	bool scaled = false;
 
 	_active.SetValue(kTextWaitForAudio, false, TSendEventEnum::kSendEvent);
 
-	if (tag == std::wstring::npos) {
+	if (tag == Common::U32String::npos) {
 		// no more tags: everything that is left is the part shown now
 		current = rest;
 		rest.clear();
@@ -168,27 +164,27 @@ void TSText::CalculateRestText() {
 	} else {
 		current = rest.substr(0, tag);
 
-		std::size_t start = tag + 2;
-		std::size_t close = start;
+		size_t start = tag + 2;
+		size_t close = start;
 
-		while (close < rest.size() && rest[close] != L'>')
+		while (close < rest.size() && rest[close] != '>')
 			close++;
 
 		if (start >= rest.size() || close >= rest.size()) {
 			// (the tag does not end: the text is left as it is)
 			InvalidTag();
 		} else {
-			std::size_t next = close + 1;
+			size_t next = close + 1;
 			bool numeric = false;
 
-			if (rest.compare(start, 2, L"t>") == 0) {
+			if (rest.substr(start, 2) == Common::U32String("t>")) {
 				// <pt>
 				duration = GetPauseLength(tag);
 				scaled = true;
 			} else if (start == close) {
 				// <p>
 				duration = -1;
-			} else if (rest[start] == L'a') {
+			} else if (rest[start] == 'a') {
 				// <pa>: the speech decides
 				duration = -1;
 
@@ -201,11 +197,11 @@ void TSText::CalculateRestText() {
 						int id = PackVisId(_data.GetId());
 
 						if (_speechFile.GetName().IsEmpty()) {
-							wxLog::logexpanded(L"text of '%s' (id: %d) has a <pa> pause tag but no speech file.",
-							                   name.wc_str(), id);
+							wxLog::logexpanded("text of '%s' (id: %d) has a <pa> pause tag but no speech file.",
+							                   name.mb_str().c_str(), id);
 						} else {
-							wxLog::logexpanded(L"Speech file '%s' for text of '%s' (id: %d) does not exist.",
-							                   _speechFile.GetFullPath().wc_str(), name.wc_str(), id);
+							wxLog::logexpanded("Speech file '%s' for text of '%s' (id: %d) does not exist.",
+							                   _speechFile.GetFullPath().mb_str().c_str(), name.mb_str().c_str(), id);
 						}
 					}
 
@@ -223,26 +219,30 @@ void TSText::CalculateRestText() {
 
 			if (numeric) {
 				// <p5>, <p5s>, <p500ms>
-				std::size_t end = close;
+				size_t end = close;
 				bool milliseconds = false;
 
-				if (rest[close - 1] == L's') {
+				if (rest[close - 1] == 's') {
 					end = close - 1;
 
-					if (end > start && rest[close - 2] == L'm') {
+					if (end > start && rest[close - 2] == 'm') {
 						end = close - 2;
 						milliseconds = true;
 					}
 				}
 
-				std::wstring digits = rest.substr(start, end - start);
+				Common::U32String digits = rest.substr(start, end - start);
 
-				if (digits.find_first_not_of(L"0123456789") != std::wstring::npos) {
+				bool valid = true;
+
+				for (uint32 digit : digits)
+					valid = valid && digit >= '0' && digit <= '9';
+
+				if (!valid) {
 					InvalidTag();
 				} else {
-					int value = duration;
+					const int value = digits.empty() ? duration : atoi(digits.encode().c_str());
 
-					std::swscanf(digits.c_str(), L"%d", &value);
 					duration = milliseconds ? value : value * 1000;
 					scaled = true;
 				}

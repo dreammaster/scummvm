@@ -35,29 +35,6 @@
 
 // Temporary: headers that no compiled file includes yet
 #include "visionnaire/baselib/matroska.h"
-#include "visionnaire/baselib/t_field_value.h"
-#include "visionnaire/baselib/t_text_language.h"
-#include "visionnaire/baselib/t_xml_names.h"
-#include "visionnaire/baselib/xml_common.h"
-#include "visionnaire/baselib/xml_dom.h"
-#include "visionnaire/baselib/xml_writer.h"
-#include "visionnaire/datastruct/binary_project_reader.h"
-#include "visionnaire/datastruct/compare_info.h"
-#include "visionnaire/datastruct/data.h"
-#include "visionnaire/datastruct/data_grp.h"
-#include "visionnaire/datastruct/event_handler.h"
-#include "visionnaire/datastruct/link.h"
-#include "visionnaire/datastruct/load_save_progress_event.h"
-#include "visionnaire/datastruct/table.h"
-#include "visionnaire/datastruct/type.h"
-#include "visionnaire/datastruct/type_grp.h"
-#include "visionnaire/datastruct/v_list.h"
-#include "visionnaire/datastruct/ved_file.h"
-#include "visionnaire/datastruct/vis_enums.h"
-#include "visionnaire/datastruct/vis_obj_ref.h"
-#include "visionnaire/datastruct/visionaire.h"
-#include "visionnaire/datastruct/visionaire_object.h"
-#include "visionnaire/datastruct/xml_project_reader.h"
 #include "visionnaire/graphicslib/builtin_shaders.h"
 #include "visionnaire/graphicslib/freetype_font.h"
 #include "visionnaire/graphicslib/gl_backend.h"
@@ -81,9 +58,6 @@
 #include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/soundengine/t_sound_stream.h"
 #include "visionnaire/stubs/glm_stub.h"
-#include "visionnaire/stubs/sdl_stub.h"
-#include "visionnaire/utils/t_signal_data.h"
-#include "visionnaire/utils/t_signal_slot.h"
 #include "visionnaire/utils/tween.h"
 #include "visionnaire/v501/t_sound_base.h"
 #include "visionnaire/v501/t_sound_ffmpeg.h"
@@ -101,7 +75,6 @@
 #include "visionnaire/vscommon/scripting/argument_parser.h"
 #include "visionnaire/vscommon/scripting/argument_syntax.h"
 #include "visionnaire/vscommon/scripting/command.h"
-#include "visionnaire/vscommon/scripting/id.h"
 #include "visionnaire/vscommon/scripting/lua.h"
 #include "visionnaire/vscommon/scripting/lua_api.h"
 #include "visionnaire/vscommon/scripting/lua_conversion.h"
@@ -112,7 +85,6 @@
 #include "visionnaire/vscommon/t_point_size.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
-#include "visionnaire/vsplayer/actions/tg_action_info.h"
 #include "visionnaire/vsplayer/animation_game.h"
 #include "visionnaire/vsplayer/control/cursor_control.h"
 #include "visionnaire/vsplayer/control/game_control.h"
@@ -163,19 +135,15 @@
 #include "visionnaire/vsplayer/tg_scroll_button.h"
 #include "visionnaire/vsplayer/tg_text.h"
 #include "visionnaire/vsplayer/tg_way_system.h"
-#include "visionnaire/vstables/e_command.h"
-#include "visionnaire/vstables/field_ids.h"
-#include "visionnaire/vstables/records.h"
-#include "visionnaire/vstables/ts_text.h"
-#include "visionnaire/vstables/tt_action.h"
-#include "visionnaire/vstables/tt_button.h"
-#include "visionnaire/vstables/tt_scene.h"
-#include "visionnaire/vstables/tt_text.h"
-#include "visionnaire/vstables/visionaire_game.h"
-#include "visionnaire/vstables/visionaire_game_upgrade.h"
-#include "visionnaire/vstables/xml_names_data.h"
 
 namespace Visionnaire {
+
+// Temporary: replaced by visionaire_object_lua.cpp when that is compiled
+void UnrefLuaFieldsCache(const TId &/*id*/, int /*value*/) {
+}
+
+void LuaObjectUnref(const TId &/*id*/, int /*handle*/) {
+}
 
 VisionnaireEngine *g_engine;
 EngineVersion g_engineVersion = EngineVersion::k501d2019;
@@ -194,6 +162,10 @@ VisionnaireEngine::~VisionnaireEngine() {
 
 uint32 VisionnaireEngine::getFeatures() const {
 	return _gameDescription->desc.flags;
+}
+
+const char *VisionnaireEngine::getMainArchive() const {
+	return _gameDescription->desc.filesDescriptions[0].fileName;
 }
 
 Common::String VisionnaireEngine::getGameId() const {
