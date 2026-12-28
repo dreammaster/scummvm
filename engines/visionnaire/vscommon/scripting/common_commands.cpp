@@ -79,13 +79,13 @@ public:
 };
 
 static void CmdGetTime_GetSyntax(TArgSyntax &syntax) {
-	syntax.AddFlag(wxString(L"r"), wxString(L"reset"), TArgType::kBool, false);
+	syntax.AddFlag(wxString("r"), wxString("reset"), TArgType::kBool, false);
 }
 
 bool CmdGetTime::Do() {
 	const TArgument *argument = nullptr;
 
-	if (_parser.GetFlagArgument(wxString(L"reset"), &argument))
+	if (_parser.GetFlagArgument(wxString("reset"), &argument))
 		_reset = argument->GetBool();
 	else
 		_reset = false;

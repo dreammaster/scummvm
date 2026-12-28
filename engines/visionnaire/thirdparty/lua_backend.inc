@@ -63,7 +63,7 @@ public:
 
 	int getstack(lua_State *state, int level, lua_Debug *debug) override {
 		static_assert(sizeof(LUA_LIBRARY::lua_Debug) <= sizeof(debug->activation), "lua_Debug is too small");
-		std::memset(debug, 0, sizeof(*debug));
+		memset(debug, 0, sizeof(*debug));
 		return LUA_LIBRARY::lua_getstack(S(state), level, reinterpret_cast<LUA_LIBRARY::lua_Debug *>(debug->activation));
 	}
 
@@ -78,7 +78,7 @@ public:
 		debug->source = record->source;
 		debug->currentline = record->currentline;
 		debug->linedefined = record->linedefined;
-		std::memcpy(debug->short_src, record->short_src, sizeof(debug->short_src));
+		memcpy(debug->short_src, record->short_src, sizeof(debug->short_src));
 		return result;
 	}
 };

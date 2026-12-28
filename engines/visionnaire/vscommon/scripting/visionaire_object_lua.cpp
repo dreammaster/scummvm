@@ -20,13 +20,9 @@
  */
 
 // How the scripts see the data of the game.
-#include <cstdio>
-#include "visionnaire/vscommon/scripting/vis_lua_objects.h"
+#include "common/hash-ptr.h"
 
-#include <cstring>
-#include <unordered_map>
-#include <utility>
-#include <vector>
+#include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/baselib/t_xml_names.h"
@@ -58,19 +54,19 @@ static unsigned long idKey(const TId &id) {
 }
 
 static TId idOf(const TVisionaireObject *object) {
-	const std::uint8_t *id = object->GetId();
+	const uint8 *id = object->GetId();
 
 	return TId(id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16), id[3]);
 }
 
 /** For each object (by id), the registry entries of the tables that getLinks() made for its link fields
  *  (field, entry), so that the same table is given while the field does not change. */
-static std::unordered_map<unsigned long, std::vector<std::pair<int, int> > > s_linksCache;
+static Std::unordered_map<unsigned long, Std::vector<Std::pair<int, int> > > s_linksCache;
 /** For each of those tables (by its address) the position of the first object of each name, which finds
  *  an object by its name. */
-static std::unordered_map<const void *, std::unordered_map<std::string, int> > s_refStringIndexCache;
+static Std::unordered_map<const void *, Std::unordered_map<Common::String, int> > s_refStringIndexCache;
 /** The functions of the methods, by name. */
-static std::unordered_map<std::string, lua_CFunction> s_luaFunctions;
+static Std::unordered_map<Common::String, lua_CFunction> s_luaFunctions;
 
 // The registry entry of the table for that field, or 0.
 static int CheckLuaFieldsCache(const TId &id, int field) {
@@ -79,7 +75,7 @@ static int CheckLuaFieldsCache(const TId &id, int field) {
 	if (found == s_linksCache.end())
 		return 0;
 
-	for (const std::pair<int, int> &entry : found->second) {
+	for (const Std::pair<int, int> &entry : found->_value) {
 		if (entry.first == field)
 			return entry.second;
 	}
@@ -88,7 +84,7 @@ static int CheckLuaFieldsCache(const TId &id, int field) {
 }
 
 static void AddLuaFieldsCache(const TId &id, int field, int reference) {
-	s_linksCache[idKey(id)].push_back(std::make_pair(field, reference));
+	s_linksCache[idKey(id)].push_back(Std::make_pair(field, reference));
 }
 
 /** Gives up the table of a cached entry: the entry of the registry and the index of its names. (The
@@ -112,7 +108,7 @@ void UnrefLuaFieldsCache(const TId &id, int field) {
 
 	if (id.getId() == -1 && id.getTable() == 0xFF) {
 		for (const auto &cached : s_linksCache) {
-			for (const std::pair<int, int> &entry : cached.second)
+			for (const Std::pair<int, int> &entry : cached._value)
 				dropCachedTable(entry.second);
 		}
 
@@ -125,10 +121,10 @@ void UnrefLuaFieldsCache(const TId &id, int field) {
 	if (found == s_linksCache.end())
 		return;
 
-	std::vector<std::pair<int, int> > &entries = found->second;
+	Std::vector<Std::pair<int, int> > &entries = found->_value;
 
 	if (field == -1) {
-		for (const std::pair<int, int> &entry : entries)
+		for (const Std::pair<int, int> &entry : entries)
 			dropCachedTable(entry.second);
 
 		s_linksCache.erase(found);
@@ -327,7 +323,7 @@ static int GetTexts(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<TTextLanguage> *texts = nullptr;
+	Std::vector<TTextLanguage> *texts = nullptr;
 
 	object->GetTexts(field, &texts);
 	ConvertToLua(*texts);
@@ -349,12 +345,12 @@ static int GetTextStr(lua_State *state) {
 		language = static_cast<int>(lua_tointeger(state, 2));
 	} else {
 		TVisObjRef standard = GetLuaGame()->GetGame().GetLink(kGameStandardLanguage);
-		const std::uint8_t *id = standard.GetId();
+		const uint8 *id = standard.GetId();
 
 		language = id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16);
 	}
 
-	std::vector<TTextLanguage> *texts = nullptr;
+	Std::vector<TTextLanguage> *texts = nullptr;
 	TVisionaireObject *linked = object->GetLink(field);
 
 	if (linked)
@@ -440,7 +436,7 @@ static int IsAnyObject(lua_State *state) {
 // getId() is {tableId = , id = }.
 static int GetId(lua_State *state) {
 	LuaVisionaireObject *self = CheckVisionaireObject(state, 1, false);
-	const std::uint8_t *id = self->object->GetId();
+	const uint8 *id = self->object->GetId();
 
 	lua_createtable(state, 0, 0);
 	lua_pushstring(state, "tableId");
@@ -469,7 +465,7 @@ static int EqVisionaireObject(lua_State *state) {
 	LuaVisionaireObject *second = CheckVisionaireObject(state, 2, false);
 
 	if (first->object && second->object)
-		lua_pushboolean(state, std::memcmp(first->object->GetId(), second->object->GetId(), 4) == 0);
+		lua_pushboolean(state, memcmp(first->object->GetId(), second->object->GetId(), 4) == 0);
 	else
 		lua_pushboolean(state, false);
 
@@ -483,7 +479,7 @@ static int GetInts(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<int> values;
+	Std::vector<int> values;
 
 	object->GetInts(field, values);
 	ConvertToLua(values);
@@ -497,7 +493,7 @@ static int GetFloats(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<float> values;
+	Std::vector<float> values;
 
 	object->GetFloats(field, values);
 	ConvertToLua(values);
@@ -511,7 +507,7 @@ static int GetBools(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<bool> values;
+	Std::vector<bool> values;
 
 	object->GetBools(field, values);
 	ConvertToLua(values);
@@ -525,7 +521,7 @@ static int GetPaths(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<TCharHolder> values;
+	Std::vector<TCharHolder> values;
 
 	object->GetPaths(field, values);
 	ConvertToLua(values);
@@ -586,7 +582,7 @@ static bool duplicateVisObjectGame(lua_State *state, const TVisObjRef &source, c
 	if (field == -1)
 		field = source.GetParentField();
 
-	const std::uint8_t *parentId = parent.GetId();
+	const uint8 *parentId = parent.GetId();
 
 	result = game->PasteObject(source, TId(parentId[0] + (parentId[1] << 8) + (static_cast<signed char>(parentId[2]) << 16), parentId[3]), field);
 	result.SetTemporary(true);
@@ -649,7 +645,7 @@ static int Create(lua_State *state) {
 	if (table == -2) {
 		char message[80];
 
-		std::snprintf(message, sizeof(message), "don't know which table the field %d has", field);
+		snprintf(message, sizeof(message), "don't know which table the field %d has", field);
 		lua_pushstring(state, message);
 		return lua_error(state);
 	}
@@ -706,13 +702,12 @@ static int PrintVisionaireObject(lua_State *state) {
 	wxString text;
 
 	if (self->object && !self->object->IsEmpty()) {
-		const std::uint8_t *id = self->object->GetId();
+		const uint8 *id = self->object->GetId();
 
-		text = wxString(self->object->GetName().c_str().ToStdWstring() + L" (" +
-		                std::to_wstring(static_cast<signed char>(id[3])) + L"," +
-		                std::to_wstring(id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16)) + L")");
+		text = wxString(self->object->GetName().c_str().ToU32String() + Common::U32String::format(" (%d,%d)",
+		                static_cast<signed char>(id[3]), id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16)));
 	} else {
-		text = wxString(L"---Empty---");
+		text = wxString("---Empty---");
 	}
 
 	lua_pushstring(state, text.mb_str());
@@ -777,7 +772,7 @@ static int GetPoints(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<wxPoint> values;
+	Std::vector<wxPoint> values;
 
 	object->GetPoints(field, values);
 	ConvertToLua(values);
@@ -791,7 +786,7 @@ static int GetRects(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<wxRect> values;
+	Std::vector<wxRect> values;
 
 	object->GetRects(field, values);
 	ConvertToLua(values);
@@ -805,7 +800,7 @@ static int GetSprites(lua_State *state) {
 	if (!object)
 		return 0;
 
-	std::vector<TSprite> values;
+	Std::vector<TSprite> values;
 
 	object->GetSprites(field, values);
 	ConvertToLua(values);
@@ -837,7 +832,7 @@ static int GetLinks(lua_State *state) {
 	lua_rawgeti(state, LUA_REGISTRYINDEX, reference);
 
 	// the position of the first object of each name (the Lua tables count from 1)
-	std::unordered_map<std::string, int> &names = s_refStringIndexCache[lua_topointer(state, -1)];
+	Std::unordered_map<Common::String, int> &names = s_refStringIndexCache[lua_topointer(state, -1)];
 
 	names.clear();
 
@@ -887,12 +882,12 @@ static int GetTableIndex(lua_State *state) {
 			}
 
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Index out of bounds %d", index);
+				wxLog::logexpanded("Index out of bounds %d", index);
 
 			return 0;
 		}
 
-		if (std::strcmp(key, "__len") == 0) {
+		if (strcmp(key, "__len") == 0) {
 			TVList list;
 
 			table->GetList(list, true);
@@ -919,10 +914,10 @@ static int GetTableIndex(lua_State *state) {
 	auto index = s_refStringIndexCache.find(lua_topointer(state, 1));
 
 	if (index != s_refStringIndexCache.end()) {
-		auto position = index->second.find(key);
+		auto position = index->_value.find(key);
 
-		if (position != index->second.end()) {
-			lua_pushinteger(state, position->second);
+		if (position != index->_value.end()) {
+			lua_pushinteger(state, position->_value);
 			lua_rawget(state, 1);
 			return 1;
 		}
@@ -943,7 +938,7 @@ static int GetTableIndex(lua_State *state) {
 	}
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"Visobj %s could not be found in linklist", utf(key).wc_str());
+		wxLog::logexpanded("Visobj %s could not be found in linklist", utf(key).mb_str().c_str());
 
 	return 0;
 }
@@ -1001,15 +996,15 @@ int luaopen_ExportTables(lua_State *state) {
 
 // The id of the field that `name` says.
 int getFieldFromString(LuaVisionaireObject *self, const char *name) {
-	const std::uint8_t *id = self->object->GetId();
+	const uint8 *id = self->object->GetId();
 	int table = static_cast<signed char>(id[3]);
 	TTypeGroup *group = GetTypeGroup(table);
 
 	if (name[0] == 'V' && name[1] > '@' && name[1] <= 'Z')
 		name++;
 
-	std::string singular(self->object->GetVisionaire()->GetTableNameSingular(table, true).mb_str());
-	std::string withTable = singular + name;
+	Common::String singular(self->object->GetVisionaire()->GetTableNameSingular(table, true).mb_str());
+	Common::String withTable = singular + name;
 	int field = TXMLNames::GetNrByUtf8Name(withTable.c_str());
 
 	if (field == -1 || group->GetType(field, false) == static_cast<eTypeData>(-1)) {
@@ -1024,7 +1019,7 @@ int getFieldFromString(LuaVisionaireObject *self, const char *name) {
 	// no field of that name: for an active record the one of the record it stands for
 	int base = -1;
 
-	switch (static_cast<std::uint8_t>(id[3])) {
+	switch (static_cast<uint8>(id[3])) {
 	case 0x19:
 		base = 7;
 		break;
@@ -1041,7 +1036,7 @@ int getFieldFromString(LuaVisionaireObject *self, const char *name) {
 	// (for the other tables the original adds the name to the name it has made before, which is the name of
 	// the table and the name already: it tries the name twice)
 	if (base != -1)
-		withTable = std::string(self->object->GetVisionaire()->GetTableNameSingular(base, true).mb_str());
+		withTable = Common::String(self->object->GetVisionaire()->GetTableNameSingular(base, true).mb_str());
 
 	if (!withTable.empty()) {
 		withTable += name;
@@ -1104,7 +1099,7 @@ static int GetIndex(lua_State *state) {
 		auto method = s_luaFunctions.find(lua_tolstring(state, 2, nullptr));
 
 		if (method != s_luaFunctions.end()) {
-			lua_pushcclosure(state, method->second, 0);
+			lua_pushcclosure(state, method->_value, 0);
 			return 1;
 		}
 	}
@@ -1115,21 +1110,21 @@ static int GetIndex(lua_State *state) {
 		return 0;
 
 	const char *name = lua_tolstring(state, 1, nullptr);
-	const std::uint8_t *id = self->object->GetId();
+	const uint8 *id = self->object->GetId();
 
-	if (std::strcmp(name, "id") == 0) {
+	if (strcmp(name, "id") == 0) {
 		lua_pushinteger(state, id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16));
 		return 1;
 	}
 
-	if (std::strcmp(name, "tableId") == 0) {
+	if (strcmp(name, "tableId") == 0) {
 		lua_pushinteger(state, static_cast<signed char>(id[3]));
 		return 1;
 	}
 
 	// Engine 5.3: `empty` is a boolean that works on an empty object too (the scripts test
 	// `game.CurrentObject.empty`); any other name on an empty object is the error.
-	if (std::strcmp(name, "empty") == 0) {
+	if (strcmp(name, "empty") == 0) {
 		lua_pushboolean(state, self->object->IsEmpty());
 		return 1;
 	}
@@ -1139,24 +1134,24 @@ static int GetIndex(lua_State *state) {
 		return lua_error(state);
 	}
 
-	if (std::strcmp(name, "name") == 0) {
+	if (strcmp(name, "name") == 0) {
 		lua_pushstring(state, self->object->GetName().mb_str());
 		return 1;
 	}
 
-	if (std::strcmp(name, "order") == 0) {
+	if (strcmp(name, "order") == 0) {
 		lua_pushinteger(state, self->object->GetOrder());
 		return 1;
 	}
 
-	if (std::strcmp(name, "parent") == 0) {
+	if (strcmp(name, "parent") == 0) {
 		TVisObjRef parent(self->object->GetParent());
 
 		CreateVisionaireObject(state, parent.GetObjectPointer());
 		return 1;
 	}
 
-	if (std::strcmp(name, "parentField") == 0) {
+	if (strcmp(name, "parentField") == 0) {
 		lua_pushinteger(state, self->object->GetParentField());
 		return 1;
 	}
@@ -1167,8 +1162,8 @@ static int GetIndex(lua_State *state) {
 
 	if (!typeData) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Unknown data-field \"%s\" for object %s %s.", utf(name).wc_str(),
-			                   IdStr(*self->object).wc_str(), self->object->GetName().c_str().wc_str());
+			wxLog::logexpanded("Unknown data-field \"%s\" for object %s %s.", utf(name).mb_str().c_str(),
+			                   IdStr(*self->object).mb_str().c_str(), self->object->GetName().mb_str());
 
 		lua_debugerror(state);
 		return 0;
@@ -1199,12 +1194,12 @@ static int SetTextStr(lua_State *state) {
 		language = static_cast<int>(lua_tointeger(state, 3));
 	} else {
 		TVisObjRef standard = GetLuaGame()->GetGame().GetLink(kGameStandardLanguage);
-		const std::uint8_t *id = standard.GetId();
+		const uint8 *id = standard.GetId();
 
 		language = id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16);
 	}
 
-	std::vector<TTextLanguage> *texts = nullptr;
+	Std::vector<TTextLanguage> *texts = nullptr;
 	TVisionaireObject *linked = self->object->GetLink(field);
 
 	if (linked)
@@ -1229,13 +1224,13 @@ static int SetTextStr(lua_State *state) {
 }
 
 /** The error when a value could not be set. */
-static int setValueFailed(lua_State *state, TVisionaireObject *object) {
-	std::string name(object->GetName().mb_str());
-	std::string table(luaGame->GetVisTableName(static_cast<signed char>(object->GetId()[3]), true).mb_str());
-	const std::uint8_t *id = object->GetId();
+static int setValueFailed(lua_State *state, TVisionaireObject *object, const char *reason) {
+	const uint8 *id = object->GetId();
 
-	return luaL_error(state, "call to setValue on object %s (%s,%d) failed\n", name.c_str(), table.c_str(),
-	                  id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16));
+	// (on the stack, as an error does not come back to free a string)
+	lua_pushstring(state, luaGame->GetVisTableName(static_cast<signed char>(id[3]), true).mb_str().c_str());
+	return luaL_error(state, "call to setValue on object %s (%s,%d) failed%s\n", object->GetName().mb_str(),
+	                  lua_tostring(state, -1), id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16), reason);
 }
 
 // setValue(field, value) sets a field to a value; what is given has to be of the type of the field (or a text
@@ -1244,13 +1239,8 @@ static int SetValue(lua_State *state) {
 	LuaVisionaireObject *self = CheckVisionaireObject(state, 1, true);
 	TVisionaireObject *object = self->object;
 
-	if (lua_type(state, 1) != LUA_TNUMBER) {
-		const std::uint8_t *id = object->GetId();
-
-		return luaL_error(state, "call to setValue on object %s (%s,%d) failed, first argument is not a number.\n",
-		                  object->GetName().mb_str(), std::string(luaGame->GetVisTableName(static_cast<signed char>(id[3]), true).mb_str()).c_str(),
-		                  id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16));
-	}
+	if (lua_type(state, 1) != LUA_TNUMBER)
+		return setValueFailed(state, object, ", first argument is not a number.");
 
 	int field = static_cast<int>(lua_tointeger(state, 1));
 	bool done = false;
@@ -1282,7 +1272,7 @@ static int SetValue(lua_State *state) {
 			done = object->SetValue(field, utf(lua_tolstring(state, 2, nullptr)), TSendEventEnum::kSendEvent);
 			break;
 		case static_cast<int>(eTypeData::kPath): {
-			wxFileName path(utf(lua_tolstring(state, 2, nullptr)).ToStdWstring());
+			wxFileName path(utf(lua_tolstring(state, 2, nullptr)).ToU32String());
 
 			path.NormalizePath();
 			done = object->SetValue(field, path, TSendEventEnum::kSendEvent);
@@ -1292,7 +1282,7 @@ static int SetValue(lua_State *state) {
 			TVisObjRef found;
 
 			if (FindObjectByNameOrId(utf(lua_tolstring(state, 2, nullptr)), found, true)) {
-				const std::uint8_t *linkId = found.GetId();
+				const uint8 *linkId = found.GetId();
 
 				done = object->SetLink(field, TId(linkId[0] + (linkId[1] << 8) + (static_cast<signed char>(linkId[2]) << 16), linkId[3]), true);
 			}
@@ -1326,21 +1316,21 @@ static int SetValue(lua_State *state) {
 			break;
 		}
 		case static_cast<int>(eTypeData::kPointList): {
-			std::vector<wxPoint> value;
+			Std::vector<wxPoint> value;
 
 			ConvertFromLua(value, 2);
 			done = object->SetValue(field, value, TSendEventEnum::kSendEvent);
 			break;
 		}
 		case static_cast<int>(eTypeData::kRectList): {
-			std::vector<wxRect> value;
+			Std::vector<wxRect> value;
 
 			ConvertFromLua(value, 2);
 			done = object->SetValue(field, value, TSendEventEnum::kSendEvent);
 			break;
 		}
 		case static_cast<int>(eTypeData::kSpriteList): {
-			std::vector<TSprite> value;
+			Std::vector<TSprite> value;
 
 			ConvertFromLua(value, 2);
 			done = object->SetValue(field, value, TSendEventEnum::kSendEvent);
@@ -1354,14 +1344,14 @@ static int SetValue(lua_State *state) {
 			break;
 		}
 		case static_cast<int>(eTypeData::kTextList): {
-			std::vector<TTextLanguage> value;
+			Std::vector<TTextLanguage> value;
 
 			ConvertFromLua(value, 2);
 			done = object->SetValue(field, value, TSendEventEnum::kSendEvent);
 			break;
 		}
 		case static_cast<int>(eTypeData::kBoolList): {
-			std::vector<bool> value;
+			Std::vector<bool> value;
 
 			ConvertFromLua(value, 2);
 			done = object->SetValue(field, value, TSendEventEnum::kSendEvent);
@@ -1388,7 +1378,7 @@ static int SetValue(lua_State *state) {
 	}
 
 	if (!done)
-		return setValueFailed(state, object);
+		return setValueFailed(state, object, "");
 
 	return 0;
 }
@@ -1406,8 +1396,8 @@ static int SetIndex(lua_State *state) {
 
 	if (!group->GetTypeDataPtr(field)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Unknown data-field \"%s\" for object %s %s.", utf(name).wc_str(),
-			                   IdStr(*self->object).wc_str(), self->object->GetName().c_str().wc_str());
+			wxLog::logexpanded("Unknown data-field \"%s\" for object %s %s.", utf(name).mb_str().c_str(),
+			                   IdStr(*self->object).mb_str().c_str(), self->object->GetName().mb_str());
 
 		lua_debugerror(state);
 		return 0;
@@ -1436,19 +1426,19 @@ void stackDump(lua_State *state) {
 
 		switch (type) {
 		case LUA_TSTRING:
-			wxLog::logexpanded(L"%d '%s'", i, utf(lua_tolstring(state, i, nullptr)).wc_str());
+			wxLog::logexpanded("%d '%s'", i, utf(lua_tolstring(state, i, nullptr)).mb_str().c_str());
 			break;
 		case LUA_TBOOLEAN:
-			wxLog::logexpanded(L"%d %s", i, utf(lua_toboolean(state, i) ? "true" : "false").wc_str());
+			wxLog::logexpanded("%d %s", i, utf(lua_toboolean(state, i) ? "true" : "false").mb_str().c_str());
 			break;
 		case LUA_TNUMBER:
-			wxLog::logexpanded(L"%d %g", i, lua_tonumber(state, i));
+			wxLog::logexpanded("%d %g", i, lua_tonumber(state, i));
 			break;
 		case LUA_TTABLE:
-			wxLog::logexpanded(L"%d %s", i, utf("table").wc_str());
+			wxLog::logexpanded("%d %s", i, utf("table").mb_str().c_str());
 			break;
 		default:
-			wxLog::logexpanded(L"%d %s", i, utf(lua_typename(state, type)).wc_str());
+			wxLog::logexpanded("%d %s", i, utf(lua_typename(state, type)).mb_str().c_str());
 			break;
 		}
 	}
@@ -1526,7 +1516,7 @@ static int DoStack(lua_State *state) {
 	const char *traceback = lua_tolstring(state, -1, nullptr);
 
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(L"%s", utf(traceback).wc_str());
+		wxLog::logexpanded("%s", utf(traceback).mb_str().c_str());
 
 	return 1;
 }

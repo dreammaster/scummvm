@@ -38,7 +38,11 @@
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vscommon/obj_access.h"
+#include "visionnaire/vscommon/scripting/command.h"
+#include "visionnaire/vscommon/scripting/vis_lua.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vstables/e_command.h"
 #include "visionnaire/vstables/field_ids.h"
 #include "visionnaire/vstables/visionaire_game.h"
 
@@ -48,6 +52,8 @@ namespace Visionnaire {
 static const uint32 kHeaderSize = 300;
 // More than any version of the engine has
 static const int kTableCount = 64;
+static const int kActionPartTable = 8;
+static const int kScriptTable = 30;
 
 Console::Console() : GUI::Debugger() {
 	registerCmd("archives", WRAP_METHOD(Console, Cmd_archives));
@@ -57,9 +63,13 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("project", WRAP_METHOD(Console, Cmd_project));
 	registerCmd("objects", WRAP_METHOD(Console, Cmd_objects));
 	registerCmd("object", WRAP_METHOD(Console, Cmd_object));
+	registerCmd("scripts", WRAP_METHOD(Console, Cmd_scripts));
+	registerCmd("lua", WRAP_METHOD(Console, Cmd_lua));
 }
 
 Console::~Console() {
+	if (_luaOpened)
+		CloseCommands();
 	delete _project;
 }
 
@@ -382,6 +392,20 @@ bool Console::loadProject() {
 	return false;
 }
 
+bool Console::openLua() {
+	if (!loadProject())
+		return false;
+
+	if (!_luaOpened) {
+		const TStandardPaths paths;
+
+		InitCommands(_project, wxString(paths.GetConfigDir()), paths.GetResourcesDir(true), wxString());
+		_luaOpened = true;
+	}
+
+	return true;
+}
+
 TTable *Console::findTable(const char *text) {
 	int number = atoi(text);
 	TTable *table = nullptr;
@@ -466,6 +490,87 @@ bool Console::Cmd_object(int argc, const char **argv) {
 				TData::ToString(type->GetType(), value, _project).mb_str().c_str());
 	}
 
+	return true;
+}
+
+bool Console::Cmd_scripts(int argc, const char **argv) {
+	if (!openLua())
+		return true;
+
+	TTable *table = nullptr;
+	int count = 0, errors = 0;
+
+	if (_project->GetTable(kScriptTable, &table) && table) {
+		for (TVisionaireObject *object : table->GetObjects()) {
+			count++;
+			if (!checkScript(*object, kScriptScript))
+				errors++;
+		}
+	}
+
+	if (_project->GetTable(kActionPartTable, &table) && table) {
+		for (TVisionaireObject *object : table->GetObjects()) {
+			const int command = object->GetInt(kActionPartCommand);
+
+			if (command == kCommandRunPartScript || command == kCommandIfScript) {
+				count++;
+				if (!checkScript(*object, kActionPartString))
+					errors++;
+			}
+		}
+	}
+
+	debugPrintf("%d scripts, %d with errors (%s)\n", count, errors, isLua54() ? "Lua 5.4" : "Lua 5.1");
+	return true;
+}
+
+bool Console::checkScript(const TVisionaireObject &object, int field) {
+	wxString code = object.GetStr(field);
+
+	code.Replace(wxString("<br/>"), wxString("\n"), true);
+
+	const Common::String text(code.mb_str());
+	const Common::String name = Common::String::format("%s %s", IdStrStd(object.GetId()).c_str(), object.GetName().mb_str());
+	const bool result = luaL_loadbuffer(L, text.c_str(), text.size(), name.c_str()) == 0;
+
+	if (!result)
+		debugPrintf("%s\n", lua_tostring(L, -1));
+	lua_pop(L, 1);
+	return result;
+}
+
+bool Console::Cmd_lua(int argc, const char **argv) {
+	if (argc < 2) {
+		debugPrintf("Usage: %s <code>\n", argv[0]);
+		debugPrintf("For example: %s return #Scenes, game.name\n", argv[0]);
+		return true;
+	}
+
+	if (!openLua())
+		return true;
+
+	Common::String code;
+
+	for (int i = 1; i < argc; i++)
+		code += Common::String(i > 1 ? " " : "") + argv[i];
+
+	const int top = lua_gettop(L);
+
+	if (luaL_loadstring(L, code.c_str()) != 0 || lua_pcall(L, 0, LUA_MULTRET, 0) != 0) {
+		const char *message = lua_tostring(L, -1);
+
+		debugPrintf("%s\n", message ? message : "error");
+	} else {
+		for (int i = top + 1; i <= lua_gettop(L); i++) {
+			lua_getglobal(L, "tostring");
+			lua_pushvalue(L, i);
+			if (lua_pcall(L, 1, 1, 0) == 0 && lua_isstring(L, -1))
+				debugPrintf("%s\n", lua_tostring(L, -1));
+			lua_pop(L, 1);
+		}
+	}
+
+	lua_settop(L, top);
 	return true;
 }
 

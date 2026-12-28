@@ -28,6 +28,7 @@
 #include "visionnaire/vscommon/scripting/lua_api.h"
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/vscommon/scripting/lua_conversion.h"
+#include "visionnaire/vscommon/scripting/lua_std_libs.h"
 #include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 #include "visionnaire/vstables/visionaire_game.h"
 
@@ -63,32 +64,17 @@ TVisionaire *GetLuaGame() {
 
 // The results of a file that ran well are left on the stack.
 void LuaDoFile(const wxFileName &file) {
-	std::string path(file.GetFullPath().mb_str());
-	bool failed = true;
-
-	if (luaL_loadfile(L, path.c_str()) == 0)
-		failed = lua_pcall(L, 0, LUA_MULTRET, 0) != 0;
-
-	if (!failed)
-		return;
-
-	const char *message = lua_tolstring(L, -1, nullptr);
-
-	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"Failed to load and run file '%s' in Lua: %s", file.GetFullPath().wc_str(),
-		                   utf(message).wc_str());
-
-	lua_settop(L, -2);
+	LuaDoFile(file.GetFullPath().mb_str().c_str());
 }
 
 void LuaDoFile(const char *path) {
-	if (luaL_loadfile(L, path) == 0 && lua_pcall(L, 0, LUA_MULTRET, 0) == 0)
+	if (LuaLoadFile(L, path) == 0 && lua_pcall(L, 0, LUA_MULTRET, 0) == 0)
 		return;
 
 	const char *message = lua_tolstring(L, -1, nullptr);
 
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"Failed to load and run file '%s' in Lua: %s", utf(path).wc_str(), utf(message).wc_str());
+		wxLog::logexpanded("Failed to load and run file '%s' in Lua: %s", path, message ? message : "");
 
 	lua_settop(L, -2);
 }
@@ -101,14 +87,14 @@ void LuaDoRef(int ref) {
 
 	int top = lua_gettop(L);
 
-	debugger.BeginArea(ProfileArea::kValue2, std::string(), -1);
+	debugger.BeginArea(ProfileArea::kValue2, Common::String(), -1);
 	lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
 
 	if (lua_pcall(L, 0, LUA_MULTRET, TVisionaire::IsVisPlayerMode ? lua_gettop(L) - 1 : 0) != 0) {
 		const char *message = lua_tolstring(L, -1, nullptr);
 
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Failed to run reference in Lua: %s", utf(message).wc_str());
+			wxLog::logexpanded("Failed to run reference in Lua: %s", utf(message).mb_str().c_str());
 
 		lua_settop(L, -2);
 	}
@@ -125,7 +111,7 @@ void LuaSetCurrentAction(const TVisObjRef &action) {
 	lua_setglobal(L, "currentAction");
 }
 
-void LuaSetNumber(const std::string &name, double value) {
+void LuaSetNumber(const Common::String &name, double value) {
 	lua_pushnumber(L, value);
 	lua_setglobal(L, name.c_str());
 }

@@ -20,7 +20,10 @@
  */
 
 // The Lua 5.4 backend of vscommon/scripting/lua_api.h.
-#include <cstring>
+#define FORBIDDEN_SYMBOL_ALLOW_ALL
+
+#include "common/scummsys.h"
+#include "common/textconsole.h"
 
 #include "visionnaire/vscommon/scripting/lua_api.h"
 
@@ -36,9 +39,23 @@ struct lua_State;
 struct lua_Debug;
 struct luaL_Buffer;
 
-#include <lua.h>
-#include <lauxlib.h>
-#include <lualib.h>
+#include "visionnaire/thirdparty/lua54/lua.h"
+#include "visionnaire/thirdparty/lua54/lauxlib.h"
+#include "visionnaire/thirdparty/lua54/lualib.h"
+
+static int panic(lua_State *state) {
+	error("Unprotected Lua error: %s", lua_tostring(state, -1));
+	return 0;
+}
+
+static lua_State *newState() {
+	lua_State *state = luaL_newstate();
+
+	if (state)
+		lua_atpanic(state, panic);
+
+	return state;
+}
 
 } // End of namespace Lua54
 } // End of namespace Visionnaire

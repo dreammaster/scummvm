@@ -21,8 +21,9 @@
 
 // The Lua 5.1 backend of vscommon/scripting/lua_api.h.
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
+
 #include "common/scummsys.h"
-#include <cstring>
+#include "common/textconsole.h"
 
 #include "visionnaire/vscommon/scripting/lua_api.h"
 
@@ -38,9 +39,19 @@ struct lua_State;
 struct lua_Debug;
 struct luaL_Buffer;
 
-#include "common/lua/lua.h"
-#include "common/lua/lauxlib.h"
-#include "common/lua/lualib.h"
+#include "visionnaire/thirdparty/lua51/lua.h"
+#include "visionnaire/thirdparty/lua51/lauxlib.h"
+#include "visionnaire/thirdparty/lua51/lualib.h"
+
+// Everything newer than The Whispered World came with LuaJIT
+static lua_State *newState() {
+	lua_State *state = luaL_newstate();
+
+	if (state)
+		lua_setjit(state, g_engineVersion != EngineVersion::k2009);
+
+	return state;
+}
 
 } // End of namespace Lua51
 } // End of namespace Visionnaire
@@ -50,7 +61,7 @@ struct luaL_Buffer;
 #define BACKEND_RAWLEN lua_objlen(S(s), index)
 #define BACKEND_PUSHGLOBALTABLE lua_pushvalue(S(s), LUA_GLOBALSINDEX)
 #define BACKEND_SETFENV lua_setfenv(S(s), index)
-#define BACKEND_DUMP (static_cast<void>(strip), lua_dump(S(s), W(writer), userData))
+#define BACKEND_DUMP lua_dump(S(s), W(writer), userData, strip)
 #define BACKEND_SETFUNCS luaL_openlib(S(s), nullptr, R(functions), upvalues)
 #define BACKEND_REGISTER luaL_register(S(s), name, R(functions))
 #define BACKEND_FINDTABLE luaL_findtable(S(s), index, name, size)

@@ -21,8 +21,6 @@
 
 #include "visionnaire/vscommon/scripting/command.h"
 
-#include <unordered_map>
-
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vscommon/scripting/lua_api.h"
 #include "visionnaire/vscommon/obj_access.h"
@@ -38,7 +36,7 @@ void (*CommandCallback)() = nullptr;
 TArgument TCommand::Result;
 
 /** The syntaxes of the commands, by name. */
-static std::unordered_map<std::string, TArgSyntax *> RegisteredCommands;
+static Std::unordered_map<Common::String, TArgSyntax *> RegisteredCommands;
 
 TCommand::~TCommand() {
 }
@@ -105,7 +103,7 @@ void TCommandQueue::Clear() {
 bool TCommandQueue::Undo() {
 	if (_lastDone < 0) {
 		if (wxLog::loglevel > 1)
-			wxLog::logexpanded(L"No command to undo in queue.");
+			wxLog::logexpanded("No command to undo in queue.");
 
 		return false;
 	}
@@ -144,7 +142,7 @@ bool TCommandQueue::Redo() {
 
 	if (next >= static_cast<int>(_commands.size())) {
 		if (wxLog::loglevel > 1)
-			wxLog::logexpanded(L"No command to redo in queue.");
+			wxLog::logexpanded("No command to redo in queue.");
 
 		return false;
 	}
@@ -182,9 +180,9 @@ bool TCommandQueue::Redo() {
 wxString TCommandQueue::GetAsString(size_t position) const {
 	if (position >= _commands.size()) {
 		if (wxLog::loglevel > 0)
-			wxLog::logexpanded(L"Command-queue index out of bounds");
+			wxLog::logexpanded("Command-queue index out of bounds");
 
-		return wxString(L"NA?????");
+		return wxString("NA?????");
 	}
 
 	return _commands[position]->_commandText;
@@ -216,8 +214,8 @@ bool ExecuteCommand(const wxString &commandText, const TArgument **result, TComm
 		toUTF(&text, message ? message : "");
 
 		if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"%s", text.wc_str());
-			wxLog::logexpanded(L"Command string: %s", commandText.wc_str());
+			wxLog::logexpanded("%s", text.mb_str().c_str());
+			wxLog::logexpanded("Command string: %s", commandText.mb_str().c_str());
 		}
 
 		lua_settop(L, -2);
@@ -266,11 +264,11 @@ bool RegisterCommand(const wxString &name, TArgSyntax *syntax) {
 	if (!syntax)
 		return false;
 
-	std::string key(name.mb_str());
+	Common::String key(name.mb_str());
 
-	if (RegisteredCommands.count(key) != 0) {
+	if (RegisteredCommands.contains(key)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Command \"%s\" already defined.", name.wc_str());
+			wxLog::logexpanded("Command \"%s\" already defined.", name.mb_str().c_str());
 
 		return false;
 	}
@@ -282,12 +280,12 @@ bool RegisterCommand(const wxString &name, TArgSyntax *syntax) {
 const TArgSyntax *FindCommandSyntax(const char *name) {
 	auto found = RegisteredCommands.find(name);
 
-	return found == RegisteredCommands.end() ? nullptr : found->second;
+	return found == RegisteredCommands.end() ? nullptr : found->_value;
 }
 
 void UnregisterCommands() {
 	for (auto &command : RegisteredCommands)
-		delete command.second;
+		delete command._value;
 
 	RegisteredCommands.clear();
 }

@@ -36,7 +36,7 @@ bool TArgSyntax::AddArg(TArgType type, bool mandatory) {
 		if (_minArgs + 1 >= static_cast<int>(_args.size())) {
 			_minArgs++;
 		} else if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"Can't add mandatory argument after optional argument (argument added as optional).");
+			wxLog::logexpanded("Can't add mandatory argument after optional argument (argument added as optional).");
 		}
 	}
 
@@ -48,20 +48,20 @@ bool TArgSyntax::AddFlag(const wxString &shortName, const wxString &longName, TA
 
 	if (shortName.IsEmpty() || longName.IsEmpty()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"You must specify both short and long name for the flag.");
+			wxLog::logexpanded("You must specify both short and long name for the flag.");
 		return false;
 	}
 
 	// (the message of the original is in German: the short name has to be at most 3 letters, the long name at least 4)
 	if (shortName.Length() > 3 || longName.Length() <= 3) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Der Kurzname darf max. 3 Zeichen, der Langname muss mind. 4 Zeichen lang sein.");
+			wxLog::logexpanded("Der Kurzname darf max. 3 Zeichen, der Langname muss mind. 4 Zeichen lang sein.");
 		return false;
 	}
 
-	if (_byShortName.count(shortName.ToStdWstring()) != 0) {
+	if (_byShortName.contains(shortName.ToU32String())) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"The flag \"%s\" already exists.", shortName.wc_str());
+			wxLog::logexpanded("The flag \"%s\" already exists.", shortName.mb_str().c_str());
 		return false;
 	}
 
@@ -73,28 +73,28 @@ bool TArgSyntax::AddFlag(const wxString &shortName, const wxString &longName, TA
 	flag.mandatory = mandatory;
 	flag.type = type;
 	_flags.push_back(flag);
-	_byShortName[shortName.ToStdWstring()] = _flags.size() - 1;
-	_byLongName[longName.ToStdWstring()] = _flags.size() - 1;
+	_byShortName[shortName.ToU32String()] = _flags.size() - 1;
+	_byLongName[longName.ToU32String()] = _flags.size() - 1;
 	return true;
 }
 
 bool TArgSyntax::GetLongFlagName(wxString &name) const {
-	auto found = _byShortName.find(name.ToStdWstring());
+	auto found = _byShortName.find(name.ToU32String());
 
 	if (found == _byShortName.end())
 		return false;
 
-	name = _flags[found->second].longName;
+	name = _flags[found->_value].longName;
 	return true;
 }
 
 bool TArgSyntax::GetShortFlagName(wxString &name) const {
-	auto found = _byLongName.find(name.ToStdWstring());
+	auto found = _byLongName.find(name.ToU32String());
 
 	if (found == _byLongName.end())
 		return false;
 
-	name = _flags[found->second].shortName;
+	name = _flags[found->_value].shortName;
 	return true;
 }
 

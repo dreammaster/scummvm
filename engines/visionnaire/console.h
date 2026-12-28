@@ -32,11 +32,13 @@ class TFile;
 class TMemoryBuffer;
 class TTable;
 class TVisionaireGame;
+class TVisionaireObject;
 class wxString;
 
 class Console : public GUI::Debugger {
 private:
 	TVisionaireGame *_project = nullptr;
+	bool _luaOpened = false;
 
 	/** Lists the archives of the game. */
 	bool Cmd_archives(int argc, const char **argv);
@@ -52,8 +54,16 @@ private:
 	bool Cmd_objects(int argc, const char **argv);
 	/** Shows the fields of an object of the project. */
 	bool Cmd_object(int argc, const char **argv);
+	/** Loads the scripts of the project without running them, and lists the errors. */
+	bool Cmd_scripts(int argc, const char **argv);
+	/** Runs a piece of Lua with the project loaded, and shows its results. */
+	bool Cmd_lua(int argc, const char **argv);
 
 	bool loadProject();
+	/** Loads the project and makes the Lua state for it. */
+	bool openLua();
+	/** Loads the script in a field of the object; false (and the error is shown) when it is not right. */
+	bool checkScript(const TVisionaireObject &object, int field);
 	/** The table with the number or name `text`, null if there is none. */
 	TTable *findTable(const char *text);
 

@@ -113,7 +113,7 @@ bool ConvertFromLua(TSprite &sprite, int index) {
 	lua_gettable(L, index);
 
 	if (lua_type(L, -1) == LUA_TNUMBER)
-		color = (unsigned int)(long long)lua_tonumber(L, -1);
+		color = (unsigned int)(int64)lua_tonumber(L, -1);
 
 	lua_settop(L, -2);
 	sprite.SetTransparency((eTransparencyMode)transparency, color);
@@ -203,7 +203,7 @@ void ConvertToLua(const TTextLanguage &text) {
 	setInteger("language", text.languageId);
 }
 
-void ConvertToLua(const std::vector<int> &values) {
+void ConvertToLua(const Std::vector<int> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -215,7 +215,7 @@ void ConvertToLua(const std::vector<int> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<bool> &values) {
+void ConvertToLua(const Std::vector<bool> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -228,7 +228,7 @@ void ConvertToLua(const std::vector<bool> &values) {
 }
 
 // (the original sets these with a raw set)
-void ConvertToLua(const std::vector<float> &values) {
+void ConvertToLua(const Std::vector<float> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -240,7 +240,7 @@ void ConvertToLua(const std::vector<float> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<wxPoint> &values) {
+void ConvertToLua(const Std::vector<wxPoint> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -252,7 +252,7 @@ void ConvertToLua(const std::vector<wxPoint> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<TTextLanguage> &values) {
+void ConvertToLua(const Std::vector<TTextLanguage> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -264,7 +264,7 @@ void ConvertToLua(const std::vector<TTextLanguage> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<wxRect> &values) {
+void ConvertToLua(const Std::vector<wxRect> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -276,7 +276,7 @@ void ConvertToLua(const std::vector<wxRect> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<TCharHolder> &values) {
+void ConvertToLua(const Std::vector<TCharHolder> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -288,7 +288,7 @@ void ConvertToLua(const std::vector<TCharHolder> &values) {
 	}
 }
 
-void ConvertToLua(const std::vector<TSprite> &values) {
+void ConvertToLua(const Std::vector<TSprite> &values) {
 	lua_createtable(L, 0, (int)values.size());
 
 	lua_Integer key = 1;
@@ -301,7 +301,7 @@ void ConvertToLua(const std::vector<TSprite> &values) {
 }
 
 // The points 1, 2 ... of the table, until there is none; every one needs its x and y.
-bool ConvertFromLua(std::vector<wxPoint> &values, int index) {
+bool ConvertFromLua(Std::vector<wxPoint> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -323,7 +323,7 @@ bool ConvertFromLua(std::vector<wxPoint> &values, int index) {
 	}
 }
 
-bool ConvertFromLua(std::vector<wxRect> &values, int index) {
+bool ConvertFromLua(Std::vector<wxRect> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -346,7 +346,7 @@ bool ConvertFromLua(std::vector<wxRect> &values, int index) {
 }
 
 // Every entry has to be a table.
-bool ConvertFromLua(std::vector<TSprite> &values, int index) {
+bool ConvertFromLua(Std::vector<TSprite> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -374,7 +374,7 @@ bool ConvertFromLua(std::vector<TSprite> &values, int index) {
 }
 
 // Every entry has to be a number.
-bool ConvertFromLua(std::vector<int> &values, int index) {
+bool ConvertFromLua(Std::vector<int> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -394,7 +394,7 @@ bool ConvertFromLua(std::vector<int> &values, int index) {
 	}
 }
 
-bool ConvertFromLua(std::vector<bool> &values, int index) {
+bool ConvertFromLua(Std::vector<bool> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -415,7 +415,7 @@ bool ConvertFromLua(std::vector<bool> &values, int index) {
 }
 
 // The same, without going through the metatables.
-bool ConvertFromLua(std::vector<float> &values, int index) {
+bool ConvertFromLua(Std::vector<float> &values, int index) {
 	values.reserve(lua_rawlen(L, index));
 
 	for (lua_Integer key = 1;; key++) {
@@ -438,7 +438,7 @@ bool ConvertFromLua(std::vector<float> &values, int index) {
 }
 
 // Every entry has to be a string.
-bool ConvertFromLua(std::vector<TCharHolder> &values, int index) {
+bool ConvertFromLua(Std::vector<TCharHolder> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -458,7 +458,7 @@ bool ConvertFromLua(std::vector<TCharHolder> &values, int index) {
 	}
 }
 
-bool ConvertFromLua(std::vector<TTextLanguage> &values, int index) {
+bool ConvertFromLua(Std::vector<TTextLanguage> &values, int index) {
 	for (lua_Integer key = 1;; key++) {
 		lua_pushinteger(L, key);
 		lua_gettable(L, index);
@@ -483,7 +483,7 @@ bool ConvertFromLua(std::vector<TTextLanguage> &values, int index) {
 // The text is run as Lua (a table constructor, "return " first is its business) and the table it gives is read
 // as the sprite. The answer is always true.
 bool TSprite::SetFromLuaString(const wxString &value) {
-	LuaDoString(std::string(value.mb_str()), std::string());
+	LuaDoString(Common::String(value.mb_str()), Common::String());
 	ConvertFromLua(*this, -1);
 	lua_settop(L, -2);
 	return true;

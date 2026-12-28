@@ -21,8 +21,6 @@
 
 #include "visionnaire/vscommon/obj_access.h"
 
-#include <cwchar>
-
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/datastruct/type_grp.h"
 #include "visionnaire/datastruct/visionaire.h"
@@ -137,20 +135,20 @@ TTypeGroup *GetTypeGroup(int table) {
 
 // "(%d,%d)" with the table and the id. (The original keeps the last 8 strings it made in a ring and gives out a
 // pointer into it.)
-static std::wstring idString(int table, int id) {
-	return L"(" + std::to_wstring(table) + L"," + std::to_wstring(id) + L")";
+static Common::U32String idString(int table, int id) {
+	return Common::U32String::format("(%d,%d)", table, id);
 }
 
-std::string IdStrStd(const TId &id) {
-	std::wstring text = idString(static_cast<signed char>(id.getTable()), id.getId());
+Common::String IdStrStd(const TId &id) {
+	Common::U32String text = idString(static_cast<signed char>(id.getTable()), id.getId());
 
-	return std::string(wxString(text).mb_str());
+	return Common::String(wxString(text).mb_str());
 }
 
-std::string IdStrStd(const std::uint8_t *id) {
+Common::String IdStrStd(const uint8 *id) {
 	int value = id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16);
 
-	return std::string(wxString(idString(static_cast<signed char>(id[3]), value)).mb_str());
+	return Common::String(wxString(idString(static_cast<signed char>(id[3]), value)).mb_str());
 }
 
 wxString IdStr(const TId &id) {
@@ -162,7 +160,7 @@ wxString IdStr(const TVisionaireObject &object) {
 	if (object.IsAnyObject())
 		return IdStr(AnyId);
 
-	const std::uint8_t *id = object.GetId();
+	const uint8 *id = object.GetId();
 
 	return IdStr(TId(id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16), id[3]));
 }
@@ -171,20 +169,20 @@ wxString IdStr(const TVisObjRef &object) {
 	if (object.IsAnyObject())
 		return IdStr(AnyId);
 
-	const std::uint8_t *id = object.GetId();
+	const uint8 *id = object.GetId();
 
 	return IdStr(TId(id[0] + (id[1] << 8) + (static_cast<signed char>(id[2]) << 16), id[3]));
 }
 
 /** The character at `index` of the text (0 at its end). */
-static wchar_t charAt(const std::wstring &text, size_t index) {
+static uint32 charAt(const Common::U32String &text, size_t index) {
 	return index < text.size() ? text[index] : 0;
 }
 
 /** A piece of the text, as it is with the characters cut to a byte (what the original's narrow string
  *  from the range does). */
-static std::string narrow(const std::wstring &text, size_t first, size_t last) {
-	std::string result;
+static Common::String narrow(const Common::U32String &text, size_t first, size_t last) {
+	Common::String result;
 
 	for (size_t i = first; i < last; i++)
 		result += static_cast<char>(text[i]);
@@ -193,20 +191,20 @@ static std::string narrow(const std::wstring &text, size_t first, size_t last) {
 }
 
 bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool warn) {
-	const std::wstring text = path.ToStdWstring();
+	const Common::U32String text = path.ToU32String();
 	size_t pos = 0;
 
 	for (;;) {
 		if (charAt(text, pos) == 0)
 			return true;
 
-		const std::uint8_t *id = object.GetId();
+		const uint8 *id = object.GetId();
 		int table = static_cast<signed char>(id[3]);
 		TTypeGroup *group = GetTypeGroup(table);
 
-		if (charAt(text, pos) != L'.') {
+		if (charAt(text, pos) != '.') {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Expecting '.' before next field-name in path.");
+				wxLog::logexpanded("Expecting '.' before next field-name in path.");
 			return false;
 		}
 
@@ -215,25 +213,25 @@ bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool war
 		size_t first = pos + 1;
 		size_t last = first;
 
-		if (charAt(text, first) == L'V') {
-			wchar_t next = charAt(text, first + 1);
+		if (charAt(text, first) == 'V') {
+			uint32 next = charAt(text, first + 1);
 
-			if (next > L'@' && next <= L'Z')
+			if (next > '@' && next <= 'Z')
 				first++;
 		}
 
-		if (charAt(text, last) != L'[' && charAt(text, last) != 0 && charAt(text, last) != L'.') {
+		if (charAt(text, last) != '[' && charAt(text, last) != 0 && charAt(text, last) != '.') {
 			last++;
 
-			while (charAt(text, last) != L'[' && charAt(text, last) != 0 && charAt(text, last) != L'.')
+			while (charAt(text, last) != '[' && charAt(text, last) != 0 && charAt(text, last) != '.')
 				last++;
 		}
 
-		std::string name = narrow(text, first, last);
-		std::wstring wideName = text.substr(first, last - first);
+		Common::String name = narrow(text, first, last);
+		Common::U32String wideName = text.substr(first, last - first);
 
 		// the field is first looked for with the name of the table before it (`SceneName`)
-		std::string withTable = std::string(object.GetVisionaire()->GetTableNameSingular(table, true).mb_str()) + name;
+		Common::String withTable = Common::String(object.GetVisionaire()->GetTableNameSingular(table, true).mb_str()) + name;
 		int field = TXMLNames::GetNrByUtf8Name(withTable.c_str());
 
 		if (field == -1 || group->GetType(field, false) == static_cast<eTypeData>(-1))
@@ -243,15 +241,15 @@ bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool war
 
 		if (!typeData) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Unknown data-field \"%s\".", wideName.c_str());
+				wxLog::logexpanded("Unknown data-field \"%s\".", wideName.encode().c_str());
 			return false;
 		}
 
 		switch (typeData->GetType()) {
 		case eTypeData::kLink:
-			if (charAt(text, last) == L'[') {
+			if (charAt(text, last) == '[') {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Field \"%s\" must not be indexed.", wideName.c_str());
+					wxLog::logexpanded("Field \"%s\" must not be indexed.", wideName.encode().c_str());
 				return false;
 			}
 
@@ -259,21 +257,21 @@ bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool war
 			pos = last;
 			break;
 		case eTypeData::kLinkList: {
-			if (charAt(text, last) != L'[') {
+			if (charAt(text, last) != '[') {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Field is missing \"index\". You must give an object-name or a number in square-brackets.");
+					wxLog::logexpanded("Field is missing \"index\". You must give an object-name or a number in square-brackets.");
 				return false;
 			}
 
 			size_t indexFirst = last + 1;
 			size_t indexLast = indexFirst;
 
-			while (charAt(text, indexLast) != L']' && charAt(text, indexLast) != 0)
+			while (charAt(text, indexLast) != ']' && charAt(text, indexLast) != 0)
 				indexLast++;
 
-			if (charAt(text, indexLast) != L']') {
+			if (charAt(text, indexLast) != ']') {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Missing closing bracket.");
+					wxLog::logexpanded("Missing closing bracket.");
 				return false;
 			}
 
@@ -282,7 +280,7 @@ bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool war
 
 			if (!from.GetLinkByName(index, field, object)) {
 				if (warn && wxLog::loglevel > 0)
-					wxLog::logexpanded(L"Can't find object \"%s\" in field \"%s\".", index.wc_str(), wideName.c_str());
+					wxLog::logexpanded("Can't find object \"%s\" in field \"%s\".", index.mb_str().c_str(), wideName.encode().c_str());
 				return false;
 			}
 
@@ -291,22 +289,22 @@ bool FindObjectByNameRelative(const wxString &path, TVisObjRef &object, bool war
 		}
 		default:
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Field \"%s\" is not a link-field.", wideName.c_str());
+				wxLog::logexpanded("Field \"%s\" is not a link-field.", wideName.encode().c_str());
 			return false;
 		}
 	}
 }
 
 bool FindObjectByName(const wxString &path, TVisObjRef &object, bool warn) {
-	const std::wstring text = path.ToStdWstring();
+	const Common::U32String text = path.ToU32String();
 
 	// the name of the table: up to the first '[' or '.'
 	size_t end = 0;
 
-	if (charAt(text, 0) != L'[' && charAt(text, 0) != 0 && charAt(text, 0) != L'.') {
+	if (charAt(text, 0) != '[' && charAt(text, 0) != 0 && charAt(text, 0) != '.') {
 		end = 1;
 
-		while (charAt(text, end) != L'[' && charAt(text, end) != 0 && charAt(text, end) != L'.')
+		while (charAt(text, end) != '[' && charAt(text, end) != 0 && charAt(text, end) != '.')
 			end++;
 	}
 
@@ -315,22 +313,22 @@ bool FindObjectByName(const wxString &path, TVisObjRef &object, bool warn) {
 
 	if (table == -2) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Path must start with a valid table-name.");
+			wxLog::logexpanded("Path must start with a valid table-name.");
 		return false;
 	}
 
 	if (table == -1) {
-		if (charAt(text, end) == L'[') {
+		if (charAt(text, end) == '[') {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Table \"Game\" must not be indexed. There is only one game-object.");
+				wxLog::logexpanded("Table \"Game\" must not be indexed. There is only one game-object.");
 			return false;
 		}
 
 		object = s_game->GetGame();
 	} else {
-		if (charAt(text, end) != L'[') {
+		if (charAt(text, end) != '[') {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Table is missing \"index\". You must give an object-name or a number in square-brackets.");
+				wxLog::logexpanded("Table is missing \"index\". You must give an object-name or a number in square-brackets.");
 			return false;
 		}
 
@@ -338,12 +336,12 @@ bool FindObjectByName(const wxString &path, TVisObjRef &object, bool warn) {
 
 		end = nameFirst;
 
-		while (charAt(text, end) != L']' && charAt(text, end) != 0)
+		while (charAt(text, end) != ']' && charAt(text, end) != 0)
 			end++;
 
-		if (charAt(text, end) != L']') {
+		if (charAt(text, end) != ']') {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Missing closing bracket.");
+				wxLog::logexpanded("Missing closing bracket.");
 			return false;
 		}
 
@@ -351,7 +349,7 @@ bool FindObjectByName(const wxString &path, TVisObjRef &object, bool warn) {
 
 		if (!s_game->GetObjectByName(name, table, object)) {
 			if (warn && wxLog::loglevel > 0)
-				wxLog::logexpanded(L"Can't find object \"%s\" in table \"%s\".", name.wc_str(), tableName.wc_str());
+				wxLog::logexpanded("Can't find object \"%s\" in table \"%s\".", name.mb_str().c_str(), tableName.mb_str().c_str());
 			return false;
 		}
 
@@ -366,16 +364,16 @@ bool FindObjectByNameOrId(const wxString &path, TVisObjRef &object, bool warn) {
 	if (path.IsEmpty())
 		return false;
 
-	const std::wstring text = path.ToStdWstring();
+	const Common::U32String text = path.ToU32String();
 
-	if (text.front() == L'(' && text.back() == L')') {
+	if (text.firstChar() == '(' && text.lastChar() == ')') {
 		int table = -1;
 		int id = -1;
 
-		std::swscanf(text.c_str(), L"(%d,%d)", &table, &id);
+		sscanf(path.mb_str().c_str(), "(%d,%d)", &table, &id);
 
 		TId objectId(id, table);
-		bool isGame = static_cast<unsigned char>(table) == 0xFF;
+		bool isGame = static_cast<byte>(table) == 0xFF;
 
 		// (-1,-1) is no object at all: it is found, and the reference is left as it is
 		if (isGame && objectId.getId() == -1)
@@ -403,9 +401,9 @@ bool FindObjectByNameOrId(const wxString &path, TVisObjRef &object, bool warn) {
 }
 
 int GetFieldId(const wxString &name) {
-	std::wstring text = name.ToStdWstring();
+	Common::U32String text = name.ToU32String();
 
-	return TXMLNames::GetNr(wxString(text.size() > 1 ? text.substr(1) : std::wstring()));
+	return TXMLNames::GetNr(wxString(text.size() > 1 ? text.substr(1) : Common::U32String()));
 }
 
 } // End of namespace Visionnaire

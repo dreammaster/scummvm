@@ -34,7 +34,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 
 static wxString utf(const char *text, size_t length) {
 	wxString result;
-	std::string copy(text, length);
+	Common::String copy(text, length);
 
 	toUTF(&result, copy.c_str());
 	return result;
@@ -219,32 +219,32 @@ bool ConvertArgumentFromLua(TArgument &argument, TArgType type, int index) {
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kIntList: {
-			std::vector<int> value;
+			Std::vector<int> value;
 
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kFloatList: {
-			std::vector<float> value;
+			Std::vector<float> value;
 
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kPointList: {
-			std::vector<wxPoint> value;
+			Std::vector<wxPoint> value;
 
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kRectList: {
-			std::vector<wxRect> value;
+			Std::vector<wxRect> value;
 
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kStringList: {
-			std::vector<TCharHolder> value;
+			Std::vector<TCharHolder> value;
 
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kPathList: {
-			std::vector<TCharHolder> value;
+			Std::vector<TCharHolder> value;
 
 			if (!ConvertFromLua(value, index))
 				return false;
@@ -253,7 +253,7 @@ bool ConvertArgumentFromLua(TArgument &argument, TArgType type, int index) {
 			return true;
 		}
 		case TArgType::kSpriteList: {
-			std::vector<TSprite> value;
+			Std::vector<TSprite> value;
 
 			return tableValue(argument, index, value);
 		}
@@ -263,7 +263,7 @@ bool ConvertArgumentFromLua(TArgument &argument, TArgType type, int index) {
 			return tableValue(argument, index, value);
 		}
 		case TArgType::kTextList: {
-			std::vector<TTextLanguage> value;
+			Std::vector<TTextLanguage> value;
 
 			return tableValue(argument, index, value);
 		}
@@ -280,15 +280,15 @@ bool ConvertArgumentFromLua(TArgument &argument, TArgType type, int index) {
 
 // strArgType, the table of names in the data. It has no text and no list of texts, so from the list of ints on a
 // name is that of the type before it (kept).
-const wchar_t *ArgTypeName(TArgType type) {
-	static const wchar_t *const kNames[] = {
-		L"none", L"bool", L"int", L"float", L"point", L"rect", L"string", L"path", L"sprite", L"visobject",
-		L"intlist", L"floatlist", L"pointlist", L"rectlist", L"stringlist", L"pathlist", L"spritelist",
-		L"visobjectlist", L"variant",
+const char *ArgTypeName(TArgType type) {
+	static const char *const kNames[] = {
+		"none", "bool", "int", "float", "point", "rect", "string", "path", "sprite", "visobject",
+		"intlist", "floatlist", "pointlist", "rectlist", "stringlist", "pathlist", "spritelist",
+		"visobjectlist", "variant",
 	};
 	int index = static_cast<int>(type);
 
-	return (index >= 0 && index < 19) ? kNames[index] : L"";
+	return (index >= 0 && index < 19) ? kNames[index] : "";
 }
 
 TArgParser::~TArgParser() {
@@ -302,7 +302,7 @@ void TArgParser::Clear() {
 	_arguments.clear();
 
 	for (auto &flag : _flags)
-		delete flag.second;
+		delete flag._value;
 
 	_flags.clear();
 	_flagOrder.clear();
@@ -315,7 +315,7 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 
 	if (count < syntax.GetMinArgs()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Command has too few arguments.");
+			wxLog::logexpanded("Command has too few arguments.");
 		return false;
 	}
 
@@ -326,13 +326,13 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 			// the flags come after the mandatory arguments, and last
 			if (syntax.GetMinArgs() >= i) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Command has too few arguments");
+					wxLog::logexpanded("Command has too few arguments");
 				return false;
 			}
 
 			if (count > i) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Flags must be last parameter.");
+					wxLog::logexpanded("Flags must be last parameter.");
 				return false;
 			}
 
@@ -342,7 +342,7 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 
 		if (static_cast<int>(syntax.GetArgTypes().size()) < i) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Command has more arguments than defined in command syntax.");
+				wxLog::logexpanded("Command has more arguments than defined in command syntax.");
 			return false;
 		}
 
@@ -352,7 +352,7 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 			delete argument;
 
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Wrong argument type for Argument #%d (expected %s)", i,
+				wxLog::logexpanded("Wrong argument type for Argument #%d (expected %s)", i,
 				                   ArgTypeName(syntax.GetArgTypes()[i - 1]));
 			return false;
 		}
@@ -383,7 +383,7 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 		if (!found) {
 			if (flag.mandatory) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"Mandatory flag %s is missing.", flag.longName.wc_str());
+					wxLog::logexpanded("Mandatory flag %s is missing.", flag.longName.mb_str().c_str());
 				return false;
 			}
 
@@ -397,17 +397,17 @@ bool TArgParser::ParseArguments(const TArgSyntax &syntax) {
 			lua_settop(L, -2);
 
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Wrong argument type for Flag %s (expected %s)", flag.longName.wc_str(),
+				wxLog::logexpanded("Wrong argument type for Flag %s (expected %s)", flag.longName.mb_str().c_str(),
 				                   ArgTypeName(flag.type));
 			return false;
 		}
 
-		std::wstring name = flag.longName.ToStdWstring();
+		Common::U32String name = flag.longName.ToU32String();
 		auto existing = _flags.find(name);
 
 		if (existing != _flags.end()) {
-			delete existing->second;
-			existing->second = argument;
+			delete existing->_value;
+			existing->_value = argument;
 		} else {
 			_flags[name] = argument;
 			_flagOrder.push_back(name);
@@ -426,18 +426,18 @@ const TArgument *TArgParser::FindFlagArgument(wxString name) const {
 	if (name.Length() <= 3) {
 		if (!_syntax->GetLongFlagName(name)) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"Invalid flag \"%s\".", name.wc_str());
+				wxLog::logexpanded("Invalid flag \"%s\".", name.mb_str().c_str());
 			return nullptr;
 		}
 	}
 
-	auto found = _flags.find(name.ToStdWstring());
+	auto found = _flags.find(name.ToU32String());
 
-	return found == _flags.end() ? nullptr : found->second;
+	return found == _flags.end() ? nullptr : found->_value;
 }
 
 bool TArgParser::IsEdit() const {
-	const TArgument *edit = FindFlagArgument(wxString(L"e"));
+	const TArgument *edit = FindFlagArgument(wxString("e"));
 
 	return edit && edit->GetBool();
 }
@@ -445,7 +445,7 @@ bool TArgParser::IsEdit() const {
 bool TArgParser::GetFlagName(size_t position, wxString &name) const {
 	if (position >= _flagOrder.size()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Position out of range.");
+			wxLog::logexpanded("Position out of range.");
 		return false;
 	}
 

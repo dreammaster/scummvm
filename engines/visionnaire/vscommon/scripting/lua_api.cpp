@@ -31,19 +31,19 @@ const char *lua_pushfstring(lua_State *s, const char *format, ...) {
 	va_list arguments;
 
 	va_start(arguments, format);
-	std::vsnprintf(message, sizeof(message), format, arguments);
+	vsnprintf(message, sizeof(message), format, arguments);
 	va_end(arguments);
 	lua_pushstring(s, message);
 	return lua_tostring(s, -1);
 }
 
 int luaL_error(lua_State *s, const char *format, ...) {
-	// (a buffer on the stack: raising the error leaves the function without unwinding it in Lua 5.1)
+	// A buffer on the stack: raising the error leaves the function without unwinding it
 	char message[kMessageSize];
 	va_list arguments;
 
 	va_start(arguments, format);
-	std::vsnprintf(message, sizeof(message), format, arguments);
+	vsnprintf(message, sizeof(message), format, arguments);
 	va_end(arguments);
 	return luaBackend().raise(s, message);
 }

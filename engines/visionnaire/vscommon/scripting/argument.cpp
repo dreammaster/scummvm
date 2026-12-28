@@ -21,8 +21,6 @@
 
 #include "visionnaire/vscommon/scripting/argument.h"
 
-#include <cwchar>
-
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/vscommon/scripting/id.h"
@@ -32,11 +30,11 @@
 namespace Visionnaire {
 
 namespace {
-const wxString kPathPrefix(L"vispath:");
+const wxString kPathPrefix("vispath:");
 }  // namespace
 
 void TArgument::Clear() {
-	_value = std::monostate{};
+	_value.clear();
 	_type = TArgType::kNone;
 }
 
@@ -44,7 +42,7 @@ void TArgument::SetType(TArgType type) {
 	// default-initializes the new type's payload.
 	switch (type) {
 	case TArgType::kNone:
-		_value = std::monostate{};
+		_value.clear();
 		break;
 	case TArgType::kBool:
 		_value = false;
@@ -75,34 +73,34 @@ void TArgument::SetType(TArgType type) {
 		_value = TTextLanguage();
 		break;
 	case TArgType::kIntList:
-		_value = std::vector<int>();
+		_value = Std::vector<int>();
 		break;
 	case TArgType::kFloatList:
-		_value = std::vector<float>();
+		_value = Std::vector<float>();
 		break;
 	case TArgType::kPointList:
-		_value = std::vector<wxPoint>();
+		_value = Std::vector<wxPoint>();
 		break;
 	case TArgType::kRectList:
-		_value = std::vector<wxRect>();
+		_value = Std::vector<wxRect>();
 		break;
 	case TArgType::kStringList:
 	case TArgType::kPathList:
-		_value = std::vector<TCharHolder>();
+		_value = Std::vector<TCharHolder>();
 		break;
 	case TArgType::kSpriteList:
-		_value = std::vector<TSprite>();
+		_value = Std::vector<TSprite>();
 		break;
 	case TArgType::kObjectList:
 		_value = TVList();
 		break;
 	case TArgType::kTextList:
-		_value = std::vector<TTextLanguage>();
+		_value = Std::vector<TTextLanguage>();
 		break;
 	case TArgType::kAny:
 	case TArgType::kFlags:
 		// (not types of a value: they only say what a command takes)
-		_value = std::monostate{};
+		_value.clear();
 		break;
 	}
 	_type = type;
@@ -168,42 +166,42 @@ void TArgument::Set(const TVList &value) {
 	_type = TArgType::kObjectList;
 }
 
-void TArgument::Set(const std::vector<int> &value) {
+void TArgument::Set(const Std::vector<int> &value) {
 	_value = value;
 	_type = TArgType::kIntList;
 }
 
-void TArgument::Set(const std::vector<float> &value) {
+void TArgument::Set(const Std::vector<float> &value) {
 	_value = value;
 	_type = TArgType::kFloatList;
 }
 
-void TArgument::Set(const std::vector<wxPoint> &value) {
+void TArgument::Set(const Std::vector<wxPoint> &value) {
 	_value = value;
 	_type = TArgType::kPointList;
 }
 
-void TArgument::Set(const std::vector<wxRect> &value) {
+void TArgument::Set(const Std::vector<wxRect> &value) {
 	_value = value;
 	_type = TArgType::kRectList;
 }
 
-void TArgument::Set(const std::vector<TSprite> &value) {
+void TArgument::Set(const Std::vector<TSprite> &value) {
 	_value = value;
 	_type = TArgType::kSpriteList;
 }
 
-void TArgument::Set(const std::vector<TCharHolder> &value) {
+void TArgument::Set(const Std::vector<TCharHolder> &value) {
 	_value = value;
 	_type = TArgType::kStringList;
 }
 
-void TArgument::SetPaths(const std::vector<TCharHolder> &value) {
+void TArgument::SetPaths(const Std::vector<TCharHolder> &value) {
 	_value = value;
 	_type = TArgType::kPathList;
 }
 
-void TArgument::Set(const std::vector<TTextLanguage> &value) {
+void TArgument::Set(const Std::vector<TTextLanguage> &value) {
 	_value = value;
 	_type = TArgType::kTextList;
 }
@@ -211,50 +209,50 @@ void TArgument::Set(const std::vector<TTextLanguage> &value) {
 void TArgument::Add(const TVisObjRef &value) {
 	if (_type != TArgType::kObjectList)
 		SetType(TArgType::kObjectList);
-	std::get<TVList>(_value).push_back(value);
+	_value.get<TVList>().push_back(value);
 }
 
 void TArgument::Add(int value) {
 	if (_type != TArgType::kIntList)
 		SetType(TArgType::kIntList);
-	std::get<std::vector<int>>(_value).push_back(value);
+	_value.get<Std::vector<int>>().push_back(value);
 }
 
 void TArgument::Add(float value) {
 	if (_type != TArgType::kFloatList)
 		SetType(TArgType::kFloatList);
-	std::get<std::vector<float>>(_value).push_back(value);
+	_value.get<Std::vector<float>>().push_back(value);
 }
 
 void TArgument::Add(const wxPoint &value) {
 	if (_type != TArgType::kPointList)
 		SetType(TArgType::kPointList);
-	std::get<std::vector<wxPoint>>(_value).push_back(value);
+	_value.get<Std::vector<wxPoint>>().push_back(value);
 }
 
 void TArgument::Add(const wxRect &value) {
 	if (_type != TArgType::kRectList)
 		SetType(TArgType::kRectList);
-	std::get<std::vector<wxRect>>(_value).push_back(value);
+	_value.get<Std::vector<wxRect>>().push_back(value);
 }
 
 void TArgument::Add(const TSprite &value) {
 	if (_type != TArgType::kSpriteList)
 		SetType(TArgType::kSpriteList);
-	std::get<std::vector<TSprite>>(_value).push_back(value);
+	_value.get<Std::vector<TSprite>>().push_back(value);
 }
 
 void TArgument::Add(const wxString &value) {
 	if (_type != TArgType::kStringList)
 		SetType(TArgType::kStringList);
-	std::get<std::vector<TCharHolder>>(_value).push_back(TCharHolder(value));
+	_value.get<Std::vector<TCharHolder>>().push_back(TCharHolder(value));
 }
 
 void TArgument::AddPath(const wxString &value) {
 	if (_type != TArgType::kPathList)
 		SetType(TArgType::kPathList);
 	wxString stripped = value.StartsWith(kPathPrefix) ? value.Mid(8, -1) : value;
-	std::get<std::vector<TCharHolder>>(_value).push_back(TCharHolder(stripped));
+	_value.get<Std::vector<TCharHolder>>().push_back(TCharHolder(stripped));
 }
 
 bool TArgument::GetBool() const {
@@ -300,41 +298,41 @@ const TTextLanguage &TArgument::GetText() const {
 }
 
 TVisObjRef TArgument::GetObject() const {
-	return _type == TArgType::kObject ? std::get<TVisObjRef>(_value) : TVisObjRef();
+	return _type == TArgType::kObject ? _value.get<TVisObjRef>() : TVisObjRef();
 }
 
-const std::vector<int> &TArgument::GetIntList() const {
-	static const std::vector<int> kDefault;
+const Std::vector<int> &TArgument::GetIntList() const {
+	static const Std::vector<int> kDefault;
 	return GetOr(TArgType::kIntList, kDefault);
 }
 
-const std::vector<float> &TArgument::GetFloatList() const {
-	static const std::vector<float> kDefault;
+const Std::vector<float> &TArgument::GetFloatList() const {
+	static const Std::vector<float> kDefault;
 	return GetOr(TArgType::kFloatList, kDefault);
 }
 
-const std::vector<wxPoint> &TArgument::GetPointList() const {
-	static const std::vector<wxPoint> kDefault;
+const Std::vector<wxPoint> &TArgument::GetPointList() const {
+	static const Std::vector<wxPoint> kDefault;
 	return GetOr(TArgType::kPointList, kDefault);
 }
 
-const std::vector<wxRect> &TArgument::GetRectList() const {
-	static const std::vector<wxRect> kDefault;
+const Std::vector<wxRect> &TArgument::GetRectList() const {
+	static const Std::vector<wxRect> kDefault;
 	return GetOr(TArgType::kRectList, kDefault);
 }
 
-const std::vector<TCharHolder> &TArgument::GetStringList() const {
-	static const std::vector<TCharHolder> kDefault;
+const Std::vector<TCharHolder> &TArgument::GetStringList() const {
+	static const Std::vector<TCharHolder> kDefault;
 	return GetOr(TArgType::kStringList, kDefault);
 }
 
-const std::vector<TCharHolder> &TArgument::GetPathList() const {
-	static const std::vector<TCharHolder> kDefault;
+const Std::vector<TCharHolder> &TArgument::GetPathList() const {
+	static const Std::vector<TCharHolder> kDefault;
 	return GetOr(TArgType::kPathList, kDefault);
 }
 
-const std::vector<TSprite> &TArgument::GetSpriteList() const {
-	static const std::vector<TSprite> kDefault;
+const Std::vector<TSprite> &TArgument::GetSpriteList() const {
+	static const Std::vector<TSprite> kDefault;
 	return GetOr(TArgType::kSpriteList, kDefault);
 }
 
@@ -343,22 +341,22 @@ const TVList &TArgument::GetObjectList() const {
 	return GetOr(TArgType::kObjectList, kDefault);
 }
 
-const std::vector<TTextLanguage> &TArgument::GetTextList() const {
-	static const std::vector<TTextLanguage> kDefault;
+const Std::vector<TTextLanguage> &TArgument::GetTextList() const {
+	static const Std::vector<TTextLanguage> kDefault;
 	return GetOr(TArgType::kTextList, kDefault);
 }
 
 bool TArgument::ConvertToInt() {
 	if (_type != TArgType::kFloat)
 		return false;
-	Set(static_cast<int>(std::get<double>(_value)));
+	Set(static_cast<int>(_value.get<double>()));
 	return true;
 }
 
 bool TArgument::ConvertToIntList() {
 	if (_type == TArgType::kFloatList) {
-		const auto &floats = std::get<std::vector<float>>(_value);
-		std::vector<int> ints;
+		const auto &floats = _value.get<Std::vector<float>>();
+		Std::vector<int> ints;
 		ints.reserve(floats.size());
 		for (float f : floats)
 			ints.push_back(static_cast<int>(f));
@@ -366,7 +364,7 @@ bool TArgument::ConvertToIntList() {
 		return true;
 	}
 	if (_type == TArgType::kNone) {
-		Set(std::vector<int>());
+		Set(Std::vector<int>());
 		return true;
 	}
 	return false;
@@ -380,9 +378,9 @@ bool TArgument::ConvertToObject() {
 	if (_type != TArgType::kString)
 		return false;
 
-	const wxString &str = std::get<wxString>(_value);
+	const wxString &str = _value.get<wxString>();
 	int a = 0, b = 0;
-	std::swscanf(str.c_str(), L"%d,%d", &a, &b);
+	sscanf(str.mb_str().c_str(), "%d,%d", &a, &b);
 	if (TId(a, b) == AnyId) {
 		Set(GetLuaGame()->GetAnyObject());
 		return true;
@@ -403,7 +401,7 @@ bool TArgument::ConvertToObjectList() {
 		return false;
 
 	TVList result;
-	for (const TCharHolder &name : std::get<std::vector<TCharHolder>>(_value)) {
+	for (const TCharHolder &name : _value.get<Std::vector<TCharHolder>>()) {
 		TVisObjRef found;
 		if (!FindObjectByNameOrId(name.GetFullPath(), found, true))
 			return false;
@@ -424,7 +422,7 @@ void TArgument::ToLua() const {
 		lua_pushinteger(L, GetInt());
 		break;
 	case TArgType::kFloat:
-		lua_pushnumber(L, std::get<double>(_value));
+		lua_pushnumber(L, _value.get<double>());
 		break;
 	case TArgType::kPoint:
 		ConvertToLua(GetPoint());

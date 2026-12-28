@@ -19,9 +19,8 @@
  *
  */
 
-// ScummVM's Lua 5.1 (common/lua), the Lua of the games of the engine up to 5.0.1, inside Visionnaire::Lua51. The
-// sources are those of ScummVM and are built as one unit; the headers that they take from the rest of ScummVM and from the
-// system are included first, outside the namespace.
+// Lua 5.1 with the additions of LuaJIT, the Lua of the games of the engine up to 5.0.1, inside Visionnaire::Lua51. It is
+// built as one unit; the headers of ScummVM and of the system are included first, outside the namespace.
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
 
 #include <assert.h>
@@ -42,52 +41,48 @@
 #include <time.h>
 
 #include "common/scummsys.h"
-#include "common/config-manager.h"
-#include "common/file.h"
-#include "common/language.h"
-#include "common/str.h"
-#include "common/stream.h"
-#include "common/system.h"
 #include "common/textconsole.h"
-#include "common/types.h"
 #include "common/util.h"
-#include "common/lua/double_serialization.h"
-#include "common/lua/scummvm_file.h"
+
+#ifdef _MSC_VER
+// setjmp() in C++, and shifts of small numbers
+#pragma warning(push)
+#pragma warning(disable: 4334 4611)
+#endif
 
 namespace Visionnaire {
 namespace Lua51 {
 
-// The libraries that ScummVM's Lua leaves out: linit.cpp still names them (vscommon/scripting/lua_std_libs.cpp has ours).
-struct lua_State;
-int luaopen_io(lua_State *) { return 0; }
-int luaopen_os(lua_State *) { return 0; }
-int luaopen_package(lua_State *) { return 0; }
-
-#include "common/lua/lapi.cpp"
-#include "common/lua/lauxlib.cpp"
-#include "common/lua/lbaselib.cpp"
-#include "common/lua/lcode.cpp"
-#include "common/lua/ldblib.cpp"
-#include "common/lua/ldebug.cpp"
-#include "common/lua/ldo.cpp"
-#include "common/lua/lfunc.cpp"
-#include "common/lua/lgc.cpp"
-#include "common/lua/linit.cpp"
-#include "common/lua/llex.cpp"
-#include "common/lua/lmathlib.cpp"
-#include "common/lua/lmem.cpp"
-#include "common/lua/lobject.cpp"
-#include "common/lua/lopcodes.cpp"
-#include "common/lua/lparser.cpp"
-#include "common/lua/lstate.cpp"
-#include "common/lua/lstring.cpp"
-#include "common/lua/lstrlib.cpp"
-#include "common/lua/ltable.cpp"
-#include "common/lua/ltablib.cpp"
-#include "common/lua/ltm.cpp"
-#include "common/lua/lundump.cpp"
-#include "common/lua/lvm.cpp"
-#include "common/lua/lzio.cpp"
+#include "visionnaire/thirdparty/lua51/lapi.c"
+#include "visionnaire/thirdparty/lua51/lauxlib.c"
+#include "visionnaire/thirdparty/lua51/lbaselib.c"
+#include "visionnaire/thirdparty/lua51/lcode.c"
+#include "visionnaire/thirdparty/lua51/ldblib.c"
+#include "visionnaire/thirdparty/lua51/ldebug.c"
+#include "visionnaire/thirdparty/lua51/ldo.c"
+#include "visionnaire/thirdparty/lua51/ldump.c"
+#include "visionnaire/thirdparty/lua51/lfunc.c"
+#include "visionnaire/thirdparty/lua51/lgc.c"
+#include "visionnaire/thirdparty/lua51/ljit.c"
+#include "visionnaire/thirdparty/lua51/llex.c"
+#include "visionnaire/thirdparty/lua51/lmathlib.c"
+#include "visionnaire/thirdparty/lua51/lmem.c"
+#include "visionnaire/thirdparty/lua51/lobject.c"
+#include "visionnaire/thirdparty/lua51/lopcodes.c"
+#include "visionnaire/thirdparty/lua51/lparser.c"
+#include "visionnaire/thirdparty/lua51/lstate.c"
+#include "visionnaire/thirdparty/lua51/lstring.c"
+#include "visionnaire/thirdparty/lua51/lstrlib.c"
+#include "visionnaire/thirdparty/lua51/ltable.c"
+#include "visionnaire/thirdparty/lua51/ltablib.c"
+#include "visionnaire/thirdparty/lua51/ltm.c"
+#include "visionnaire/thirdparty/lua51/lundump.c"
+#include "visionnaire/thirdparty/lua51/lvm.c"
+#include "visionnaire/thirdparty/lua51/lzio.c"
 
 } // End of namespace Lua51
 } // End of namespace Visionnaire
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif

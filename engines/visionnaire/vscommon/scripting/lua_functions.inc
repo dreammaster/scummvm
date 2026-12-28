@@ -71,7 +71,7 @@ LUA_BACKEND_FUNCTION(int, next, (lua_State *s, int index), lua_next(S(s), index)
 LUA_BACKEND_FUNCTION(void, concat, (lua_State *s, int count), lua_concat(S(s), count))
 LUA_BACKEND_FUNCTION(void, close, (lua_State *s), lua_close(S(s)))
 
-LUA_BACKEND_FUNCTION(lua_State *, newstate, (), reinterpret_cast<lua_State *>(LUA_LIBRARY::luaL_newstate()))
+LUA_BACKEND_FUNCTION(lua_State *, newstate, (), reinterpret_cast<lua_State *>(LUA_LIBRARY::newState()))
 LUA_BACKEND_FUNCTION(void, openlibs, (lua_State *s), luaL_openlibs(S(s)))
 LUA_BACKEND_FUNCTION(int, argerror, (lua_State *s, int argument, const char *message), luaL_argerror(S(s), argument, message))
 LUA_BACKEND_FUNCTION(const char *, checklstring, (lua_State *s, int argument, size_t *length), luaL_checklstring(S(s), argument, length))
@@ -87,7 +87,6 @@ LUA_BACKEND_FUNCTION(void *, checkudata, (lua_State *s, int argument, const char
 LUA_BACKEND_FUNCTION(int, newmetatable, (lua_State *s, const char *name), luaL_newmetatable(S(s), name))
 LUA_BACKEND_FUNCTION(int, loadbuffer, (lua_State *s, const char *data, size_t size, const char *name), luaL_loadbuffer(S(s), data, size, name))
 LUA_BACKEND_FUNCTION(int, loadstring, (lua_State *s, const char *text), luaL_loadstring(S(s), text))
-LUA_BACKEND_FUNCTION(int, loadfile, (lua_State *s, const char *fileName), luaL_loadfile(S(s), fileName))
 LUA_BACKEND_FUNCTION(int, ref, (lua_State *s, int table), luaL_ref(S(s), table))
 LUA_BACKEND_FUNCTION(void, unref, (lua_State *s, int table, int reference), luaL_unref(S(s), table, reference))
 

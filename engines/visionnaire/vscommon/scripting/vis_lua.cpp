@@ -19,15 +19,10 @@
  *
  */
 
-#include <cstdio>
-#include <cstring>
-#include <cstdlib>
-#include "visionnaire/vscommon/scripting/vis_lua.h"
-#include "visionnaire/vscommon/scripting/luaSocket.h"
-#include "visionnaire/vscommon/scripting/lua_std_libs.h"
+#include "common/hashmap.h"
 
-#include <string>
-#include <unordered_set>
+#include "visionnaire/vscommon/scripting/vis_lua.h"
+#include "visionnaire/vscommon/scripting/lua_std_libs.h"
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -47,7 +42,7 @@ lua_State *L = nullptr;
 TVisionaireGame *luaGame = nullptr;
 
 // The names of the global variables that InitLua() made (the hash table VisionaireGlobalVars).
-static std::unordered_set<std::wstring> s_internalGlobalVars;
+static Common::HashMap<Common::U32String, bool> s_internalGlobalVars;
 
 static wxString utf(const char *text) {
 	wxString result;
@@ -98,7 +93,7 @@ void StoreNamesOfInternalGlobalVars() {
 	while (lua_next(L, -2)) {
 		wxString name = utf(lua_tolstring(L, -2, nullptr));
 
-		s_internalGlobalVars.insert(name.ToStdWstring());
+		s_internalGlobalVars[name.ToU32String()] = true;
 		lua_settop(L, -2);
 	}
 
@@ -106,65 +101,7 @@ void StoreNamesOfInternalGlobalVars() {
 }
 
 bool IsInternalGlobalVar(const wxString &name) {
-	return s_internalGlobalVars.count(name.ToStdWstring()) != 0;
-}
-
-// WORKAROUND: ScummVM's lua_dump() is a fatal error. string.dump() gives a token for a Lua function, kept in the
-// registry and understood by the replaced loadstring(), and raises an error for a C function.
-static const size_t kTokenLength = 29;   // (the length of the text that begins a token)
-
-static int stringDumpUnsupported(lua_State *state) {
-	luaL_checktype(state, 1, LUA_TFUNCTION);
-
-	if (lua_iscfunction(state, 1))
-		return luaL_error(state, "unable to dump given function");
-
-	lua_getfield(state, LUA_REGISTRYINDEX, "VisionaireDumpedFunctions");
-
-	if (lua_isnil(state, -1)) {
-		lua_settop(state, -2);
-		lua_createtable(state, 0, 0);
-		lua_pushvalue(state, -1);
-		lua_setfield(state, LUA_REGISTRYINDEX, "VisionaireDumpedFunctions");
-	}
-
-	int number = static_cast<int>(lua_objlen(state, -1)) + 1;
-	char token[40];
-
-	std::snprintf(token, sizeof(token), "--visionaire-dumped-function:%d", number);
-	lua_pushvalue(state, 1);
-	lua_rawseti(state, -2, number);
-	lua_settop(state, -2);
-	lua_pushstring(state, token);
-	return 1;
-}
-
-// `loadstring` that knows the tokens of stringDumpUnsupported() (the function), and otherwise is the one of Lua (kept as the upvalue).
-static int loadstringWithTokens(lua_State *state) {
-	size_t length = 0;
-	const char *text = lua_tolstring(state, 1, &length);
-
-	if (text && length > kTokenLength && std::strncmp(text, "--visionaire-dumped-function:", kTokenLength) == 0) {
-		int number = std::atoi(text + kTokenLength);
-
-		lua_getfield(state, LUA_REGISTRYINDEX, "VisionaireDumpedFunctions");
-
-		if (lua_istable(state, -1)) {
-			lua_rawgeti(state, -1, number);
-
-			if (lua_isfunction(state, -1))
-				return 1;
-		}
-
-		lua_pushnil(state);
-		lua_pushstring(state, "unknown token of a dumped function");
-		return 2;
-	}
-
-	lua_pushvalue(state, lua_upvalueindex(1));
-	lua_insert(state, 1);
-	lua_call(state, lua_gettop(state) - 1, LUA_MULTRET);
-	return lua_gettop(state);
+	return s_internalGlobalVars.contains(name.ToU32String());
 }
 
 void InitLua(TVisionaireGame *game, const wxString &appDir, const wxString &resourcesDir, const wxString &unused) {
@@ -172,23 +109,8 @@ void InitLua(TVisionaireGame *game, const wxString &appDir, const wxString &reso
 	luaL_openlibs(L);
 	OpenLuaStdLibs(L);
 
-	if (!isLua54()) {
-		lua_getglobal(L, "string");
-		lua_pushcclosure(L, stringDumpUnsupported, 0);
-		lua_setfield(L, -2, "dump");
-		lua_settop(L, -2);
-
-		lua_getglobal(L, "loadstring");
-		lua_pushcclosure(L, loadstringWithTokens, 1);
-		lua_setglobal(L, "loadstring");
-	}
-
 	lua_pushcclosure(L, LuaPrint, 0);
 	lua_setglobal(L, "print");
-
-	// The libraries of LuaSocket
-	if (!isLua54())
-		OpenLuaSocketLibs(L);
 
 	luaGame = game;
 
@@ -221,7 +143,7 @@ void InitLua(TVisionaireGame *game, const wxString &appDir, const wxString &reso
 // it is on at level 2) and not to the console.
 int LuaPrint(lua_State *state) {
 	int count = lua_gettop(state);
-	std::string line;
+	Common::String line;
 
 	lua_getglobal(state, "tostring");
 
@@ -243,28 +165,28 @@ int LuaPrint(lua_State *state) {
 	}
 
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(L"%s", utf(line.c_str()).wc_str());
+		wxLog::logexpanded("%s", line.c_str());
 
 	return 0;
 }
 
-static void logScriptError(const char *message, const std::string &code) {
+static void logScriptError(const char *message, const Common::String &code) {
 	if (wxLog::loglevel < 0)
 		return;
 
-	wxLog::logexpanded(L"Failed to run string in Lua: %s", utf(message).wc_str());
-	wxLog::logexpanded(L"String content: %s", utf(code.c_str()).wc_str());
+	wxLog::logexpanded("Failed to run string in Lua: %s", utf(message).mb_str().c_str());
+	wxLog::logexpanded("String content: %s", code.c_str());
 }
 
 // In the player a script runs under the error handler `debugfunc`, which is what makes the error (and where it
 // is) known.
-void LuaDoString(const std::string &code) {
+void LuaDoString(const Common::String &code) {
 	if (TVisionaire::IsVisPlayerMode)
 		lua_getglobal(L, "debugfunc");
 
 	int top = lua_gettop(L);
 
-	debugger.BeginArea(ProfileArea::kValue2, std::string(), -1);
+	debugger.BeginArea(ProfileArea::kValue2, Common::String(), -1);
 
 	int status = luaL_loadstring(L, code.c_str());
 
@@ -283,20 +205,20 @@ void LuaDoString(const std::string &code) {
 	debugger.EndArea(ProfileArea::kValue2, -1);
 }
 
-void LuaDoString(const std::string &code, const std::string &chunkName) {
-	g_loadingState = L"Lua Script";
+void LuaDoString(const Common::String &code, const Common::String &chunkName) {
+	g_loadingState = "Lua Script";
 
 	if (TVisionaire::IsVisPlayerMode && !chunkName.empty()) {
 		debugger.BeginArea(ProfileArea::kValue2, chunkName, -1);
 		lua_getglobal(L, "debugfunc");
 
-		if (luaL_loadbuffer(L, code.data(), code.size(), chunkName.c_str()) != 0) {
+		if (luaL_loadbuffer(L, code.c_str(), code.size(), chunkName.c_str()) != 0) {
 			logScriptError(lua_tolstring(L, -1, nullptr), code);
 			lua_settop(L, -2);
 			profileClean();
 			lua_settop(L, -2);
 			debugger.EndArea(ProfileArea::kValue2, -1);
-			g_loadingState = L"Loading";
+			g_loadingState = "Loading";
 			return;
 		}
 
@@ -318,17 +240,17 @@ void LuaDoString(const std::string &code, const std::string &chunkName) {
 		lua_settop(L, -2);
 	}
 
-	g_loadingState = L"Loading";
+	g_loadingState = "Loading";
 	profileClean();
 }
 
 // The text runs under the error handler `debugfunc` like in LuaDoString, with one result (lua_pcallk with 1)
 // that stays on the stack.
-void LuaDoStringWithReturn(const std::string &code, const std::string &chunkName) {
+void LuaDoStringWithReturn(const Common::String &code, const Common::String &chunkName) {
 	debugger.BeginArea(ProfileArea::kValue2, chunkName, -1);
 	lua_getglobal(L, "debugfunc");
 
-	if (luaL_loadbuffer(L, code.data(), code.size(), chunkName.c_str()) != 0) {
+	if (luaL_loadbuffer(L, code.c_str(), code.size(), chunkName.c_str()) != 0) {
 		logScriptError(lua_tolstring(L, -1, nullptr), code);
 		lua_settop(L, -3);
 		profileClean();
@@ -349,16 +271,16 @@ void LuaDoStringWithReturn(const std::string &code, const std::string &chunkName
 	profileClean();
 }
 
-static void logResultError(const char *format, const std::string &name, int number) {
+static void logResultError(const char *format, const Common::String &name, int number) {
 	if (wxLog::loglevel < 0)
 		return;
 
-	wxLog::logexpanded(utf(format).wc_str(), utf(name.c_str()).wc_str(), number);
+	wxLog::logexpanded(format, name.c_str(), number);
 }
 
 // The message of a result that is not of the type the caller wants: with several results it says
 // which one (counted from 1), else not.
-static void logWrongResult(const char *withNumber, const char *alone, const std::string &name, size_t results,
+static void logWrongResult(const char *withNumber, const char *alone, const Common::String &name, size_t results,
                            int number) {
 	if (results >= 2)
 		logResultError(withNumber, name, number);
@@ -369,8 +291,8 @@ static void logWrongResult(const char *withNumber, const char *alone, const std:
 // Calls the global function `name` under the error handler, with the arguments as Lua values, and reads its
 // return values into `results`, one result after the other from the top of the stack (so the first result gets
 // the last value the function returned - the original does that).
-static bool executeFunction(const std::string &name, int reference, std::vector<TArgument *> &arguments,
-                            std::vector<TArgument *> &results) {
+static bool executeFunction(const Common::String &name, int reference, Std::vector<TArgument *> &arguments,
+                            Std::vector<TArgument *> &results) {
 	debugger.BeginArea(ProfileArea::kValue2, name, -1);
 	lua_getglobal(L, "debugfunc");
 
@@ -424,8 +346,8 @@ static bool executeFunction(const std::string &name, int reference, std::vector<
 
 	if (lua_pcall(L, (int)arguments.size(), (int)results.size(), handler) != 0) {
 		if (wxLog::loglevel >= 0) {
-			wxLog::logexpanded(L"Failed to execute hook function '%s': %s", utf(name.c_str()).wc_str(),
-			                   utf(lua_tolstring(L, -1, nullptr)).wc_str());
+			wxLog::logexpanded("Failed to execute hook function '%s': %s", name.c_str(),
+			                   utf(lua_tolstring(L, -1, nullptr)).mb_str().c_str());
 		}
 
 		lua_settop(L, -2);
@@ -546,20 +468,20 @@ static bool executeFunction(const std::string &name, int reference, std::vector<
 	return ok;
 }
 
-bool LuaExecuteFunction(const std::string &name, std::vector<TArgument *> &arguments,
-                        std::vector<TArgument *> &results) {
+bool LuaExecuteFunction(const Common::String &name, Std::vector<TArgument *> &arguments,
+                        Std::vector<TArgument *> &results) {
 	return executeFunction(name, -1, arguments, results);
 }
 
-bool LuaExecuteFunction(int reference, const std::string &name, std::vector<TArgument *> &arguments,
-                        std::vector<TArgument *> &results) {
+bool LuaExecuteFunction(int reference, const Common::String &name, Std::vector<TArgument *> &arguments,
+                        Std::vector<TArgument *> &results) {
 	return executeFunction(name, reference, arguments, results);
 }
 
-bool LuaExecuteEventHandler(const std::string &handler, const TVisObjRef &object) {
+bool LuaExecuteEventHandler(const Common::String &handler, const TVisObjRef &object) {
 	TArgument argument;
-	std::vector<TArgument *> arguments;
-	std::vector<TArgument *> results;
+	Std::vector<TArgument *> arguments;
+	Std::vector<TArgument *> results;
 
 	argument.Set(object);
 	arguments.push_back(&argument);

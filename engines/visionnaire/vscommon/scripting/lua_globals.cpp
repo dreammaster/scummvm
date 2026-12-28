@@ -25,8 +25,6 @@
 #include "visionnaire/vscommon/scripting/vis_lua.h"
 #include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 
-#include <cwchar>
-
 #include "visionnaire/baselib/t_xml_names.h"
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -39,18 +37,15 @@ namespace Visionnaire {
 void SetField(int field) {
 	lua_pushnumber(L, field);
 
-	wxString name = wxString(L"V") + TXMLNames::GetString(field);
+	wxString name = wxString("V") + TXMLNames::GetString(field);
 
 	lua_setglobal(L, name.mb_str());
 
 	if (g_engineVersion == EngineVersion::k2009 && field >= 52) {
 		// The scripts of the 2009 build name a field by its XML name, which there is "T" and the number of the field in that build
 		// (48 less than in this one: see t_xml_names.cpp), as in the script "GetVolume": MusicValue:setValue(T280, MusicVolume).
-		wchar_t text[32];
-
-		std::swprintf(text, 32, L"T%d", field - 48);
 		lua_pushnumber(L, field);
-		lua_setglobal(L, wxString(text).mb_str());
+		lua_setglobal(L, Common::String::format("T%d", field - 48).c_str());
 	}
 }
 

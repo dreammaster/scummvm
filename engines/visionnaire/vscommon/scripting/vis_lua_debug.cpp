@@ -35,7 +35,7 @@ int lua_debugerror(lua_State *state) {
 		wxString text;
 
 		toUTF(&text, message ? message : "");
-		wxLog::logexpanded(L"%s", text.wc_str());
+		wxLog::logexpanded("%s", text.mb_str().c_str());
 	}
 
 	lua_getglobal(state, "debug");
@@ -49,7 +49,7 @@ int lua_debugerror(lua_State *state) {
 		wxString text;
 
 		toUTF(&text, traceback ? traceback : "");
-		wxLog::logexpanded(L"%s", text.wc_str());
+		wxLog::logexpanded("%s", text.mb_str().c_str());
 	}
 
 	return 0;

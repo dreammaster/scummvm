@@ -109,9 +109,9 @@ static int GetSize(lua_State *state) {
 	if (self->GetTransparency() == eTransparencyMode::kColorKey)
 		color = static_cast<int>(self->GetTransparentColor());
 
-	std::wstring key = self->GetPath().GetFullPath().ToStdWstring() + L"_0_" +
-	                   std::to_wstring(static_cast<int>(self->GetTransparency())) + L"_" + std::to_wstring(color) + L"_0";
-	TSpriteHandle *handle = graphics->GetSpriteFromCache(wxString(key));
+	Common::U32String key = self->GetPath().GetFullPath().ToU32String() +
+	                              Common::U32String::format("_0_%d_%d_0", static_cast<int>(self->GetTransparency()), color);
+	TSpriteHandle *handle = graphics ? graphics->GetSpriteFromCache(wxString(key)) : nullptr;
 	TPictureIO *picture = nullptr;
 
 	if (!handle) {
@@ -151,7 +151,7 @@ static int SetPath(lua_State *state) {
 
 	toUTF(&text, lua_tolstring(state, 2, nullptr));
 
-	wxFileName path(text.ToStdWstring());
+	wxFileName path(text.ToU32String());
 
 	path.NormalizePath();
 	(*sprite)->SetPath(TCharHolder(path.GetFullPath()));
@@ -161,16 +161,16 @@ static int SetPath(lua_State *state) {
 // tostring(sprite)
 static int PrintSprite(lua_State *state) {
 	TSprite **sprite = CheckSprite(state, 1);
-	std::wstring text;
+	Common::U32String text;
 
 	if ((*sprite)->IsEmpty()) {
-		text = L"Sprite: Empty";
+		text = "Sprite: Empty";
 	} else {
 		wxPoint position = (*sprite)->GetPosition();
 
-		text = L"Sprite: path " + (*sprite)->GetPath().GetFullPath().ToStdWstring() + L", width " +
-		       std::to_wstring((*sprite)->GetWidth()) + L", height " + std::to_wstring((*sprite)->GetHeight()) +
-		       L", pos (" + std::to_wstring(position.x) + L"," + std::to_wstring(position.y) + L")";
+		text = Common::U32String("Sprite: path ") + (*sprite)->GetPath().GetFullPath().ToU32String() +
+		       Common::U32String::format(", width %d, height %d, pos (%d,%d)", (*sprite)->GetWidth(), (*sprite)->GetHeight(),
+		                                 position.x, position.y);
 	}
 
 	lua_pushstring(state, wxString(text).mb_str());
@@ -185,7 +185,7 @@ int CreateSprite(lua_State *state) {
 
 	toUTF(&text, name);
 
-	wxFileName path(text.ToStdWstring());
+	wxFileName path(text.ToU32String());
 
 	path.NormalizePath();
 	*sprite = new TSprite(path);

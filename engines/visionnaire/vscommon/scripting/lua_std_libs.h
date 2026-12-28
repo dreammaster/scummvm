@@ -22,16 +22,18 @@
 #ifndef VISIONNAIRE_VSCOMMON_SCRIPTING_LUA_STD_LIBS_H
 #define VISIONNAIRE_VSCOMMON_SCRIPTING_LUA_STD_LIBS_H
 
-// The libraries of the standard distribution of Lua that the scripts of the game use and the core of Lua of
-// ScummVM (common/lua) leaves out: `io`, `os`, `package` with `require`, and LuaFileSystem (`lfs`, the original
-// has it built in; the scripts get it with require("lfs")).
+// The libraries of the original that need the system, for both versions of Lua: `io`, `os`, `package` with `require`,
+// LuaFileSystem (`lfs`), `socket` and `utf8`.
 
 namespace Visionnaire {
 
 struct lua_State;
 
-/** Makes the libraries `io`, `os`, `package` (and the global `require`), and puts `lfs` among the preloaded modules. */
+/** Makes the libraries, after the ones of Lua itself. */
 void OpenLuaStdLibs(lua_State *state);
+
+/** Loads a Lua file without running it: the function, or the message of an error, is left on the stack. 0 if all is well. */
+int LuaLoadFile(lua_State *state, const char *fileName);
 
 } // End of namespace Visionnaire
 

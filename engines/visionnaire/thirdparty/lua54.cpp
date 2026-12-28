@@ -19,7 +19,10 @@
  *
  */
 
-// Lua 5.4, the Lua of the games of the engine from 5.0.3 on, inside Visionnaire::Lua54.
+// Lua 5.4.0, the Lua of the games of the engine from 5.0.3 on, inside Visionnaire::Lua54 (see lua51.cpp). The sources are
+// unchanged; the libraries that need the system are left out, and lua_std_libs.cpp has them.
+#define FORBIDDEN_SYMBOL_ALLOW_ALL
+
 #include <assert.h>
 #include <ctype.h>
 #include <errno.h>
@@ -37,50 +40,81 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef _WIN32
-	#include <windows.h>
-#else
-	#include <dlfcn.h>
-	#include <sys/types.h>
-	#include <sys/wait.h>
-	#include <unistd.h>
+#include "common/scummsys.h"
+
+// Errors are raised with longjmp(), as there are no exceptions, and nothing is printed
+#define LUA_USE_LONGJMP
+#define lua_writestring(text, length) ((void)(text), (void)(length))
+#define lua_writeline() ((void)0)
+#define lua_writestringerror(format, text) ((void)(text))
+// A fixed seed: the order of the keys of a table is the same in every run
+#define luai_makeseed(state) 0x5EED
+
+#ifdef _MSC_VER
+// setjmp() in C++, shifts of small numbers, and variables that are only used once they are set
+#pragma warning(push)
+#pragma warning(disable: 4334 4611 4701)
 #endif
 
 namespace Visionnaire {
 namespace Lua54 {
 
-#include <lapi.c>
-#include <lauxlib.c>
-#include <lbaselib.c>
-#include <lcode.c>
-#include <lcorolib.c>
-#include <lctype.c>
-#include <ldblib.c>
-#include <ldebug.c>
-#include <ldo.c>
-#include <ldump.c>
-#include <lfunc.c>
-#include <lgc.c>
-#include <linit.c>
-#include <liolib.c>
-#include <llex.c>
-#include <lmathlib.c>
-#include <lmem.c>
-#include <loadlib.c>
-#include <lobject.c>
-#include <lopcodes.c>
-#include <loslib.c>
-#include <lparser.c>
-#include <lstate.c>
-#include <lstring.c>
-#include <lstrlib.c>
-#include <ltable.c>
-#include <ltablib.c>
-#include <ltm.c>
-#include <lundump.c>
-#include <lutf8lib.c>
-#include <lvm.c>
-#include <lzio.c>
+#include "visionnaire/thirdparty/lua54/lapi.c"
+#include "visionnaire/thirdparty/lua54/lauxlib.c"
+#include "visionnaire/thirdparty/lua54/lbaselib.c"
+#include "visionnaire/thirdparty/lua54/lcode.c"
+#include "visionnaire/thirdparty/lua54/lcorolib.c"
+#include "visionnaire/thirdparty/lua54/lctype.c"
+#include "visionnaire/thirdparty/lua54/ldblib.c"
+#include "visionnaire/thirdparty/lua54/ldebug.c"
+#include "visionnaire/thirdparty/lua54/ldo.c"
+#include "visionnaire/thirdparty/lua54/ldump.c"
+#include "visionnaire/thirdparty/lua54/lfunc.c"
+#include "visionnaire/thirdparty/lua54/lgc.c"
+#include "visionnaire/thirdparty/lua54/llex.c"
+#include "visionnaire/thirdparty/lua54/lmathlib.c"
+#include "visionnaire/thirdparty/lua54/lmem.c"
+#include "visionnaire/thirdparty/lua54/lobject.c"
+#include "visionnaire/thirdparty/lua54/lopcodes.c"
+#include "visionnaire/thirdparty/lua54/lparser.c"
+#include "visionnaire/thirdparty/lua54/lstate.c"
+#include "visionnaire/thirdparty/lua54/lstring.c"
+#include "visionnaire/thirdparty/lua54/lstrlib.c"
+#include "visionnaire/thirdparty/lua54/ltable.c"
+#include "visionnaire/thirdparty/lua54/ltablib.c"
+#include "visionnaire/thirdparty/lua54/ltm.c"
+#include "visionnaire/thirdparty/lua54/lundump.c"
+#include "visionnaire/thirdparty/lua54/lutf8lib.c"
+#include "visionnaire/thirdparty/lua54/lvm.c"
+#include "visionnaire/thirdparty/lua54/lzio.c"
+
+static const luaL_Reg kLibraries[] = {
+	{LUA_GNAME, luaopen_base},
+	{LUA_COLIBNAME, luaopen_coroutine},
+	{LUA_TABLIBNAME, luaopen_table},
+	{LUA_STRLIBNAME, luaopen_string},
+	{LUA_MATHLIBNAME, luaopen_math},
+	{LUA_UTF8LIBNAME, luaopen_utf8},
+	{LUA_DBLIBNAME, luaopen_debug},
+	{nullptr, nullptr}
+};
+
+void luaL_openlibs(lua_State *L) {
+	for (const luaL_Reg *library = kLibraries; library->func; library++) {
+		luaL_requiref(L, library->name, library->func, 1);
+		lua_pop(L, 1);
+	}
+
+	// it reads from the console
+	lua_getglobal(L, LUA_DBLIBNAME);
+	lua_pushnil(L);
+	lua_setfield(L, -2, "debug");
+	lua_pop(L, 1);
+}
 
 } // End of namespace Lua54
 } // End of namespace Visionnaire
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif

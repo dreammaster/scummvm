@@ -23,8 +23,8 @@
 #define VISIONNAIRE_VSCOMMON_SCRIPTING_LUA_API_H
 
 /**
- * The part of the Lua C API that the engine uses, for both of the Lua versions of the games: ScummVM's Lua 5.1
- * (up to the engine of 5.0.1) and Lua 5.4 (from 5.0.3 on).
+ * The part of the Lua C API that the engine uses, for both of the Lua versions of the games: Lua 5.1 (up to the
+ * engine of 5.0.1) and Lua 5.4 (from 5.0.3 on).
  */
 
 #include "common/str.h"
@@ -219,7 +219,6 @@ inline int luaL_loadbuffer(lua_State *s, const char *data, size_t size, const ch
 	return luaBackend().loadbuffer(s, data, size, name);
 }
 inline int luaL_loadstring(lua_State *s, const char *text) { return luaBackend().loadstring(s, text); }
-inline int luaL_loadfile(lua_State *s, const char *fileName) { return luaBackend().loadfile(s, fileName); }
 inline int luaL_dostring(lua_State *s, const char *text) {
 	const int status = luaL_loadstring(s, text);
 

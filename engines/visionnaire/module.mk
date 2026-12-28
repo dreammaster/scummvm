@@ -44,11 +44,30 @@ MODULE_OBJS = \
 	p2t/p2t.o \
 	stubs/wx_file_config.o \
 	stubs/wx_stub.o \
+	thirdparty/lua51.o \
+	thirdparty/lua54.o \
+	thirdparty/lua_backend51.o \
+	thirdparty/lua_backend54.o \
 	utils/diagnostics.o \
 	utils/easing.o \
 	utils/event.o \
 	utils/event_handler.o \
+	vscommon/obj_access.o \
+	vscommon/scripting/argument.o \
+	vscommon/scripting/argument_parser.o \
+	vscommon/scripting/argument_syntax.o \
+	vscommon/scripting/command.o \
+	vscommon/scripting/common_commands.o \
 	vscommon/scripting/id.o \
+	vscommon/scripting/lua.o \
+	vscommon/scripting/lua_api.o \
+	vscommon/scripting/lua_conversion.o \
+	vscommon/scripting/lua_globals.o \
+	vscommon/scripting/lua_sprite.o \
+	vscommon/scripting/lua_std_libs.o \
+	vscommon/scripting/vis_lua.o \
+	vscommon/scripting/vis_lua_debug.o \
+	vscommon/scripting/visionaire_object_lua.o \
 	vsplayer/main/app_globals.o \
 	vstables/record_callbacks.o \
 	vstables/record_callbacks_manual.o \

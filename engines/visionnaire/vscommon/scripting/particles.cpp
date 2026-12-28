@@ -20,7 +20,6 @@
  */
 
 // How the scripts make particle systems.
-#include <string.h>
 
 #include "visionnaire/vscommon/scripting/lua_conversion.h"
 #include "visionnaire/vscommon/scripting/particles.h"
@@ -44,13 +43,13 @@ static ParticleContainer **checkParticles(lua_State *state, int index) {
 
 static void logNoField(const char *key) {
 	if (wxLog::loglevel >= 0)
-		wxLog::logexpanded(L"no field %s in particle system", wxString(key).wc_str());
+		wxLog::logexpanded("no field %s in particle system", wxString(key).mb_str().c_str());
 }
 
 // The setting `key` is changed to the value at `index`: a number or a string for the container (or for the
 // emitter), a boolean for the emitter, and a table (a curve) for the emitter.
 static void updateValue(lua_State *state, ParticleContainer &container, const char *key, int index) {
-	static std::vector<float> floats;
+	static Std::vector<float> floats;
 
 	Emitter *emitter = container._emitter;
 
@@ -183,7 +182,7 @@ static int particles_newindex(lua_State *state) {
 static wxString imagePath(const TCharHolder &image) {
 	wxString path = image;
 
-	if (path.StartsWith(wxString(L"vispath:")))
+	if (path.StartsWith(wxString("vispath:")))
 		path = path.Mid(8, -1);
 
 	return path;
@@ -191,15 +190,15 @@ static wxString imagePath(const TCharHolder &image) {
 
 // The pictures of `images` (the table at stack index 4) and `imageCenter` (of the settings, at index 2).
 static void loadImages(lua_State *state, ParticleContainer &container) {
-	std::vector<TCharHolder> images;
+	Std::vector<TCharHolder> images;
 
 	ConvertFromLua(images, 4);
 
 	for (const TCharHolder &image : images)
-		container._images.push_back(std::string(imagePath(image).mb_str()));
+		container._images.push_back(Common::String(imagePath(image).mb_str()));
 
 	if (images.size() == 1) {
-		wxFileName file(imagePath(images[0]).ToStdWstring());
+		wxFileName file(imagePath(images[0]).ToU32String());
 
 		file.NormalizePath();
 		container._picture->LoadPicture(file, TPictureIO::eLoadSetting::Normal);
@@ -226,7 +225,7 @@ static void loadImages(lua_State *state, ParticleContainer &container) {
 
 		while (lua_next(state, -2)) {
 			if (lua_type(state, -1) == LUA_TTABLE) {
-				std::vector<float> center;
+				Std::vector<float> center;
 
 				ConvertFromLua(center, 7);
 
@@ -285,7 +284,7 @@ static Emitter *makeEmitter(lua_State *state, const char *type) {
 		if (image) {
 			wxString path(image);
 
-			if (path.StartsWith(wxString(L"vispath:")))
+			if (path.StartsWith(wxString("vispath:")))
 				path = path.Mid(8, -1);
 
 			emitter->CreateWithImage(path.mb_str(), mode);
@@ -314,7 +313,7 @@ static void makeEmitterFromTable(lua_State *state, ParticleContainer &container,
 		emitter->_emitRemainder = 0.0f;
 	} else if (wxLog::loglevel >= 0) {
 		// the original names the key of the table here ("emitter"), not the kind that it did not know
-		wxLog::logexpanded(L"no emittertype %s", wxString(key).wc_str());
+		wxLog::logexpanded("no emittertype %s", wxString(key).mb_str().c_str());
 	}
 
 	lua_pushnil(state);

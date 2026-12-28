@@ -38,19 +38,14 @@
 #include "visionnaire/graphicslib/builtin_shaders.h"
 #include "visionnaire/graphicslib/freetype_font.h"
 #include "visionnaire/graphicslib/gl_backend.h"
-#include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/graphics_backend.h"
 #include "visionnaire/graphicslib/particle_haduken.h"
 #include "visionnaire/graphicslib/particle_system.h"
-#include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/preloaded_pic_manager.h"
 #include "visionnaire/graphicslib/shader.h"
 #include "visionnaire/graphicslib/software_graphics.h"
-#include "visionnaire/graphicslib/sprite_cache.h"
 #include "visionnaire/graphicslib/sub_sys.h"
 #include "visionnaire/graphicslib/t_framebuffer.h"
-#include "visionnaire/graphicslib/t_picture_preloader.h"
-#include "visionnaire/graphicslib/t_sprite_handle.h"
 #include "visionnaire/mmedialib/t_movie.h"
 #include "visionnaire/mmedialib/t_movie_codecs.h"
 #include "visionnaire/player.h"
@@ -70,18 +65,7 @@
 #include "visionnaire/vscommon/c_animation.h"
 #include "visionnaire/vscommon/c_font.h"
 #include "visionnaire/vscommon/font_manager.h"
-#include "visionnaire/vscommon/obj_access.h"
-#include "visionnaire/vscommon/scripting/argument.h"
-#include "visionnaire/vscommon/scripting/argument_parser.h"
-#include "visionnaire/vscommon/scripting/argument_syntax.h"
-#include "visionnaire/vscommon/scripting/command.h"
-#include "visionnaire/vscommon/scripting/lua.h"
-#include "visionnaire/vscommon/scripting/lua_api.h"
-#include "visionnaire/vscommon/scripting/lua_conversion.h"
-#include "visionnaire/vscommon/scripting/lua_std_libs.h"
 #include "visionnaire/vscommon/scripting/particles.h"
-#include "visionnaire/vscommon/scripting/vis_lua.h"
-#include "visionnaire/vscommon/scripting/vis_lua_objects.h"
 #include "visionnaire/vscommon/t_point_size.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
@@ -138,11 +122,32 @@
 
 namespace Visionnaire {
 
-// Temporary: replaced by visionaire_object_lua.cpp when that is compiled
-void UnrefLuaFieldsCache(const TId &/*id*/, int /*value*/) {
+// Temporary: replaced by the graphics files and the commands of the player when those are compiled
+TGraphicsInterface *graphics = nullptr;
+
+TSpriteHandle *TGraphicsInterface::GetSpriteFromCache(const wxString &/*name*/) {
+	return nullptr;
 }
 
-void LuaObjectUnref(const TId &/*id*/, int /*handle*/) {
+TPictureIO::TPictureIO(const TSprite &/*sprite*/, bool /*ownsSprite*/) {
+}
+
+TPictureIO::~TPictureIO() {
+}
+
+bool TPictureIO::RefreshSprite(bool /*force*/) {
+	return false;
+}
+
+TSpriteHandle *TPictureIO::GetSpriteHandle() const {
+	return nullptr;
+}
+
+void CmdVisObjTo(lua_State */*state*/) {
+}
+
+int luaopen_Particles(lua_State */*state*/) {
+	return 0;
 }
 
 VisionnaireEngine *g_engine;
