@@ -46,7 +46,6 @@
 namespace Visionnaire {
 
 class TSceneControl;
-class TGameController;
 
 /**
  * What happens to the sounds while a movie plays: 0 and 1 pause them all (and let them go on when the movie is
@@ -128,7 +127,6 @@ public:
 
 	TPaintControl *GetMainControl();
 	TCursorControl *GetCursorControl();
-	TGameController *GetGameController();
 	TSoundManager *GetSoundManager() const;
 	TFontManager *GetFontManager();
 	TGameClientSDK *GetGameClientSDK() const;
@@ -217,7 +215,6 @@ private:
 
 	SLoadingScreen _loadingScreen;
 	TCursorControl *_cursorControl = nullptr;
-	TGameController *_gameController = nullptr;
 	TFontManager *_fontManager = nullptr;
 	TGameClientSDK *_gameClientSDK = nullptr;
 

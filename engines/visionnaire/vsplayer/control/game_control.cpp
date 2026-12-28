@@ -22,9 +22,6 @@
 #include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/control/th_game_control.h"
 
-#include <algorithm>
-#include <cmath>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/baselib/t_composed_file_manager.h"
@@ -46,21 +43,18 @@
 #include "visionnaire/graphicslib/preloaded_pic_manager.h"
 #include "visionnaire/vscommon/scripting/argument.h"
 #include "visionnaire/vscommon/scripting/id.h"
-#include <cstdio>
-#include <cwchar>
 #include "visionnaire/vscommon/scripting/lua.h"
 #include "visionnaire/vstables/field_ids.h"
 #include "visionnaire/stubs/wx_file_config.h"
 #include "visionnaire/baselib/mem_file.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
 #include "visionnaire/vscommon/scripting/lua_api.h"
-#include <map>
 
 namespace Visionnaire {
 
 namespace {
 wxCriticalSection EngineEventLock;
-std::vector<std::pair<std::string, std::string>> EngineEvents;
+Std::vector<Std::pair<Common::String, Common::String>> EngineEvents;
 
 /**
  * EngineVersion::k2009: the key codes of The Whispered World's data are those of SDL 1.2, which gives the arrows
@@ -91,7 +85,6 @@ bool isClick(TMouseMessageEnum msg) {
 TTimer TGameControl::s_stopTime;
 
 TGameControl::TGameControl() {
-	// TMasterControl's own base subobject is constructed automatically.
 	_sceneControl = &_ownedSceneControl;
 
 	_visionaireGame = new TVisionaireGame();
@@ -101,9 +94,7 @@ TGameControl::TGameControl() {
 	// caller.
 	g_pGameControl = this;
 
-	// Registers a TComposedFile::onError handler (logs the failing archive's exe-filename + the error string) -
-	// the handler body itself wasn't traced in detail (see TComposedFile::onError's declaration).
-	TComposedFile::onError = [](TComposedFile */*file*/, std::string /*message*/) {};
+	TComposedFile::onError = [](TComposedFile */*file*/, const Common::String &/*message*/) {};
 }
 
 TGameControl::~TGameControl() {
@@ -118,7 +109,6 @@ TGameControl::~TGameControl() {
 }
 
 bool TGameControl::Update() {
-	// Bracketed throughout by TCPDebuggerClient::BeginArea()/EndArea() calls.
 	{
 		wxCriticalSectionLocker locker(EngineEventLock);
 		for (auto &event : EngineEvents)
@@ -185,7 +175,7 @@ bool TGameControl::Update() {
 
 	debugger.BeginArea(ProfileArea::kValue4, "Tweens", -1);
 	if (!EngineUpdatePaused) {
-		double deltaMs = static_cast<double>(SDL_GetTicks() - _lastUpdateTicks);
+		double deltaMs = static_cast<double>(g_system->getMillis() - _lastUpdateTicks);
 
 		// (a tween that is over is taken out; the one after it is next)
 		for (auto it = _visObjTweens.begin(); it != _visObjTweens.end();) {
@@ -200,7 +190,7 @@ bool TGameControl::Update() {
 		for (auto it = _pendingTweens.begin(); it != _pendingTweens.end();) {
 			it->Update(static_cast<float>(deltaMs));
 
-			if (it->name.find('.') != std::string::npos) {
+			if (it->name.find('.') != Common::String::npos) {
 				char value[64];
 
 				snprintf(value, sizeof(value), "%f", it->GetValue());
@@ -235,17 +225,17 @@ bool TGameControl::Update() {
 			it = _delaysById.erase(it);
 		}
 	}
-	_lastUpdateTicks = SDL_GetTicks();
+	_lastUpdateTicks = g_system->getMillis();
 	debugger.EndArea(ProfileArea::kValue4, -1);
 
 	if (!_engineEventHandlerNamesMainLoop.empty() && !MainLoopsPaused) {
 		LuaDebugName("MainLoop");
 
 		for (size_t i = 0; i < _engineEventHandlerNamesMainLoop.size(); i++) {
-			std::vector<TArgument *> arguments;
-			std::vector<TArgument *> results;
+			Std::vector<TArgument *> arguments;
+			Std::vector<TArgument *> results;
 
-			LuaExecuteFunction(std::string(wxString(_engineEventHandlerNamesMainLoop[i]).mb_str()), arguments, results);
+			LuaExecuteFunction(Common::String(wxString(_engineEventHandlerNamesMainLoop[i]).mb_str()), arguments, results);
 		}
 	}
 
@@ -270,9 +260,7 @@ bool TGameControl::DisplayDialog() {
 }
 
 namespace {
-// Shared by DisplayTexts()'s two identical flag computations: true unless
-// the text has a speaker whose TVisObjRef field id 0x319 reads as 0 - field
-// id meaning unresolved.
+// Whether the text is moved and scaled with the scene.
 bool ShouldPushMatrices(TGText *text) {
 	TGCharacter *speaker = text->GetSpeaker();
 	return speaker == nullptr || speaker->GetRef().GetInt(kCharacterMatrixId) != 0;
@@ -280,9 +268,7 @@ bool ShouldPushMatrices(TGText *text) {
 }  // namespace
 
 bool TGameControl::DisplayTexts() {
-	// First, drop every active text whose target no longer reads as "displayed" (field id 0x211, matching
-	// several other text methods); then draw everything that's left, plus _currentText if it's still displayed
-	// too.
+	// Texts that are over are dropped, then the others are drawn
 	for (auto it = _activeTexts.begin(); it != _activeTexts.end();) {
 		if (!(*it)->GetTarget().GetBool(kTextActive)) {
 			(*it)->ClearText();
@@ -344,8 +330,7 @@ void TGameControl::HandleMouseMove(const wxPoint &pos, bool isHolding) {
 
 	TVisObjRef game = _visionaire->GetGame();
 
-	// While holding (dragging), or when field 0x1DF is set, the hover set is simply left empty rather than
-	// rebuilt. Field 0x274, if set, defers to the current scene's own field 0x124 instead.
+	// While something is dragged there is nothing under the cursor
 	bool rebuild = !isHolding;
 	if (rebuild && game.GetBool(kGameHideInterfaces))
 		rebuild = false;
@@ -368,8 +353,7 @@ void TGameControl::HandleMouseMove(const wxPoint &pos, bool isHolding) {
 	if (_hoveredInterfaceObjects.empty() && !EngineUpdatePaused)
 		_objectManager.MouseMove(_ownedSceneControl.GetScene()->GetObject(hookPos));
 
-	// Anything in the previous hover set no longer present in the new one fires a "mouse left" action via its
-	// field 0x184 link.
+	// The objects that the mouse has left
 	for (TVisionaireObject *object : previousHovered) {
 		bool stillHovered = false;
 		for (TVisionaireObject *current : _hoveredInterfaceObjects) {
@@ -399,8 +383,6 @@ void TGameControl::HandleMouseUp(const wxPoint &pos, TMouseMessageEnum msg) {
 	}
 
 	TVisObjRef game = _visionaire->GetGame();
-	// Field ids 0x283/0x1FC gate two "ignore this mouse-up entirely" states;
-	// real meaning of both flags/values is unresolved.
 	int stateFlag = game.GetInt(kGameDisableInteractionDuringAnim);
 	int charFlag = _currentCharacter->GetRef().GetInt(kCharacterAnimState);
 	if ((stateFlag == 2 && (charFlag == 4 || charFlag == 5)) || (stateFlag == 1 && charFlag == 4))
@@ -510,8 +492,6 @@ void TGameControl::HandleMouseUp(const wxPoint &pos, TMouseMessageEnum msg) {
 }
 
 void TGameControl::HandleMouseHolding(const wxPoint &/*pos*/) {
-	// `pos` itself is never read - only whether the cursor is currently active. Field id 0x182 meaning not
-	// resolved.
 	if (!GetCursorControl()->IsActive())
 		return;
 	TVisObjRef game = _visionaire->GetGame();
@@ -544,12 +524,10 @@ TGScene *TGameControl::GetScene() {
 }
 
 TGCharacter *TGameControl::GetCurrentCharacter() {
-	// Plain field access, not always-nullptr.
 	return _currentCharacter;
 }
 
 TGCharacter *TGameControl::GetCurrentCharacterPointer() const {
-	// Same field as GetCurrentCharacter().
 	return _currentCharacter;
 }
 
@@ -558,24 +536,24 @@ TGCharacter *TGameControl::GetCharacter(const TVisObjRef &character) {
 	if (character.IsEmpty())
 		return _currentCharacter;
 	auto it = _charactersByHash.find(PackVisId(character.GetId()));
-	return it != _charactersByHash.end() ? it->second : _currentCharacter;
+	return it != _charactersByHash.end() ? it->_value : _currentCharacter;
 }
 
 TGCharacter *TGameControl::GetCharacterPointer(const TVisObjRef &character) const {
 	if (character.IsEmpty())
 		return _currentCharacter;
 	auto it = _charactersByHash.find(PackVisId(character.GetId()));
-	return it != _charactersByHash.end() ? it->second : _currentCharacter;
+	return it != _charactersByHash.end() ? it->_value : _currentCharacter;
 }
 
 TGCharacter *TGameControl::GetCharacterPointerEx(const TVisObjRef &character) const {
 	if (character.IsEmpty())
 		return nullptr;
 	auto it = _charactersByHash.find(PackVisId(character.GetId()));
-	return it != _charactersByHash.end() ? it->second : nullptr;
+	return it != _charactersByHash.end() ? it->_value : nullptr;
 }
 
-std::vector<TGCharacter *> &TGameControl::GetAllCharacters() {
+Std::vector<TGCharacter *> &TGameControl::GetAllCharacters() {
 	return _characters;
 }
 
@@ -606,12 +584,10 @@ TManagedObject *TGameControl::GetObject(const TVisObjRef &object) const {
 }
 
 TGObjectManager *TGameControl::GetObjectManager() {
-	// Embedded by value in TGameControl itself, not TMasterControl as first guessed.
 	return &_objectManager;
 }
 
 void TGameControl::SkipCurrentText() {
-	// Field id 0x1E0 normally blocks skipping outright, unless field id 0x235 overrides that (both unresolved).
 	TVisObjRef game = _visionaire->GetGame();
 	if (game.GetBool(kGameHideCursor)) {
 		TVisObjRef allowOverride = _visionaire->GetGame();
@@ -648,20 +624,19 @@ wxPoint TGameControl::CallSceneMousePositionHook(const wxPoint &pos) {
 	position.Set(pos);
 	result.SetType(TArgType::kPoint);
 
-	std::vector<TArgument *> arguments = {&position};
-	std::vector<TArgument *> results = {&result};
+	Std::vector<TArgument *> arguments = {&position};
+	Std::vector<TArgument *> results = {&result};
 
 	LuaDebugName("SceneMousePositionHook");
 
-	if (LuaExecuteFunction(std::string(wxString(_sceneMousePositionHookName).mb_str()), arguments, results))
+	if (LuaExecuteFunction(Common::String(wxString(_sceneMousePositionHookName).mb_str()), arguments, results))
 		return result.GetPoint();
 
 	return pos;
 }
 
 void TGameControl::RegisterHookFunctionSceneMousePosition(const wxString &name) {
-	// A tail-call to std::wstring::assign on a single field - not a map as first guessed.
-	_sceneMousePositionHookName = name.ToStdWstring();
+	_sceneMousePositionHookName = name.ToU32String();
 }
 
 TConsole *TGameControl::GetConsole() {
@@ -681,17 +656,17 @@ wxString TGameControl::ConvertControllerAxisToUnicode(SDL_GameControllerAxis axi
 	// ones) leaves it empty.
 	switch (axis) {
 	case SDL_CONTROLLER_AXIS_LEFTX:
-		return wxString(L"LEFTX");
+		return wxString("LEFTX");
 	case SDL_CONTROLLER_AXIS_LEFTY:
-		return wxString(L"LEFTY");
+		return wxString("LEFTY");
 	case SDL_CONTROLLER_AXIS_RIGHTX:
-		return wxString(L"RIGHTX");
+		return wxString("RIGHTX");
 	case SDL_CONTROLLER_AXIS_RIGHTY:
-		return wxString(L"RIGHTY");
+		return wxString("RIGHTY");
 	case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
-		return wxString(L"TRIGGERLEFT");
+		return wxString("TRIGGERLEFT");
 	case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
-		return wxString(L"TRIGGERRIGHT");
+		return wxString("TRIGGERRIGHT");
 	default:
 		return wxString();
 	}
@@ -699,8 +674,6 @@ wxString TGameControl::ConvertControllerAxisToUnicode(SDL_GameControllerAxis axi
 
 void TGameControl::StartGameAction(TKeyboardMessageEnum msg, const wxString &/*name*/, int a,
                                    unsigned short /*b*/) {
-	// `name`/`b` are never read in this function (only used by its caller, HandleKeyEvent, to build up the
-	// wxString and passed through for a different purpose). Field id 0x242 is unresolved.
 	TVisObjRef game = _visionaire->GetGame();
 	bool overrideBlock = game.GetBool(kGameExecuteActionsDuringDialog);
 
@@ -735,8 +708,7 @@ void TGameControl::UpdateAspectRatio() {
 }
 
 void TGameControl::InitAfterLoadingScreen() {
-	// The scene that is the current one (the first scene of the game) is shown - its actions of the beginning
-	// run - unless there is none (`test al, al / jz` on IsEmpty(): not empty goes on to ShowScene).
+	// The current scene is shown, which runs its actions of the beginning
 	if (_soundManager != nullptr)
 		_soundManager->CleanUp();
 
@@ -751,48 +723,48 @@ void TGameControl::InitAfterLoadingScreen() {
 void TGameControl::SaveEventHandlers() {
 	// Two further single-value categories (animation/text started/stopped) are stored on TGAnimation/ TGText
 	// themselves, not in any TGameControl container.
-	wxString result = L"mainLoop:";
-	for (std::size_t i = 0; i < _engineEventHandlerNamesMainLoop.size(); i++) {
+	wxString result = "mainLoop:";
+	for (size_t i = 0; i < _engineEventHandlerNamesMainLoop.size(); i++) {
 		if (i != 0)
-			result += L",";
+			result += ",";
 		result += wxString(_engineEventHandlerNamesMainLoop[i]);
 	}
 
-	result += L";mouseEvent:";
-	for (std::size_t i = 0; i < _mouseEventHandlers.size(); i++) {
+	result += ";mouseEvent:";
+	for (size_t i = 0; i < _mouseEventHandlers.size(); i++) {
 		if (i != 0)
-			result += L",";
+			result += ",";
 		const TMouseEventHandler &handler = _mouseEventHandlers[i];
 		result += handler.name;
 		for (unsigned int filterVal : handler.mouseButtonFilter) {
-			result += L"|";
+			result += "|";
 			result += CONVTOSTR(static_cast<int>(filterVal));
 		}
 	}
 
-	result += L";keyEvent:";
-	for (std::size_t i = 0; i < _keyboardEventHandlers.size(); i++) {
+	result += ";keyEvent:";
+	for (size_t i = 0; i < _keyboardEventHandlers.size(); i++) {
 		if (i != 0)
-			result += L",";
+			result += ",";
 		result += _keyboardEventHandlers[i].name;
 	}
 
-	result += L";engineEvent:";
-	for (std::size_t i = 0; i < _engineEventHandlerNames.size(); i++) {
+	result += ";engineEvent:";
+	for (size_t i = 0; i < _engineEventHandlerNames.size(); i++) {
 		if (i != 0)
-			result += L",";
+			result += ",";
 		wxString converted;
 		toUTF(&converted, _engineEventHandlerNames[i].c_str());
 		result += converted;
 	}
 
-	result += L";animationStarted:";
+	result += ";animationStarted:";
 	result += TGAnimation::GetEventHandlerAnimStarted();
-	result += L";animationStopped:";
+	result += ";animationStopped:";
 	result += TGAnimation::GetEventHandlerAnimStopped();
-	result += L";textStarted:";
+	result += ";textStarted:";
 	result += TGText::GetEventHandlerTextStarted();
-	result += L";textStopped:";
+	result += ";textStopped:";
 	result += TGText::GetEventHandlerTextStopped();
 
 	TVisObjRef game = _visionaire->GetGame();
@@ -800,7 +772,6 @@ void TGameControl::SaveEventHandlers() {
 }
 
 void TGameControl::ExecuteStartingAction() {
-	// Field id 0x170, meaning not resolved.
 	TVisObjRef game = _visionaire->GetGame();
 	TVisObjRef link = game.GetLink(kGameStartAction);
 	if (!link.IsEmpty()) {
@@ -810,7 +781,6 @@ void TGameControl::ExecuteStartingAction() {
 }
 
 void TGameControl::InitInterfaces() {
-	// Field id 0x296 and TypeOrder value 1 are both unresolved.
 	TVisObjRef game = _visionaire->GetGame();
 	TVList links;
 	game.GetLinks(kGameInterfaces, TypeOrder::kValue1, links);
@@ -825,7 +795,6 @@ void TGameControl::SetCharacterInterfaces() {
 }
 
 void TGameControl::InitFonts() {
-	// Field id 3, flag true - meaning of either not resolved.
 	TVList fonts;
 	_visionaire->GetList(3, fonts, true);
 	GetFontManager()->Initialize(fonts);
@@ -833,16 +802,16 @@ void TGameControl::InitFonts() {
 
 // The names of the action parts of the plugin that is being loaded, with the numbers of their commands (the original keeps them in a global of
 // this name): the Lua file of the plugin registers a function for each by name.
-static std::map<std::string, int> fieldsForCurrentPlugin;
+static Std::map<Common::String, int> fieldsForCurrentPlugin;
 
 static int registeractionpart(lua_State *state) {
 	const char *name = luaL_checklstring(state, 1, nullptr);
-	auto known = fieldsForCurrentPlugin.find(std::string(name));
+	auto known = fieldsForCurrentPlugin.find(Common::String(name));
 
 	if (known != fieldsForCurrentPlugin.end() && lua_type(state, 2) == LUA_TFUNCTION) {
 		int reference = luaL_ref(state, LUA_REGISTRYINDEX);
 
-		TGAction::ActionPartToLuaRef[known->second] = reference;
+		TGAction::ActionPartToLuaRef[known->_value] = reference;
 		return 0;
 	}
 
@@ -850,7 +819,7 @@ static int registeractionpart(lua_State *state) {
 		wxString text;
 
 		toUTF(&text, name);
-		wxLog::logexpanded(L"%s id not found or wrong arg type", text.wc_str());
+		wxLog::logexpanded("%s id not found or wrong arg type", text.mb_str().c_str());
 	}
 	return 0;
 }
@@ -860,19 +829,19 @@ static int registeractionpart(lua_State *state) {
 static void loadPlugins(TVisionaireGame &visionaire) {
 	TVisObjRef game = visionaire.GetGame();
 	TVList plugins;
-	std::vector<TCharHolder> customParts;
+	Std::vector<TCharHolder> customParts;
 
 	game.GetList(kGamePlugins, plugins);
 	game.GetStrings(kGameCustomActionParts, customParts);
 
 	wxString root = wxFileName::GetCwd();
 
-	root += wxString(L"/plugins");
+	root += wxString("/plugins");
 
 	for (TVisionaireObject *plugin : plugins) {
 		wxString directory = plugin->GetStr(kPluginDirectory);
-		const std::wstring directoryText(directory.wc_str());
-		const bool embedded = !directoryText.empty() && directoryText.back() == L'#';
+		const Common::U32String directoryText(directory.wc_str());
+		const bool embedded = !directoryText.empty() && directoryText[directoryText.size() - 1] == '#';
 		wxFileConfig config;
 
 		if (!plugin->GetBool(kPluginActive))
@@ -884,14 +853,14 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 			TComposedFileManager::GetMemoryFile(file, wxFileName(directoryText));
 			config = wxFileConfig(reinterpret_cast<const char *>(file.GetBuffer()), file.GetSize(), true);
 		} else {
-			wxString folder = root + wxString(L"/") + directory;
+			wxString folder = root + wxString("/") + directory;
 
-			if (!wxDir::Exists(folder) || !wxFile::Exists(folder + wxString(L"/config.ini"))) {
+			if (!wxDir::Exists(folder) || !wxFile::Exists(folder + wxString("/config.ini"))) {
 				if (wxLog::loglevel >= 0)
-					wxLog::logexpanded(L"plugin directory '%s' or files missing", directory.wc_str());
+					wxLog::logexpanded("plugin directory '%s' or files missing", directory.mb_str().c_str());
 				continue;
 			}
-			config = wxFileConfig(wxFileName(std::wstring((folder + wxString(L"/config.ini")).wc_str())), true);
+			config = wxFileConfig(wxFileName(Common::U32String((folder + wxString("/config.ini")).wc_str())), true);
 		}
 
 		wxString name;
@@ -901,28 +870,28 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 		wxString description;
 		wxString actionParts;
 
-		if (!config.Read(wxString(L"Name"), &name)) {
+		if (!config.Read(wxString("Name"), &name)) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"plugin info '%s' missing", directory.wc_str());
+				wxLog::logexpanded("plugin info '%s' missing", directory.mb_str().c_str());
 			continue;
 		}
 
-		config.Read(wxString(L"Author"), &author);
-		config.Read(wxString(L"Date"), &date);
-		config.Read(wxString(L"Version"), &version);
-		config.Read(wxString(L"Description"), &description);
-		config.Read(wxString(L"ActionParts"), &actionParts);
+		config.Read(wxString("Author"), &author);
+		config.Read(wxString("Date"), &date);
+		config.Read(wxString("Version"), &version);
+		config.Read(wxString("Description"), &description);
+		config.Read(wxString("ActionParts"), &actionParts);
 
 		// the names of the plugin's action parts, each of them one of the game's custom ones and none twice
 		fieldsForCurrentPlugin.clear();
 
-		std::wstring list(actionParts.wc_str());
+		Common::U32String list(actionParts.wc_str());
 		size_t start = 0;
 
 		while (start <= list.size() && !list.empty()) {
-			size_t end = list.find(L',', start);
+			size_t end = list.find(',', start);
 
-			if (end == std::wstring::npos)
+			if (end == Common::U32String::npos)
 				end = list.size();
 
 			wxString part(list.substr(start, end - start).c_str());
@@ -932,11 +901,11 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 				if (!(customParts[i] == part))
 					continue;
 
-				std::string narrow(static_cast<const char *>(part.mb_str()));
+				Common::String narrow(static_cast<const char *>(part.mb_str()));
 
 				if (fieldsForCurrentPlugin.count(narrow)) {
 					if (wxLog::loglevel >= 0)
-						wxLog::logexpanded(L"tried to register a claimed action part");
+						wxLog::logexpanded("tried to register a claimed action part");
 				} else {
 					fieldsForCurrentPlugin[narrow] = 10000 + static_cast<int>(i);
 				}
@@ -946,11 +915,11 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 
 		if (embedded) {
 			wxString code = plugin->GetStr(kPluginData);
-			std::string narrowCode(static_cast<const char *>(code.mb_str()));
+			Common::String narrowCode(static_cast<const char *>(code.mb_str()));
 
 			LuaDoString(narrowCode, IdStrStd(plugin->GetId()));
 		} else {
-			LuaDoFile(wxFileName(std::wstring((root + wxString(L"/") + directory + wxString(L"/player.lua")).wc_str())));
+			LuaDoFile(wxFileName(Common::U32String((root + wxString("/") + directory + wxString("/player.lua")).wc_str())));
 		}
 	}
 
@@ -958,18 +927,15 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 }
 
 void TGameControl::InitScripts() {
-	// Field ids 0x28B (the game's script-object links, TypeOrder::kValue1), 0x28D (a script "type" flag - only
-	// type 1 is executed), and 0x28C (the script's own Lua source text) are unresolved beyond their raw ids.
 	wxString luaPath;
 	toUTF(&luaPath, "controller.lua");
 	if (wxFile::Exists(luaPath)) {
 		wxFile file(luaPath);
 		long len = file.Length();
-		std::string buf;
-		buf.resize(static_cast<std::size_t>(len));
-		file.Read(buf.empty() ? nullptr : &buf[0], static_cast<unsigned long>(len));
+		Common::Array<char> buf(static_cast<uint>(len));
+		file.Read(buf.data(), static_cast<unsigned long>(len));
 		file.Close();
-		LuaDoString(buf, "controller");
+		LuaDoString(Common::String(buf.data(), buf.size()), "controller");
 	}
 
 	// (Night of the Rabbit) the function that the scripts of the plugins register their action parts with, and the plugins
@@ -992,10 +958,10 @@ void TGameControl::InitScripts() {
 			continue;
 
 		wxString script = object->GetStr(kScriptScript);
-		script.Replace(wxString(L"<br/>"), wxString(L"\n"), true);
+		script.Replace(wxString("<br/>"), wxString("\n"), true);
 
-		std::string scriptNarrow(static_cast<const char *>(script.mb_str()));
-		std::string chunkName = IdStrStd(object->GetId());
+		Common::String scriptNarrow(static_cast<const char *>(script.mb_str()));
+		Common::String chunkName = IdStrStd(object->GetId());
 		LuaDoString(scriptNarrow, chunkName);
 	}
 }
@@ -1009,8 +975,6 @@ TVisionaireGame *TGameControl::GetVisionaire() {
 }
 
 void TGameControl::ScrollToCharacterIfNeeded(const TVisObjRef &character) {
-	// The character read throughout is _previousCharacter (offset 0x290), not _currentCharacter - see that
-	// field's own comment for why they're modeled as separate members despite always holding the same value.
 	TVisObjRef game = _visionaire->GetGame();
 	TGScene *scene = _ownedSceneControl.GetScene();
 	if (scene->IsMenu() || _previousCharacter == nullptr)
@@ -1130,7 +1094,7 @@ bool TGameControl::MoveScene() {
 				scene->AdjustWindowHorizontal(targetX);
 			} else {
 				float room = ((float)worktopWidth - (visibleWidth + scroll.x)) / step;
-				float distance = std::fabs(targetX - scroll.x) / step;
+				float distance = fabs(targetX - scroll.x) / step;
 
 				room = (float)((double)room * 0.025);
 				distance = (float)((double)distance * 0.025);
@@ -1152,7 +1116,7 @@ bool TGameControl::MoveScene() {
 				scene->AdjustWindowHorizontal(targetX);
 			} else {
 				float room = scroll.x / step;
-				float distance = std::fabs(targetX - scroll.x) / step;
+				float distance = fabs(targetX - scroll.x) / step;
 
 				room = (float)((double)room * 0.025);
 				distance = (float)((double)distance * 0.025);
@@ -1340,8 +1304,6 @@ bool TGameControl::MoveScene() {
 }
 
 void TGameControl::CenterScene() {
-	// Only proceeds when the current character's scene-link (field id 0x1F7) matches the current scene's own
-	// identifying TVisObjRef.
 	TVisObjRef game = _visionaire->GetGame();
 	TGScene *scene = _ownedSceneControl.GetScene();
 
@@ -1370,8 +1332,6 @@ void TGameControl::CenterScene() {
 }
 
 void TGameControl::SetOnScrollDestination() {
-	// Field ids 0x1D7 (a scroll adjustment point), 0x1D6 (write-back of the resulting scroll pos), 0x231
-	// (whether to re-center), and 0x1D8 (cleared afterward) are all unresolved.
 	TVisObjRef game = _visionaire->GetGame();
 	TGScene *scene = _ownedSceneControl.GetScene();
 
@@ -1415,8 +1375,7 @@ const TGDialog *TGameControl::GetDialog() const {
 }
 
 void TGameControl::StartDialog(const TVisObjRef &dialog) {
-	// Only a game without a dialog starts one. Field ids 0x11B (the character's dialog cursor) and 0x1DC (the
-	// game's dialog link).
+	// Only a game without a dialog starts one
 	if (!_dialog.IsEmpty())
 		return;
 
@@ -1430,7 +1389,6 @@ void TGameControl::StartDialog(const TVisObjRef &dialog) {
 }
 
 void TGameControl::EndDialog() {
-	// Field ids 0x1DC (matches StartDialog's) and 0x262, both unresolved.
 	if (_dialog.IsEmpty())
 		return;
 
@@ -1446,9 +1404,7 @@ void TGameControl::EndDialog() {
 
 void TGameControl::StartText(const TVisObjRef &text, TGCharacter *character, TextAlignmentEnum alignment,
                              const TVisObjRef &target, const wxPoint &pos) {
-	// Dedupes against an existing active text with the same speaker, drops any current text, creates the new
-	// one, and keeps it as _currentText only if its target reads as "displayed" (field id 0x211) - otherwise
-	// discards it immediately.
+	// A speaker has one text at a time, and there is one current text
 	if (character != nullptr) {
 		for (auto it = _activeTexts.begin(); it != _activeTexts.end(); ++it) {
 			if ((*it)->GetSpeaker() == character) {
@@ -1540,9 +1496,6 @@ bool TGameControl::IsTalking(const TVisObjRef &character) const {
 }
 
 void TGameControl::ClearTexts() {
-	// Drains _activeTexts and _sceneTexts (ClearText() then delete on each), then separately discards
-	// _currentText (delete only, no ClearText()) and clears its game-data link (field id 0x1DD, matching
-	// ClearCurrentText).
 	for (TGText *text : _activeTexts) {
 		text->ClearText();
 		delete text;
@@ -1564,7 +1517,6 @@ void TGameControl::ClearTexts() {
 }
 
 void TGameControl::ClearCurrentText() {
-	// Field id 0x1DD, meaning not resolved.
 	if (_currentText != nullptr) {
 		delete _currentText;
 		_currentText = nullptr;
@@ -1629,12 +1581,10 @@ void TGameControl::StartObjectText(const TVisObjRef &text, const TVisObjRef &obj
 }
 
 const wxFileName &TGameControl::GetGamePath() const {
-	// Returns the member by reference.
 	return _gamePath;
 }
 
 bool TGameControl::IsClearingAnimations() const {
-	// Plain field access, set true by the destructor before it tears anything down (see ~TGameControl below).
 	return _isClearingAnimations;
 }
 
@@ -1674,8 +1624,6 @@ bool TGameControl::DeleteSavegame(int slot) {
 }
 
 void TGameControl::Save() {
-	// Field ids 0x219 (the save name), 0x1D5/0x1D6 (last playable scene + position), and 0x1DC (matches
-	// StartDialog/EndDialog's active-dialog link) are all unresolved.
 	TVisObjRef game = _visionaire->GetGame();
 
 	TVisObjRef sceneLink = _currentCharacter->GetRef().GetLink(kCharacterScene);
@@ -1707,8 +1655,6 @@ void TGameControl::Save() {
 }
 
 void TGameControl::SaveGame(int slot) {
-	// Field id 0x1D5 matches Save()'s own "last playable scene" field, overwritten here with the definitive
-	// scene reference right before persisting.
 	TMSavegame *savegame;
 	if (slot != -1) {
 		savegame = new TMSavegame(true, slot, 0, 0, _visionaireGame);
@@ -1724,12 +1670,9 @@ void TGameControl::SaveGame(int slot) {
 	timer2.SetTime();
 	Save();
 
-	// fileName is populated but never read again afterward - kept for
-	// fidelity even though its purpose here is unclear (possibly vestigial
-	// debug/profiling instrumentation, like the two unused timers above).
 	wxFileName fileName;
 	int nr = savegame->GetSavegameNr();
-	fileName.SetFullName(wxString(L"vtp_savedata" + std::to_wstring(nr) + L".xml"));
+	fileName.SetFullName(wxString(Common::String::format("vtp_savedata%d.xml", nr)));
 
 	TXMLStringWriter xmlWriter;
 	_visionaire->SaveSaveGame(xmlWriter);
@@ -1746,7 +1689,7 @@ void TGameControl::SaveGame(int slot) {
 
 bool TGameControl::UnregisterEventHandlerMainLoop(const wxString &name) {
 	for (size_t i = 0; i < _engineEventHandlerNamesMainLoop.size(); ++i) {
-		if (_engineEventHandlerNamesMainLoop[i] == name.ToStdWstring()) {
+		if (_engineEventHandlerNamesMainLoop[i] == name.ToU32String()) {
 			_engineEventHandlerNamesMainLoop.erase(_engineEventHandlerNamesMainLoop.begin() +
 			                                       static_cast<long>(i));
 			return true;
@@ -1756,17 +1699,13 @@ bool TGameControl::UnregisterEventHandlerMainLoop(const wxString &name) {
 }
 
 void TGameControl::UpdateRandomTimers() {
-	// Iterates a COPY of the scene's character list (matching a std::vector<TGCharacter*> destructor call in the
-	// exception-cleanup path), not the live one - presumably so a timer callback can safely add/remove
-	// characters mid-iteration.
-	std::vector<TGCharacter *> characters = _ownedSceneControl.GetScene()->GetCharacters();
+	// (a copy, as the timers can add and remove characters)
+	Std::vector<TGCharacter *> characters = _ownedSceneControl.GetScene()->GetCharacters();
 	for (TGCharacter *character : characters)
 		character->CheckRandomTimer();
 }
 
 void TGameControl::UpdateWalkingSounds() {
-	// Rate-limited to run at most once every 500ms via a function-local static timer. Field id 0x2ED (a
-	// character's walking-sound volume, clamped to [0,100]) is unresolved beyond that.
 	static TTimer updateTimer;
 
 	if (updateTimer.GetTime() <= 499)
@@ -1777,7 +1716,7 @@ void TGameControl::UpdateWalkingSounds() {
 	}
 
 	TGScene *scene = _ownedSceneControl.GetScene();
-	std::vector<TGCharacter *> characters = scene->GetCharacters();
+	Std::vector<TGCharacter *> characters = scene->GetCharacters();
 	int scrollX = scene->GetScrollPos().x;
 	int visibleWidth = scene->GetVisibleSize().width;
 	float panDivisor = static_cast<float>(visibleWidth) / 200.0f;
@@ -1788,7 +1727,7 @@ void TGameControl::UpdateWalkingSounds() {
 
 		wxPoint charPos = character->GetPosition();
 		int dx = charPos.x - scrollX;
-		float distFactor = (dx < 0) ? 0.0f : static_cast<float>(std::min(dx, visibleWidth));
+		float distFactor = (dx < 0) ? 0.0f : static_cast<float>(MIN(dx, visibleWidth));
 		int pan = static_cast<int>(distFactor / panDivisor - 100.0f);
 
 		float rawVolume = character->GetRef().GetFloat(kCharacterSize);
@@ -1812,7 +1751,7 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 	if (!_gamePath.IsAbsolute()) {
 		TStandardPaths paths;
 		wxString resourcesDir = paths.GetResourcesDir(false);
-		_gamePath = wxFileName((resourcesDir + wxString(L"/")).ToStdWstring(), filePath.ToStdWstring());
+		_gamePath = wxFileName((resourcesDir + wxString("/")).ToU32String(), filePath.ToU32String());
 	}
 
 	if (!_gamePath.IsOk())
@@ -1840,8 +1779,8 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 	if (g_engineVersion < EngineVersion::k53) {
 		wxString ext = _gamePath.GetExt();
 
-		isContainer = isContainer || ext.CmpNoCase(wxString(L"vis")) == 0 || ext.CmpNoCase(wxString(L"exe")) == 0 ||
-		              ext.CmpNoCase(wxString(L"ved")) == 0;
+		isContainer = isContainer || ext.CmpNoCase(wxString("vis")) == 0 || ext.CmpNoCase(wxString("exe")) == 0 ||
+		              ext.CmpNoCase(wxString("ved")) == 0;
 	}
 
 	if (isContainer) {
@@ -1850,16 +1789,14 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 			return false;
 
 		if (isVis5) {
-			filePath = wxString(L"game.veb");
+			filePath = wxString("game.veb");
 		} else {
 			TComposedFile *container = TComposedFileManager::GetMainContainer();
 			int numEntries = container->GetNumberOfEntries();
 			int entryIndex = (numEntries == 0) ? 0 : (numEntries - 1);
 
-			wxFileName altFile(filePath.ToStdWstring());
-			wchar_t indexText[32];
-			swprintf(indexText, 32, L"%05ld", static_cast<long>(entryIndex));
-			wxString newExt = altFile.GetExt() + wxString(L"#v#-01#") + wxString(indexText) + wxString(L"#");
+			wxFileName altFile(filePath.ToU32String());
+			wxString newExt = altFile.GetExt() + wxString(Common::String::format("#v#-01#%05d#", entryIndex));
 			altFile.SetExt(newExt);
 			filePath = altFile.GetFullPath();
 		}
@@ -1874,7 +1811,7 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 	_gamePath.SetCwd();
 	SLoadingScreen loadingScreen;
 	TVisObjRef currentRef;
-	wxFileName loadFile(filePath.ToStdWstring());
+	wxFileName loadFile(filePath.ToU32String());
 	int unusedFlag = 0;
 	bool loadOk = _visionaire->Load(loadFile, warning, eSaveGame::kValue0, TLoadingTypeEnum::kValue0, &unusedFlag,
 	                                nullptr, nullptr);
@@ -1894,7 +1831,7 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 			FillLoadingScreen(loadingScreen, pickedRef);
 	}
 
-	std::vector<TCharHolder> strings;
+	Std::vector<TCharHolder> strings;
 	currentRef.GetStrings(kGameContainers, strings);
 	if (!strings.empty()) {
 		TComposedFileManager::Init(_gamePath, passw, strings);
@@ -1910,8 +1847,7 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 }
 
 void TGameControl::AdjustInterfacesOnScreen(bool force, TPaintControl *scene) {
-	// Refreshes the current character's own interfaces' item lists (field 0x297) when the character has changed
-	// since the last call, then.
+	// The items are listed again when the character has changed
 	if (_lastInterfaceCharacter != _currentCharacter) {
 		_lastInterfaceCharacter = _currentCharacter;
 		TVList items;
@@ -2010,9 +1946,8 @@ void TGameControl::AdjustInterfacesOnScreen(bool force, TPaintControl *scene) {
 			case TInterfacePositionEnum::kDraggableClamped: {
 				const wxPoint *pt = interface->GetRef().GetPoint(kInterfaceOffset);
 				if (force && interface == scene) {
-					const wxPoint &mousePos = GetMousePos();
-					x = mousePos.x - pt->x;
-					y = mousePos.y - pt->y;
+					x = GetMousePos().x - pt->x;
+					y = GetMousePos().y - pt->y;
 				} else {
 					const wxPoint &origin = interface->GetOrigin();
 					x = origin.x;
@@ -2060,7 +1995,7 @@ void TGameControl::SetInterfaces() {
 	// Rebuilds _activeInterfaces from the current character's own interface list, calling
 	// RemoveSpritesAndAnimations() on any interface that's leaving the active set (not present in the new list)
 	// before replacing the list wholesale.
-	std::list<TGInterface *> newInterfaces = _currentCharacter->GetInterfaces();
+	Std::list<TGInterface *> newInterfaces = _currentCharacter->GetInterfaces();
 
 	for (TGInterface *active : _activeInterfaces) {
 		bool stillActive = false;
@@ -2082,8 +2017,6 @@ void TGameControl::SetInterfaces() {
 }
 
 void TGameControl::SetCharacterActiveCommand() {
-	// Field ids 0x25F, 0x205, and 0x262 are all unresolved. Stops at the first interface with a non-empty 0x25F
-	// link, whether or not it matches the character's own 0x205 link.
 	if (_currentCharacter == nullptr)
 		return;
 
@@ -2104,7 +2037,6 @@ void TGameControl::SetCharacterActiveCommand() {
 }
 
 void TGameControl::ChangeCharacter(const TVisObjRef &character, bool immediate, const TVisObjRef &scene) {
-	// Field ids 0x1D4/0x263 and the meaning of _previousCharacter are unresolved.
 	if (!(_currentCharacter->GetRef() == character)) {
 		TGCharacter *newChar = GetCharacter(character);
 		for (TGCharacter *candidate : _characters) {
@@ -2141,25 +2073,21 @@ void TGameControl::ChangeCharacter(const TVisObjRef &character, bool immediate, 
 		HandleMouseMove(_lastMousePos, false);
 }
 
-std::list<TGInterface *> TGameControl::GetActiveInterfaces() const {
-	// A plain copy.
+Std::list<TGInterface *> TGameControl::GetActiveInterfaces() const {
 	return _activeInterfaces;
 }
 
-std::list<TGInterface *> TGameControl::GetAllInterfaces() const {
-	// A plain copy.
+Std::list<TGInterface *> TGameControl::GetAllInterfaces() const {
 	return _allInterfaces;
 }
 
 bool TGameControl::InitCharacters() {
-	// Every character is put in the scene of its start object (kCharacterStartObject), at the place
-	// (kObjectPosition) and with the direction (kObjectDirection, 0x10E when unset) of that object; the
-	// character the game starts with (kGameFirstCharacter) becomes the current one.
+	// Every character is put where its start object is, with the direction of it
 	TVList characterList;
 	_visionaire->GetList(0, characterList, false);
 	if (characterList.empty()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"There must be at least one character for a valid game.");
+			wxLog::logexpanded("There must be at least one character for a valid game.");
 		return false;
 	}
 
@@ -2202,7 +2130,7 @@ bool TGameControl::InitCharacters() {
 
 	if (_currentCharacter == nullptr) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"An active character must be defined for a valid game.");
+			wxLog::logexpanded("An active character must be defined for a valid game.");
 		return false;
 	}
 
@@ -2212,9 +2140,7 @@ bool TGameControl::InitCharacters() {
 }
 
 void TGameControl::InitGameActions() {
-	// Builds _gameActions from the game's list of actions (kGameActions, 0x13E): the key code is the action's
-	// kActionExecutionType (0x9F); a code of (key + 10000) is the release of that key, and the action keeps the
-	// key itself.
+	// The key code of an action, plus 10000 for the release of the key
 	_gameActions.clear();
 
 	TVList links;
@@ -2228,7 +2154,9 @@ void TGameControl::InitGameActions() {
 		SDLK_F7, SDLK_F8, SDLK_F9, SDLK_F10, SDLK_F11, SDLK_F12,
 		SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN,
 	};
-	std::vector<int> validKeyCodes(std::begin(kSpecialActionKeyCodes), std::end(kSpecialActionKeyCodes));
+	Std::vector<int> validKeyCodes;
+	for (int keyCode : kSpecialActionKeyCodes)
+		validKeyCodes.push_back(keyCode);
 	for (int c = '0'; c <= '9'; c++)
 		validKeyCodes.push_back(c);
 	for (int c = 'a'; c <= 'z'; c++)
@@ -2286,8 +2214,6 @@ void TGameControl::InitGameActions() {
 }
 
 bool TGameControl::Init() {
-	// Field ids 0x79 (starting scene link) and 0x231/0x1D8/0x1D6/0x1D9/0x1DA (matching CenterScene/
-	// SetOnScrollDestination's fields) are all unresolved.
 	TVisObjRef startScene = _visionaire->GetGame().GetLink(kGameFirstScene);
 	_ownedSceneControl.Set(startScene);
 
@@ -2319,7 +2245,7 @@ bool TGameControl::Init() {
 	SetCharacterActiveCommand();
 
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(L"Interfaces loaded. Needed time: %ld ms", timer.GetTime());
+		wxLog::logexpanded("Interfaces loaded. Needed time: %ld ms", timer.GetTime());
 
 	timer.SetTime();
 	TVList fontList;
@@ -2330,7 +2256,7 @@ bool TGameControl::Init() {
 	InitScripts();
 
 	if (wxLog::loglevel > 1)
-		wxLog::logexpanded(L"Scripts loaded. Needed time: %ld ms", timer.GetTime());
+		wxLog::logexpanded("Scripts loaded. Needed time: %ld ms", timer.GetTime());
 
 	timer.SetTime();
 	_console.Init();
@@ -2339,8 +2265,6 @@ bool TGameControl::Init() {
 }
 
 bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wxString language, bool isEditor) {
-	// Field ids 0x224/0x225 (graphics filter modes), 0x2E7/0x29D (texture cache sizes), 0xE5 (a button's linked
-	// cursor object), and 0xF6 (feeds _timingValueSeconds) are unresolved.
 	TVisObjRef game = _visionaire->GetGame();
 	graphics->SetFilters(static_cast<TInterpolationEnum>(game.GetInt(kGameMinificationFilter)),
 	                     static_cast<TInterpolationEnum>(game.GetInt(kGameMagnificationFilter)));
@@ -2359,10 +2283,10 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 	if (isEditor)
 		ShowLoadingScreen();
 
-	TDiagnostic::BeginFixedRegion(wxString(L"Struktur"));
-	wxFileName resolvedFile(filePath.ToStdWstring());
+	TDiagnostic::BeginFixedRegion(wxString("Struktur"));
+	wxFileName resolvedFile(filePath.ToU32String());
 	resolvedFile.NormalizePath();
-	TSignalSlot *slot = isEditor ? reinterpret_cast<TSignalSlot *>(this) : nullptr;
+	TSignalSlot *slot = isEditor ? this : nullptr;
 	bool loaded = _visionaire->LoadDataGame(resolvedFile, extra, TLoadingTypeEnum::kValue1, false, slot, nullptr);
 
 	if (!loaded) {
@@ -2370,7 +2294,7 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 			wxString fmt;
 			toUTF(&fmt, "Error loading game data from file '%s'");
 			wxString gameDirPath = _gamePath.GetFullPath();
-			wxLog::logexpanded(fmt.wc_str(), gameDirPath.wc_str());
+			wxLog::logexpanded(fmt.mb_str().c_str(), gameDirPath.mb_str().c_str());
 		}
 		return false;
 	}
@@ -2378,7 +2302,7 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 	TDiagnostic::EndFixedRegion();
 	graphics->SetCacheSize(game.GetInt(kGamePictureCacheSize));
 
-	if (language.ToStdWstring().empty()) {
+	if (language.ToU32String().empty()) {
 		TVisObjRef link = game.GetLink(kGameStandardLanguage);
 		language = link.GetName().GetFullPath();
 	}
@@ -2420,7 +2344,7 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 		if (wxLog::loglevel >= 0) {
 			wxString fmt;
 			toUTF(&fmt, "Failed to initialize game.");
-			wxLog::logexpanded(fmt.wc_str());
+			wxLog::logexpanded(fmt.mb_str().c_str());
 		}
 		return false;
 	}
@@ -2432,12 +2356,8 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 }
 
 bool TGameControl::ReplaceGame(wxFileName file, bool isEditor) {
-	// Field id 0x132 (linked from the game, whose GetName() feeds LoadAndInitGame's third argument) and 0x170
-	// (an action run only in editor mode) are unresolved.
-	TStandardPaths standardPaths;
-
-	std::wstring prefix = _gamePath.GetPath() + L"/";
-	wxFileName resolved(prefix + file.GetFullPath().ToStdWstring());
+	Common::U32String prefix = _gamePath.GetPath() + "/";
+	wxFileName resolved(prefix + file.GetFullPath().ToU32String());
 	resolved.NormalizePath();
 	file = resolved;
 
@@ -2446,7 +2366,7 @@ bool TGameControl::ReplaceGame(wxFileName file, bool isEditor) {
 			wxString fmt;
 			toUTF(&fmt, "game file does not exists %s");
 			wxString fullPath = file.GetFullPath();
-			wxLog::logexpanded(fmt.wc_str(), fullPath.wc_str());
+			wxLog::logexpanded(fmt.mb_str().c_str(), fullPath.mb_str().c_str());
 		}
 		return false;
 	}
@@ -2479,11 +2399,11 @@ bool TGameControl::ReplaceGame(wxFileName file, bool isEditor) {
 	return true;
 }
 
-void TGameControl::HandleEngineEvent(const std::string &name, const std::string &arg) {
+void TGameControl::HandleEngineEvent(const Common::String &name, const Common::String &arg) {
 	// Each function registered for the engine events (RegisterEngineEventHandler) is called with the name of the
 	// event and its argument ("EngineEventHandler").
 	if ((g_traceFlags & 8) && wxLog::loglevel > 1) {
-		wxLog::logexpanded(L"Engine event \"%s\" for %d functions", wxString(name.c_str()).wc_str(),
+		wxLog::logexpanded("Engine event \"%s\" for %d functions", name.c_str(),
 		                   static_cast<int>(_engineEventHandlerNames.size()));
 	}
 
@@ -2498,8 +2418,8 @@ void TGameControl::HandleEngineEvent(const std::string &name, const std::string 
 		TArgument argArg;
 		argArg.Set(convertedArg);
 
-		std::vector<TArgument *> arguments = {&nameArg, &argArg};
-		std::vector<TArgument *> results;
+		Std::vector<TArgument *> arguments = {&nameArg, &argArg};
+		Std::vector<TArgument *> results;
 
 		LuaDebugName("EngineEventHandler");
 		LuaExecuteFunction(_engineEventHandlerNames[i], arguments, results);
@@ -2518,8 +2438,8 @@ void TGameControl::HandleEngineEvent(const std::string &name, const std::string 
 		TArgument argArg;
 		argArg.Set(convertedArg);
 
-		std::vector<TArgument *> arguments = {&nameArg, &argArg};
-		std::vector<TArgument *> results;
+		Std::vector<TArgument *> arguments = {&nameArg, &argArg};
+		Std::vector<TArgument *> results;
 
 		LuaDebugName("ProtectedEngineEventHandler");
 		LuaExecuteFunction(protectedEngineEventHandler, arguments, results);
@@ -2541,7 +2461,7 @@ void TGameControl::HandleKeyEvent(TKeyboardMessageEnum msg, const wxString &key,
 	// the messages 3 and 6, the name SDL has for the key code otherwise), the key code and the modifiers, and a
 	// true answer ends the handling.
 	bool useKey = msg == TKeyboardMessageEnum::kAxisMove || msg == TKeyboardMessageEnum::kText;
-	for (std::size_t i = 0; i < _keyboardEventHandlers.size(); i++) {
+	for (size_t i = 0; i < _keyboardEventHandlers.size(); i++) {
 		TArgument msgArg;
 		msgArg.Set(static_cast<int>(msg));
 
@@ -2561,12 +2481,12 @@ void TGameControl::HandleKeyEvent(TKeyboardMessageEnum msg, const wxString &key,
 		TArgument result;
 		result.SetType(TArgType::kBool);
 
-		std::vector<TArgument *> arguments = {&msgArg, &nameArg, &aArg, &bArg};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&msgArg, &nameArg, &aArg, &bArg};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("KeyEventHandler");
 
-		if (LuaExecuteFunction(std::string(_keyboardEventHandlers[i].name.mb_str()), arguments, results) &&
+		if (LuaExecuteFunction(Common::String(_keyboardEventHandlers[i].name.mb_str()), arguments, results) &&
 		        result.GetBool())
 			return;
 	}
@@ -2602,9 +2522,6 @@ void TGameControl::HandleKeyEvent(TKeyboardMessageEnum msg, const wxString &key,
 }
 
 void TGameControl::HandleControllerAxis(SDL_GameControllerAxis axis, int value, int index) {
-	// The two branches (value>0 vs <=0) use different-looking constant-division codegen, but both compute the
-	// same value*100/32768 (checked via the magic-multiplier math for the >0 branch) - almost certainly
-	// rescaling SDL's +-32768 raw axis range to a +-100 one.
 	wxString axisName = ConvertControllerAxisToUnicode(axis);
 	if (!axisName.IsEmpty()) {
 		int scaled = value * 100 / 32768;
@@ -2625,12 +2542,12 @@ void TGameControl::HandleControllerButtonHit(SDL_ControllerButtonEvent button, i
 	               ConvertControllerButtonToSymKey(button), static_cast<unsigned short>(index));
 }
 
-void TGameControl::PushEngineEvent(const std::string &name, const std::string &arg) {
+void TGameControl::PushEngineEvent(const Common::String &name, const Common::String &arg) {
 	wxCriticalSectionLocker locker(EngineEventLock);
 	EngineEvents.push_back({name, arg});
 }
 
-void TGameControl::SetDelay(double seconds, const std::string &name) {
+void TGameControl::SetDelay(double seconds, const Common::String &name) {
 	_delaysByName.push_back({seconds, name});
 }
 
@@ -2639,25 +2556,25 @@ void TGameControl::SetDelay(double seconds, int id) {
 }
 
 void TGameControl::RegisterEventHandlerMainLoop(const wxString &name) {
-	for (const std::wstring &existing : _engineEventHandlerNamesMainLoop) {
-		if (existing == name.ToStdWstring())
+	for (const Common::U32String &existing : _engineEventHandlerNamesMainLoop) {
+		if (existing == name.ToU32String())
 			return;
 	}
-	_engineEventHandlerNamesMainLoop.push_back(name.ToStdWstring());
+	_engineEventHandlerNamesMainLoop.push_back(name.ToU32String());
 }
 
 // A name is kept once.
 void TGameControl::RegisterEventHandlerActionArea(const wxString &name) {
-	for (const std::wstring &existing : _engineEventHandlerNamesActionArea) {
-		if (existing == name.ToStdWstring())
+	for (const Common::U32String &existing : _engineEventHandlerNamesActionArea) {
+		if (existing == name.ToU32String())
 			return;
 	}
-	_engineEventHandlerNamesActionArea.push_back(name.ToStdWstring());
+	_engineEventHandlerNamesActionArea.push_back(name.ToU32String());
 }
 
 bool TGameControl::UnregisterEventHandlerActionArea(const wxString &name) {
 	for (size_t i = 0; i < _engineEventHandlerNamesActionArea.size(); ++i) {
-		if (_engineEventHandlerNamesActionArea[i] == name.ToStdWstring()) {
+		if (_engineEventHandlerNamesActionArea[i] == name.ToU32String()) {
 			_engineEventHandlerNamesActionArea.erase(_engineEventHandlerNamesActionArea.begin() + static_cast<long>(i));
 			return true;
 		}
@@ -2673,21 +2590,19 @@ void TGameControl::ActionAreaEvent(bool enter, TVisObjRef &area, TVisObjRef &cha
 		TArgument areaArgument;
 		TArgument characterArgument;
 
-		kind.Set(wxString(enter ? L"ENTER" : L"LEAVE"));
+		kind.Set(wxString(enter ? "ENTER" : "LEAVE"));
 		areaArgument.Set(area);
 		characterArgument.Set(character);
 
-		std::vector<TArgument *> arguments = {&kind, &areaArgument, &characterArgument};
-		std::vector<TArgument *> results;
+		Std::vector<TArgument *> arguments = {&kind, &areaArgument, &characterArgument};
+		Std::vector<TArgument *> results;
 
 		LuaDebugName("ActionAreaEvent");
-		LuaExecuteFunction(std::string(wxString(_engineEventHandlerNamesActionArea[i]).mb_str()), arguments, results);
+		LuaExecuteFunction(Common::String(wxString(_engineEventHandlerNamesActionArea[i]).mb_str()), arguments, results);
 	}
 }
 
-void TGameControl::GetWalkingSounds(std::vector<wxFileName> &outSounds) {
-	// Field ids 0x1F7 (scene link, matches CenterScene's usage) and 0x110 (a filesystem path) are both
-	// unresolved.
+void TGameControl::GetWalkingSounds(Std::vector<wxFileName> &outSounds) {
 	TGScene *scene = _ownedSceneControl.GetScene();
 	for (TGCharacter *character : _characters) {
 		if (!(character->GetRef().GetLink(kCharacterScene) == scene->GetRef()))
@@ -2713,35 +2628,34 @@ void TGameControl::StartTween(const TVisObjTween &tween) {
 	_visObjTweens.push_back(tween);
 }
 
-// The inverse of SaveEventHandlers(). The specification (field 0x2F7 of the game) is "type:names;type:names
-// ...", an entry with anything but one ':' is skipped.
+// The handlers are saved as "type:names;type:names ...".
 void TGameControl::LoadEventHandlers() {
 	TVisObjRef game = _visionaire->GetGame();
 	wxString handlersStr = game.GetStr(kGameRegisteredEventHandlers);
 
-	wxStringTokenizer entries(handlersStr, L';');
+	wxStringTokenizer entries(handlersStr, ';');
 	while (entries.HasMoreTokens()) {
 		wxString entry = entries.GetNextToken();
-		wxStringTokenizer parts(entry, L':');
+		wxStringTokenizer parts(entry, ':');
 		if (parts.CountTokens() != 2)
 			continue;
 
 		wxString type = parts.GetNextToken();
 		wxString namesStr = parts.GetNextToken();
-		const std::wstring typeName = type.ToStdWstring();
+		const Common::U32String typeName = type.ToU32String();
 
-		if (typeName == L"mainLoop") {
+		if (typeName == Common::U32String("mainLoop")) {
 			_engineEventHandlerNamesMainLoop.clear();
 
-			wxStringTokenizer names(namesStr, L',');
+			wxStringTokenizer names(namesStr, ',');
 			while (names.HasMoreTokens())
-				_engineEventHandlerNamesMainLoop.push_back(names.GetNextToken().ToStdWstring());
-		} else if (typeName == L"mouseEvent") {
+				_engineEventHandlerNamesMainLoop.push_back(names.GetNextToken().ToU32String());
+		} else if (typeName == Common::U32String("mouseEvent")) {
 			_mouseEventHandlers.clear();
 
-			wxStringTokenizer names(namesStr, L',');
+			wxStringTokenizer names(namesStr, ',');
 			while (names.HasMoreTokens()) {
-				wxStringTokenizer fields(names.GetNextToken(), L'|');
+				wxStringTokenizer fields(names.GetNextToken(), '|');
 				TMouseEventHandler handler;
 
 				if (!fields.HasMoreTokens())
@@ -2759,36 +2673,35 @@ void TGameControl::LoadEventHandlers() {
 				if (!handler.mouseButtonFilter.empty())
 					_mouseEventHandlers.push_back(handler);
 			}
-		} else if (typeName == L"engineEvent") {
+		} else if (typeName == Common::U32String("engineEvent")) {
 			_engineEventHandlerNames.clear();
 
-			wxStringTokenizer names(namesStr, L',');
+			wxStringTokenizer names(namesStr, ',');
 			while (names.HasMoreTokens())
-				_engineEventHandlerNames.push_back(std::string(names.GetNextToken().mb_str()));
-		} else if (typeName == L"keyEvent") {
+				_engineEventHandlerNames.push_back(Common::String(names.GetNextToken().mb_str()));
+		} else if (typeName == Common::U32String("keyEvent")) {
 			_keyboardEventHandlers.clear();
 
-			wxStringTokenizer names(namesStr, L',');
+			wxStringTokenizer names(namesStr, ',');
 			while (names.HasMoreTokens()) {
 				TKeyboardEventHandler handler;
 
 				handler.name = names.GetNextToken();
 				_keyboardEventHandlers.push_back(handler);
 			}
-		} else if (typeName == L"animationStarted") {
+		} else if (typeName == Common::U32String("animationStarted")) {
 			TGAnimation::RegisterEventHandlerAnimStarted(namesStr);
-		} else if (typeName == L"animationStopped") {
+		} else if (typeName == Common::U32String("animationStopped")) {
 			TGAnimation::RegisterEventHandlerAnimStopped(namesStr);
-		} else if (typeName == L"textStarted") {
+		} else if (typeName == Common::U32String("textStarted")) {
 			TGText::RegisterEventHandlerTextStarted(namesStr);
-		} else if (typeName == L"textStopped") {
+		} else if (typeName == Common::U32String("textStopped")) {
 			TGText::RegisterEventHandlerTextStopped(namesStr);
 		}
 	}
 }
 
 bool TGameControl::Load() {
-	// Called only from LoadGame (TMSavegame*), which discards this method's own return value.
 	TVisObjRef game = _visionaire->GetGame();
 	s_stopTime.SetTime();
 	_timingValueSeconds = game.GetInt(kGameScrollSpeed) / 1000.0f;
@@ -2858,7 +2771,7 @@ bool TGameControl::Load() {
 
 	// FIXME: stand-in for Deponia 2 only. Without it the board of the inventory is missing the first time it is
 	// opened after a load, as its button is not joined to the animation that LoadAnimations() makes.
-	if (_visionaire->GetGame().GetStr(kGameGameName).Cmp(wxString(L"Deponia 2")) == 0) {
+	if (_visionaire->GetGame().GetStr(kGameGameName).Cmp(wxString("Deponia 2")) == 0) {
 		for (TGInterface *interface : _allInterfaces)
 			interface->ReattachAnimations();
 	}
@@ -2883,9 +2796,7 @@ bool TGameControl::Load() {
 	// Same "either branch performs the identical hash lookup" shape as _currentCharacter's own update above.
 	_previousCharacter = GetCharacterPointer(game2.GetLink(kGameScrollCharacter));
 
-	// re-fetches field 0x132, clears it, then sets it right back to the same value - presumably to force a
-	// change notification without actually changing it (ClearLink/SetLink are called with different bool flags:
-	// false then true).
+	// The link is set again for its change to be noticed
 	TVisObjRef gameNameLink = game2.GetLink(kGameStandardLanguage);
 	game2.ClearLink(kGameStandardLanguage, false);
 	game2.SetLink(kGameStandardLanguage, gameNameLink, true);
@@ -2911,37 +2822,35 @@ bool TGameControl::LoadGame(TMSavegame *savegame) {
 	unusedTimer1.SetTime();
 	TComposedFile unusedComposedFile;
 
-	wxString containerId(L"SAVEGAMEPWD30");
-	wxFileName normalizedName(savegame->GetFileName().ToStdWstring());
+	wxString containerId("SAVEGAMEPWD30");
+	wxFileName normalizedName(savegame->GetFileName().ToU32String());
 	normalizedName.NormalizePath();
 
 	if (!TComposedFileManager::SetSavegameFile(normalizedName, containerId)) {
 		HandleEngineEvent("LoadingSavegameFailed",
-		                  std::string(static_cast<const char *>(savegame->GetFileName().mb_str())));
+		                  Common::String(static_cast<const char *>(savegame->GetFileName().mb_str())));
 		return false;
 	}
 
 	wxFileName saveDataFile;
 	if (namesDiffer) {
-		saveDataFile = wxFileName(composedFile.ToStdWstring());
+		saveDataFile = wxFileName(composedFile.ToU32String());
 		ReplaceGame(saveDataFile, false);
 	}
-	saveDataFile.SetFullName(L"vtp_savedata.xml#g#-01#00000#");
+	saveDataFile.SetFullName("vtp_savedata.xml#g#-01#00000#");
 
 	TTimer unusedTimer2;
 	unusedTimer2.SetTime();
 	if (!_visionaire->LoadSaveGame(saveDataFile, containerId)) {
 		HandleEngineEvent("LoadingSavegameFailed",
-		                  std::string(static_cast<const char *>(savegame->GetFileName().mb_str())));
+		                  Common::String(static_cast<const char *>(savegame->GetFileName().mb_str())));
 		return false;
 	}
 
-	// Load()'s own return value is discarded - success is reported unconditionally once LoadSaveGame() itself
-	// succeeds.
 	Load();
 
 	HandleEngineEvent("LoadingSavegameSuccess",
-	                  std::string(static_cast<const char *>(savegame->GetFileName().mb_str())));
+	                  Common::String(static_cast<const char *>(savegame->GetFileName().mb_str())));
 	return true;
 }
 
@@ -2968,7 +2877,7 @@ bool TGameControl::LoadGame(int slot) {
 }
 
 // A tween a script names replaces the one that has the same name.
-void TGameControl::StartTween(const Tween &tween, const std::string &name) {
+void TGameControl::StartTween(const Tween &tween, const Common::String &name) {
 	for (auto it = _pendingTweens.begin(); it != _pendingTweens.end();) {
 		if (it->name == name)
 			it = _pendingTweens.erase(it);

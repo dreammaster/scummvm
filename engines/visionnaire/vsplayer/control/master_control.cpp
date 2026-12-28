@@ -21,10 +21,7 @@
 
 #include "visionnaire/vsplayer/control/master_control.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/control/t_scene_control.h"
@@ -38,14 +35,12 @@
 #include "visionnaire/v503/t_sound_ffmpeg.h"
 #include "visionnaire/vscommon/obj_access.h"
 #include "visionnaire/vsplayer/control/game_control.h"
-#include "visionnaire/vsplayer/control/game_controller.h"
 #include "visionnaire/vstables/field_ids.h"
 
 namespace Visionnaire {
 
 TMasterControl::TMasterControl() {
 	_cursorControl = new TCursorControl();
-	_gameController = new TGameController();
 	_loadingControl = new TLoadingControl();
 	// the sound of the engine up to 5.0.1 (a fade for all sounds) and that from 5.0.3 on (fades per sound and buses)
 	if (g_engineVersion >= EngineVersion::k503)
@@ -54,15 +49,11 @@ TMasterControl::TMasterControl() {
 		_soundManager = new V501::TSoundFFMPEG();
 	_fontManager = new TFontManager();
 	_gameClientSDK = new TGameClientSDK();
-	// TGameControl embeds an actual TSceneControl by value and points this at it - a previous version of this
-	// constructor also heap-allocated one here as a filler guess, which caused ~TMasterControl() to `delete`
-	// TGameControl's non-heap member and corrupt the heap.
 	_moviesEnabled = true;
 }
 
 TMasterControl::~TMasterControl() {
 	delete _cursorControl;
-	delete _gameController;
 	delete _loadingControl;
 	delete _soundManager;
 	delete _fontManager;
@@ -95,10 +86,6 @@ TCursorControl *TMasterControl::GetCursorControl() {
 	return _cursorControl;
 }
 
-TGameController *TMasterControl::GetGameController() {
-	return _gameController;
-}
-
 TSoundManager *TMasterControl::GetSoundManager() const {
 	return _soundManager;
 }
@@ -117,7 +104,7 @@ void FillLoadingScreen(SLoadingScreen &screen, const TVisObjRef &source) {
 	screen.statusPosition = screen.status.GetPosition();
 	screen.background = source.GetSprite(kLoadingSprite);
 	screen.fillForward = !source.GetBool(kLoadingStatusCover);
-	screen.music = source.GetPath(kLoadingMusic).GetFullPath().ToStdWstring();
+	screen.music = source.GetPath(kLoadingMusic).GetFullPath().ToU32String();
 }
 
 void TMasterControl::SetLoadingScreen(SLoadingScreen &screen) {
@@ -136,7 +123,6 @@ void TMasterControl::ShowLoadingScreen() {
 }
 
 void TMasterControl::CleanUp() {
-	// Empty in the original (a single `retn`).
 }
 
 void TMasterControl::EnableMovies(bool enable) {
@@ -162,6 +148,10 @@ void TMasterControl::DrawInterfaces() {
 	}
 }
 
+static int earthquakeOffset(int amount) {
+	return amount ? (int)g_engine->getRandomNumber(ABS(amount) * 2 - 1) - amount : 0;
+}
+
 // One frame.
 void TMasterControl::Draw(bool lock) {
 	if (lock)
@@ -175,8 +165,8 @@ void TMasterControl::Draw(bool lock) {
 		savedScrollPos = scene->GetScrollPos();
 
 		if (_earthquakeTimer.GetTime() > _earthquakeJitterInterval) {
-			_earthquakeOffsetX = (_earthquakeAmount != 0) ? std::rand() % (_earthquakeAmount * 2) - _earthquakeAmount : 0;
-			_earthquakeOffsetY = (_earthquakeAmount != 0) ? std::rand() % (_earthquakeAmount * 2) - _earthquakeAmount : 0;
+			_earthquakeOffsetX = earthquakeOffset(_earthquakeAmount);
+			_earthquakeOffsetY = earthquakeOffset(_earthquakeAmount);
 			_earthquakeTimer.SetTime();
 		}
 
@@ -310,7 +300,7 @@ void TMasterControl::Draw(bool lock) {
 		_sceneControl->GetScene()->SetScrollPos(savedScrollPos);
 
 	if (lock) {
-		lastFrameEnd = SDL_GetTicks();
+		lastFrameEnd = g_system->getMillis();
 		g_loadingScreenLock.Leave();
 	}
 }
@@ -466,8 +456,10 @@ int TMasterControl::PlayAVI(const wxFileName &file, bool skippable, HandleSounds
 
 	bool started = _movie.PlayCutScene(file, settings, encrypted, showBlackScreenAfter);
 
-	_movie._drawFunction = [this] { DrawInterfaces(); };
-	_movie._eventFunction = [this](void *event) { MovieEvent(event); };
+	_movie._drawFunction = Common::SharedPtr<Common::Functor0<void> >(
+		new Common::Functor0Mem<void, TMasterControl>(this, &TMasterControl::DrawInterfaces));
+	_movie._eventFunction = Common::SharedPtr<TMoviePlayer::EventFunction>(
+		new Common::Functor1Mem<void *, void, TMasterControl>(this, &TMasterControl::MovieEvent));
 	_videoPlaying = true;
 	_handleSounds = static_cast<int>(handleSounds);
 	return started ? 1 : 0;
@@ -509,35 +501,9 @@ void TMasterControl::SkipMovie() {
 		_movie.Finish();
 }
 
-// An event of the mouse, a touch screen or a controller while a movie plays.
+// An event of the mouse, a touch screen or a controller while a movie plays is given to the script.
 void TMasterControl::MovieEvent(void *sdlEvent) {
 	SDL_Event *event = static_cast<SDL_Event *>(sdlEvent);
-	TGameControl *control = static_cast<TGameControl *>(g_pGameControl);
-
-	switch (event->type) {
-	case SDL_CONTROLLERDEVICEREMOVED: {
-		unsigned short id = static_cast<unsigned short>(event->cdevice.which);
-
-		control->HandleKeyEvent(TKeyboardMessageEnum::kControllerRemoved, wxString(), 0, id);
-		control->GetGameController()->RemoveGameController(event->cdevice.which);
-		return;
-	}
-
-	case SDL_CONTROLLERDEVICEREMAPPED:
-		control->HandleKeyEvent(TKeyboardMessageEnum::kControllerRemapped, wxString(), 0,
-		                        static_cast<unsigned short>(event->cdevice.which));
-		return;
-
-	case SDL_CONTROLLERDEVICEADDED: {
-		int index = control->GetGameController()->AddGameController(event->cdevice.which);
-
-		control->HandleKeyEvent(TKeyboardMessageEnum::kControllerAdded, wxString(), 0, static_cast<unsigned short>(index));
-		return;
-	}
-
-	default:
-		break;
-	}
 
 	lua_getglobal(L, "movieEvent");
 
@@ -606,8 +572,8 @@ void TMasterControl::MovieEvent(void *sdlEvent) {
 		secondArgument.Set(static_cast<TGameControl *>(this)->ConvertControllerButtonToSymKey(event->cbutton));
 	}
 
-	std::vector<TArgument *> arguments;
-	std::vector<TArgument *> results;
+	Std::vector<TArgument *> arguments;
+	Std::vector<TArgument *> results;
 
 	arguments.push_back(&nameArgument);
 	arguments.push_back(&secondArgument);
@@ -617,14 +583,14 @@ void TMasterControl::MovieEvent(void *sdlEvent) {
 		arguments.push_back(&thirdArgument);
 	}
 
-	LuaExecuteFunction(std::string("movieEvent"), arguments, results);
+	LuaExecuteFunction(Common::String("movieEvent"), arguments, results);
 }
 
 bool TMasterControl::UnregisterEngineEventHandler(const wxString &name) {
 	for (size_t i = 0; i < _engineEventHandlerNames.size(); ++i) {
 		wxString converted;
 		toUTF(&converted, _engineEventHandlerNames[i].c_str());
-		if (converted.ToStdWstring() == name.ToStdWstring()) {
+		if (converted.ToU32String() == name.ToU32String()) {
 			_engineEventHandlerNames.erase(_engineEventHandlerNames.begin() + static_cast<long>(i));
 			return true;
 		}
@@ -634,7 +600,7 @@ bool TMasterControl::UnregisterEngineEventHandler(const wxString &name) {
 
 bool TMasterControl::UnregisterKeyboardEventHandler(const wxString &name) {
 	for (size_t i = 0; i < _keyboardEventHandlers.size(); ++i) {
-		if (_keyboardEventHandlers[i].name.ToStdWstring() == name.ToStdWstring()) {
+		if (_keyboardEventHandlers[i].name.ToU32String() == name.ToU32String()) {
 			_keyboardEventHandlers.erase(_keyboardEventHandlers.begin() + static_cast<long>(i));
 			return true;
 		}
@@ -644,7 +610,7 @@ bool TMasterControl::UnregisterKeyboardEventHandler(const wxString &name) {
 
 bool TMasterControl::UnregisterMouseEventHandler(const wxString &name) {
 	for (size_t i = 0; i < _mouseEventHandlers.size(); ++i) {
-		if (_mouseEventHandlers[i].name.ToStdWstring() == name.ToStdWstring()) {
+		if (_mouseEventHandlers[i].name.ToU32String() == name.ToU32String()) {
 			_mouseEventHandlers.erase(_mouseEventHandlers.begin() + static_cast<long>(i));
 			return true;
 		}
@@ -653,29 +619,30 @@ bool TMasterControl::UnregisterMouseEventHandler(const wxString &name) {
 }
 
 void TMasterControl::RegisterEngineEventHandler(const wxString &name) {
-	for (const std::string &existing : _engineEventHandlerNames) {
+	for (const Common::String &existing : _engineEventHandlerNames) {
 		wxString converted;
 		toUTF(&converted, existing.c_str());
-		if (converted.ToStdWstring() == name.ToStdWstring())
+		if (converted.ToU32String() == name.ToU32String())
 			return;
 	}
-	_engineEventHandlerNames.push_back(std::string(static_cast<const char *>(name.mb_str())));
+	_engineEventHandlerNames.push_back(Common::String(static_cast<const char *>(name.mb_str())));
 }
 
-void TMasterControl::RegisterMouseEventHandler(const wxString &name, const std::vector<int> &filter) {
+void TMasterControl::RegisterMouseEventHandler(const wxString &name, const Std::vector<int> &filter) {
 	for (const auto &handler : _mouseEventHandlers) {
-		if (handler.name.ToStdWstring() == name.ToStdWstring())
+		if (handler.name.ToU32String() == name.ToU32String())
 			return;
 	}
 	TMouseEventHandler entry;
 	entry.name = name;
-	entry.mouseButtonFilter.assign(filter.begin(), filter.end());
-	_mouseEventHandlers.push_back(std::move(entry));
+	for (int message : filter)
+		entry.mouseButtonFilter.push_back(message);
+	_mouseEventHandlers.push_back(entry);
 }
 
 void TMasterControl::RegisterKeyboardEventHandler(const wxString &name) {
 	for (const auto &handler : _keyboardEventHandlers) {
-		if (handler.name.ToStdWstring() == name.ToStdWstring())
+		if (handler.name.ToU32String() == name.ToU32String())
 			return;
 	}
 	_keyboardEventHandlers.push_back(TKeyboardEventHandler{name});
@@ -687,7 +654,7 @@ void TMasterControl::ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos) {
 	for (size_t i = 0; i < _mouseEventHandlers.size(); i++) {
 		const TMouseEventHandler &handler = _mouseEventHandlers[i];
 
-		if (std::find(handler.mouseButtonFilter.begin(), handler.mouseButtonFilter.end(), static_cast<unsigned int>(msg)) ==
+		if (Common::find(handler.mouseButtonFilter.begin(), handler.mouseButtonFilter.end(), static_cast<unsigned int>(msg)) ==
 		        handler.mouseButtonFilter.end())
 			continue;
 
@@ -696,11 +663,11 @@ void TMasterControl::ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos) {
 		TArgument posArg;
 		posArg.Set(pos);
 
-		std::vector<TArgument *> arguments = {&msgArg, &posArg};
-		std::vector<TArgument *> results;
+		Std::vector<TArgument *> arguments = {&msgArg, &posArg};
+		Std::vector<TArgument *> results;
 
 		LuaDebugName("MouseMoveHandler");
-		LuaExecuteFunction(std::string(handler.name.mb_str()), arguments, results);
+		LuaExecuteFunction(Common::String(handler.name.mb_str()), arguments, results);
 	}
 
 	// then the game itself: the position is the mouse's, and the message is a move (1), a hold (6) or one of the
@@ -727,7 +694,7 @@ void TMasterControl::ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos, f
 	for (size_t i = 0; i < _mouseEventHandlers.size(); i++) {
 		const TMouseEventHandler &handler = _mouseEventHandlers[i];
 
-		if (std::find(handler.mouseButtonFilter.begin(), handler.mouseButtonFilter.end(), static_cast<unsigned int>(msg)) ==
+		if (Common::find(handler.mouseButtonFilter.begin(), handler.mouseButtonFilter.end(), static_cast<unsigned int>(msg)) ==
 		        handler.mouseButtonFilter.end())
 			continue;
 
@@ -742,11 +709,11 @@ void TMasterControl::ProcessMessage(TMouseMessageEnum msg, const wxPoint &pos, f
 		TArgument cArg;
 		cArg.Set(c);
 
-		std::vector<TArgument *> arguments = {&msgArg, &posArg, &aArg, &bArg, &cArg};
-		std::vector<TArgument *> results;
+		Std::vector<TArgument *> arguments = {&msgArg, &posArg, &aArg, &bArg, &cArg};
+		Std::vector<TArgument *> results;
 
 		LuaDebugName("MouseEventHandler");
-		LuaExecuteFunction(std::string(handler.name.mb_str()), arguments, results);
+		LuaExecuteFunction(Common::String(handler.name.mb_str()), arguments, results);
 	}
 }
 
@@ -767,9 +734,8 @@ void TMasterControl::StartEarthquake(int amount, int jitterInterval) {
 	_earthquakeActive = true;
 	_earthquakeAmount = amount;
 	_earthquakeJitterInterval = jitterInterval <= 0 ? 1 : jitterInterval;
-	int range = amount * 2;
-	_earthquakeOffsetX = range ? (std::rand() % range - amount) : 0;
-	_earthquakeOffsetY = range ? (std::rand() % range - amount) : 0;
+	_earthquakeOffsetX = earthquakeOffset(amount);
+	_earthquakeOffsetY = earthquakeOffset(amount);
 	_earthquakeTimer.SetTime();
 }
 

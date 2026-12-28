@@ -52,11 +52,11 @@ void TCursorControl::GetSCursor(const TVisObjRef &source, SCursor &out) {
 
 	out.downImage = source.GetLink(kCursorActiveAnimation);
 	out.downImage.SetValue(kAnimationNumberOfLoops, 0, TSendEventEnum::kSendEvent);
-	out.downImage.SetName(TCharHolder(wxString(source.GetName().c_str().ToStdWstring() + L" (active)")));
+	out.downImage.SetName(TCharHolder(wxString(source.GetName().c_str().ToU32String() + " (active)")));
 
 	out.upImage = source.GetLink(kCursorInactiveAnimation);
 	out.upImage.SetValue(kAnimationNumberOfLoops, 0, TSendEventEnum::kSendEvent);
-	out.upImage.SetName(TCharHolder(wxString(source.GetName().c_str().ToStdWstring() + L" (inactive)")));
+	out.upImage.SetName(TCharHolder(wxString(source.GetName().c_str().ToU32String() + " (inactive)")));
 }
 
 void TCursorControl::AnimationStopped(TGAnimation *animation) {
@@ -65,7 +65,7 @@ void TCursorControl::AnimationStopped(TGAnimation *animation) {
 }
 
 wxString TCursorControl::GetOwnerName() const {
-	return wxString(L"C");
+	return wxString("C");
 }
 
 TId TCursorControl::GetOwnerId() const {
@@ -169,7 +169,7 @@ static bool matchesCursorId(SCursor *cursor, int cursorId, bool byId) {
 
 void TCursorControl::SetCursor(bool useActiveImage, int cursorId, bool byId) {
 	_activeCursor = _cursors.end();
-	for (std::vector<SCursor *>::iterator it = _cursors.begin(); it != _cursors.end(); ++it) {
+	for (Std::vector<SCursor *>::iterator it = _cursors.begin(); it != _cursors.end(); ++it) {
 		if (matchesCursorId(*it, cursorId, byId)) {
 			_activeCursor = it;
 			break;

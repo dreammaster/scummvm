@@ -23,7 +23,6 @@
 
 #include "visionnaire/vsplayer/tg_character.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
-#include <algorithm>
 
 #include "visionnaire/vsplayer/handlers/th_scene.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
@@ -189,7 +188,7 @@ void TSceneControl::ToScene(bool fade, TVisObjRef &scene, const TVisObjRef &char
 	}
 
 	// the new scene is the one that was the old one; it is made the scene `scene`
-	std::swap(_currentScene, _oldScene);
+	SWAP(_currentScene, _oldScene);
 	_currentScene->SetRef(scene);
 	static_cast<THScene *>(_currentScene)->RegisterEvents(scene);
 	game = control->GetVisionaire()->GetGame();

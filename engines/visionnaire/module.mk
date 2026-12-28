@@ -94,6 +94,8 @@ MODULE_OBJS = \
 	vscommon/scripting/visionaire_object_lua.o \
 	vsplayer/animation_game.o \
 	vsplayer/particles_game.o \
+	vsplayer/t_console.o \
+	vsplayer/t_game_client_sdk.o \
 	vsplayer/t_paint_control.o \
 	vsplayer/t_scene_action_area.o \
 	vsplayer/tg_character.o \
@@ -111,6 +113,13 @@ MODULE_OBJS = \
 	vsplayer/actions/tg_action_commands.o \
 	vsplayer/actions/tg_action_commands2.o \
 	vsplayer/actions/tg_action_execute.o \
+	vsplayer/control/cursor_control.o \
+	vsplayer/control/game_control.o \
+	vsplayer/control/game_controller.o \
+	vsplayer/control/loading_control.o \
+	vsplayer/control/master_control.o \
+	vsplayer/control/t_scene_control.o \
+	vsplayer/control/th_game_control.o \
 	vsplayer/handlers/condition_listener.o \
 	vsplayer/handlers/th_action.o \
 	vsplayer/handlers/th_animation.o \
