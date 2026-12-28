@@ -111,7 +111,7 @@ void THCharacter::OnEvent(TEventEnum /*event*/, int field, TVisionaireObject *ob
 
 		for (TVList::iterator it = animations.begin(); it != animations.end(); ++it) {
 			TVisObjRef animation(**it);
-			std::vector<float> steps;
+			Std::vector<float> steps;
 
 			animation.GetFloats(kAnimationWalkSteps, steps);
 

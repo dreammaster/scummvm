@@ -19,11 +19,8 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "visionnaire/vsplayer/managed/tm_savegame.h"
-
-#include <algorithm>
-#include <ctime>
-#include <string>
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vscommon/font_manager.h"
@@ -43,9 +40,8 @@
 
 namespace Visionnaire {
 
-// The real code builds each slot-number part with wxString::Format(L"%d", n).
 static wxString slotText(int number) {
-	return wxString(std::to_wstring(number));
+	return wxString(Common::String::format("%d", number));
 }
 
 static TGameControl *gameControl() {
@@ -61,7 +57,7 @@ TMSavegame::TMSavegame(bool isBookmark, int slot, int width, int height, TVision
 	: _slot(slot), _width(width), _height(height), _game(game), _isBookmark(isBookmark) {
 	_active = false;
 
-	wxString name = wxString(L"vtp_savepic") + slotText(_slot) + wxString(L".webp#g#-01#00001#");
+	wxString name = wxString("vtp_savepic") + slotText(_slot) + wxString(".webp#g#-01#00001#");
 	wxFileName path;
 	path.SetFullName(name);
 	_picture.SetPath(TCharHolder(path.GetFullPath()));
@@ -90,28 +86,28 @@ int TMSavegame::GetSavegameNr() const {
 
 wxString TMSavegame::GetFileName() const {
 	wxString name = s_strSaveGamePath;
-	name += _isBookmark ? wxString(L"/bookmark") : wxString(L"/savegame");
+	name += _isBookmark ? wxString("/bookmark") : wxString("/savegame");
 	if (_slot <= 9)
-		name += wxString(L"0");
+		name += wxString("0");
 	name += slotText(_slot);
-	name += wxString(L".dat");
+	name += wxString(".dat");
 	return name;
 }
 
 // Draws the slot's screenshot.
 void TMSavegame::Draw() {
 	if (!_picture.RefreshSprite(false) && !_screenshotUnavailable) {
-		wxString pictureName = wxString(L"vtp_savepic") + slotText(_slot) + wxString(L".webp#g#-01#00001#");
-		wxFileName pictureFile(pictureName.ToStdWstring());
+		wxString pictureName = wxString("vtp_savepic") + slotText(_slot) + wxString(".webp#g#-01#00001#");
+		wxFileName pictureFile(pictureName.ToU32String());
 		pictureFile.NormalizePath();
 		_picture.SetPath(TCharHolder(pictureFile.GetFullPath()));
 
-		wxFileName saveFile(GetFileName().ToStdWstring());
+		wxFileName saveFile(GetFileName().ToU32String());
 		saveFile.NormalizePath();
-		if (TComposedFileManager::SetSavegameFile(saveFile, wxString(L"SAVEGAMEPWD30"))) {
+		if (TComposedFileManager::SetSavegameFile(saveFile, wxString("SAVEGAMEPWD30"))) {
 			_picture.LoadPicture(_picture.GetPath(), TPictureIO::eLoadSetting::Normal);
 		} else {
-			wxFileName saveFileNoPassword(GetFileName().ToStdWstring());
+			wxFileName saveFileNoPassword(GetFileName().ToU32String());
 			saveFileNoPassword.NormalizePath();
 			if (TComposedFileManager::SetSavegameFile(saveFileNoPassword, wxString()))
 				_picture.LoadPicture(_picture.GetPath(), TPictureIO::eLoadSetting::Normal);
@@ -138,19 +134,16 @@ void TMSavegame::SetActive(bool active) {
 		return;
 	}
 
-	wxFileName saveFile(GetFileName().ToStdWstring());
+	wxFileName saveFile(GetFileName().ToU32String());
 	saveFile.NormalizePath();
 	if (TComposedFileManager::SetSavegameFile(saveFile, passwd)) {
 		TVisObjRef font = gameControl()->GetScene()->GetRef().GetLink(kSceneSavegameFont);
 		if (!font.IsEmpty()) {
-			// The real constructor builds a stand-alone TVisionaireGame here
-			// (the same standing "same object as TVisionaire" gap as
-			// everywhere else this pair of classes shows up).
 			TVisionaireGame game;
-			wxString dataName = wxString(L"vtp_savedata") + slotText(_slot) + wxString(L".xml#g#-01#00000#");
+			wxString dataName = wxString("vtp_savedata") + slotText(_slot) + wxString(".xml#g#-01#00000#");
 			wxFileName dataPath;
 			dataPath.SetFullName(dataName);
-			wxFileName dataFile(dataPath.GetFullPath().ToStdWstring());
+			wxFileName dataFile(dataPath.GetFullPath().ToU32String());
 			dataFile.NormalizePath();
 			game.LoadSaveGame(dataFile, passwd);
 
@@ -170,26 +163,22 @@ void TMSavegame::SetActive(bool active) {
 	_active = active;
 }
 
-// The real code formats each number with wxString::Format(L"%d", n) and, when there's no current time to read,
-// returns just the scene name.
 wxString TMSavegame::MakeSaveGameName(const TVisObjRef &scene) {
 	wxString name = TTScene(scene).GetNameLanguage();
 
-	struct tm *now = wxDateTime::GetTmNow();
-	if (!now)
-		return name;
+	const TimeDate now = wxDateTime::GetTmNow();
 
-	name += wxString(L" ");
-	name += slotText(now->tm_mday);
-	name += wxString(L".");
-	name += slotText(now->tm_mon + 1);
-	name += wxString(L".");
-	name += slotText(now->tm_year + 1900);
-	name += wxString(L", ");
-	name += slotText(now->tm_hour);
-	name += (now->tm_min > 9) ? wxString(L":") : wxString(L":0");
-	name += slotText(now->tm_min);
-	name += wxString(L"h");
+	name += wxString(" ");
+	name += slotText(now.tm_mday);
+	name += wxString(".");
+	name += slotText(now.tm_mon + 1);
+	name += wxString(".");
+	name += slotText(now.tm_year + 1900);
+	name += wxString(", ");
+	name += slotText(now.tm_hour);
+	name += (now.tm_min > 9) ? wxString(":") : wxString(":0");
+	name += slotText(now.tm_min);
+	name += wxString("h");
 	return name;
 }
 
@@ -208,16 +197,16 @@ bool TMSavegame::SaveSnapShot(const wxFileName &file) {
 // The same data load as SetActive()'s, without the font handling, run when a savegame's file paths need
 // refreshing (TGameControl::LoadGame()).
 void TMSavegame::CheckVisPaths() {
-	wxFileName saveFile(GetFileName().ToStdWstring());
+	wxFileName saveFile(GetFileName().ToU32String());
 	saveFile.NormalizePath();
 	if (!TComposedFileManager::SetSavegameFile(saveFile, passwd))
 		return;
 
-	wxString dataName = wxString(L"vtp_savedata") + slotText(_slot) + wxString(L".xml#g#-01#00000#");
+	wxString dataName = wxString("vtp_savedata") + slotText(_slot) + wxString(".xml#g#-01#00000#");
 	wxFileName dataPath;
 	dataPath.SetFullName(dataName);
 	TVisionaireGame game;
-	wxFileName dataFile(dataPath.GetFullPath().ToStdWstring());
+	wxFileName dataFile(dataPath.GetFullPath().ToU32String());
 	dataFile.NormalizePath();
 	game.LoadSaveGame(dataFile, passwd);
 
@@ -264,18 +253,18 @@ bool TMSavegame::SavegameExists() {
 		return false;
 
 	wxString name;
-	return dir.GetFirst(&name, wxString(L"savegame*.*"), 0);
+	return dir.GetFirst(&name, wxString("savegame*.*"), 0);
 }
 
 // A real savegame first saves its screenshot to a temp file (failing the whole save if that fails).
 bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 	wxFileName snapshotFile;
 	if (!_isBookmark) {
-		wxString name = wxString(L"vtp_savepic") + slotText(_slot);
-		snapshotFile = TTempFile::AddTempFile(name, wxString(L"webp"));
+		wxString name = wxString("vtp_savepic") + slotText(_slot);
+		snapshotFile = TTempFile::AddTempFile(name, wxString("webp"));
 		if (!SaveSnapShot(snapshotFile)) {
 			if (wxLog::loglevel > 0)
-				wxLog::logexpanded(L"SaveGame: Saving snapshot failed");
+				wxLog::logexpanded("SaveGame: Saving snapshot failed");
 			return false;
 		}
 	}
@@ -295,15 +284,15 @@ bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 		composed.AddFile(snapshot, emptyName, names, 0);
 	}
 
-	wxString password = L"SAVEGAMEPWD30";
+	wxString password = "SAVEGAMEPWD30";
 	if (!wxDir::Exists(s_strSaveGamePath))
 		wxFileName::Mkdir(s_strSaveGamePath, 0x1FF, 0);
 
-	wxFileName outFile(GetFileName().ToStdWstring());
+	wxFileName outFile(GetFileName().ToU32String());
 	outFile.NormalizePath();
 	bool written = composed.WriteToDisk(outFile, password, nullptr, nullptr);
 	if (!written && wxLog::loglevel > 0)
-		wxLog::logexpanded(L"SaveGame: Write to disk failed");
+		wxLog::logexpanded("SaveGame: Write to disk failed");
 
 	TTempFile::DeleteTempFiles();
 
@@ -317,20 +306,17 @@ bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 
 // Every "savegame*.*" file in the savegame directory contributes its slot number (the digits after the
 // 8-character "savegame" prefix, up to the first "."); names whose number doesn't parse are skipped.
-bool TMSavegame::GetExistingSaveGames(std::vector<int> &outSlots) {
+bool TMSavegame::GetExistingSaveGames(Std::vector<int> &outSlots) {
 	outSlots.clear();
 
 	wxDir dir;
 	if (wxDir::Exists(s_strSaveGamePath) && dir.Open(s_strSaveGamePath)) {
 		wxString name;
-		bool more = dir.GetFirst(&name, wxString(L"savegame*.*"), 0);
+		bool more = dir.GetFirst(&name, wxString("savegame*.*"), 0);
 		while (more) {
-			std::wstring full = name.ToStdWstring();
-			std::size_t dot = full.find(L'.');
-			// The original's std::wstring::substr() throws out_of_range for a
-			// name shorter than "savegame"; the directory filter above makes
-			// that unreachable.
-			wxString number(full.substr(8, dot == std::wstring::npos ? std::wstring::npos : dot - 8));
+			Common::U32String full = name.ToU32String();
+			size_t dot = full.find('.');
+			wxString number(full.substr(8, dot == Common::U32String::npos ? Common::U32String::npos : dot - 8));
 
 			long value;
 			if (!number.IsEmpty() && number.ToLong(&value, 10))
@@ -339,7 +325,7 @@ bool TMSavegame::GetExistingSaveGames(std::vector<int> &outSlots) {
 		}
 	}
 
-	std::sort(outSlots.begin(), outSlots.end());
+	Common::sort(outSlots.begin(), outSlots.end());
 	return !outSlots.empty();
 }
 

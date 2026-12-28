@@ -92,9 +92,37 @@ MODULE_OBJS = \
 	vscommon/scripting/vis_lua.o \
 	vscommon/scripting/vis_lua_debug.o \
 	vscommon/scripting/visionaire_object_lua.o \
+	vsplayer/animation_game.o \
 	vsplayer/particles_game.o \
 	vsplayer/t_paint_control.o \
+	vsplayer/t_scene_action_area.o \
+	vsplayer/tg_character.o \
+	vsplayer/tg_command.o \
+	vsplayer/tg_dialog.o \
+	vsplayer/tg_interface.o \
+	vsplayer/tg_item.o \
+	vsplayer/tg_object.o \
+	vsplayer/tg_object_manager.o \
+	vsplayer/tg_scene.o \
+	vsplayer/tg_scroll_button.o \
+	vsplayer/tg_text.o \
+	vsplayer/tg_way_system.o \
+	vsplayer/handlers/condition_listener.o \
+	vsplayer/handlers/th_action.o \
+	vsplayer/handlers/th_animation.o \
+	vsplayer/handlers/th_button.o \
+	vsplayer/handlers/th_character.o \
+	vsplayer/handlers/th_interface.o \
+	vsplayer/handlers/th_item.o \
+	vsplayer/handlers/th_object.o \
+	vsplayer/handlers/th_scene.o \
+	vsplayer/handlers/th_text.o \
 	vsplayer/main/app_globals.o \
+	vsplayer/managed/t_managed_object.o \
+	vsplayer/managed/tm_button.o \
+	vsplayer/managed/tm_character.o \
+	vsplayer/managed/tm_object.o \
+	vsplayer/managed/tm_savegame.o \
 	vstables/record_callbacks.o \
 	vstables/record_callbacks_manual.o \
 	vstables/record_prints.o \

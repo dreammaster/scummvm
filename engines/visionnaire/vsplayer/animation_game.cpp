@@ -21,10 +21,6 @@
 
 #include "visionnaire/vsplayer/animation_game.h"
 
-#include <algorithm>
-#include <cstring>
-#include <string>
-
 #include "visionnaire/baselib/t_char_holder.h"
 #include "visionnaire/datastruct/t_sprite.h"
 #include "visionnaire/datastruct/visionaire.h"
@@ -49,10 +45,10 @@ namespace Visionnaire {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/vsplayer/animationGame.cpp";
 
 // The table of the TSAnimation records (the running state of an animation) in the
-// game data; its name is not resolved.
+// game data.
 static const int kAnimationStateTable = 0x1A;
 
-std::list<TGAnimation *> TGAnimation::RunningAnimations;
+Std::list<TGAnimation *> TGAnimation::RunningAnimations;
 wxString TGAnimation::EventHandlerAnimStarted;
 wxString TGAnimation::EventHandlerAnimStopped;
 
@@ -67,25 +63,25 @@ static bool tracing() {
 }
 
 static bool sameId(const TVisObjRef &first, const TVisObjRef &second) {
-	return std::memcmp(first.GetId(), second.GetId(), 4) == 0;
+	return memcmp(first.GetId(), second.GetId(), 4) == 0;
 }
 
 // The trace messages name an animation by the name and id of its data object; some
 // add the id of its running state ("active id").
-static void traceAnimation(const wchar_t *format, const TVisObjRef &data) {
+static void traceAnimation(const char *format, const TVisObjRef &data) {
 	if (tracing())
-		wxLog::logexpanded(format, data.GetName().c_str().c_str(), PackVisId(data.GetId()));
+		wxLog::logexpanded(format, data.GetName().mb_str(), PackVisId(data.GetId()));
 }
 
-static void traceAnimation(const wchar_t *format, const TVisObjRef &state, const TVisObjRef &data) {
+static void traceAnimation(const char *format, const TVisObjRef &state, const TVisObjRef &data) {
 	if (tracing())
-		wxLog::logexpanded(format, data.GetName().c_str().c_str(), PackVisId(state.GetId()),
+		wxLog::logexpanded(format, data.GetName().mb_str(), PackVisId(state.GetId()),
 		                   PackVisId(data.GetId()));
 }
 
 static void callEventHandler(const char *debugName, const wxString &handler, const TVisObjRef &state) {
 	LuaDebugName(debugName);
-	LuaExecuteEventHandler(std::string((const char *)handler.mb_str()), state);
+	LuaExecuteEventHandler(Common::String((const char *)handler.mb_str()), state);
 }
 
 // The frame/shader a picture is drawn with: the object's own shader, or the
@@ -97,7 +93,7 @@ static int shaderOf(int shader) {
 }
 
 // The running animation (in the list) that plays the data object, or the end.
-static std::list<TGAnimation *>::iterator findByData(std::list<TGAnimation *> &animations,
+static Std::list<TGAnimation *>::iterator findByData(Std::list<TGAnimation *> &animations,
                                                      const TVisObjRef &dataObject) {
 	for (auto it = animations.begin(); it != animations.end(); ++it) {
 		if (sameId((*it)->GetDataObject(), dataObject))
@@ -179,10 +175,9 @@ void TGAnimation::NextSpriteSelected() const {
 
 		if (!action.IsEmpty()) {
 			// the action is named after the animation and the frame it is started for
-			std::wstring name = std::wstring(_state.GetName().c_str().c_str()) + L": Frame #" +
-			                    std::to_wstring(index + 1);
+			const Common::String name = Common::String::format("%s: Frame #%d", _state.GetName().mb_str(), (int)index + 1);
 
-			action.SetName(TCharHolder(wxString(name.c_str())));
+			action.SetName(TCharHolder(wxString(name)));
 			TGAction::AddRunningAction(action);
 		}
 	}
@@ -190,7 +185,7 @@ void TGAnimation::NextSpriteSelected() const {
 
 void TGAnimation::NotifyOwnersAnimationFinished() {
 	// (an owner may detach itself from the animation while it is told)
-	std::vector<TAnimationOwner *> owners = _owners;
+	Std::vector<TAnimationOwner *> owners = _owners;
 
 	for (TAnimationOwner *owner : owners)
 		owner->AnimationStopped(this);
@@ -198,7 +193,7 @@ void TGAnimation::NotifyOwnersAnimationFinished() {
 }
 
 void TGAnimation::DetachOwner(TAnimationOwner *owner) {
-	auto it = std::find(_owners.begin(), _owners.end(), owner);
+	auto it = Common::find(_owners.begin(), _owners.end(), owner);
 
 	if (it == _owners.end()) {
 		x_assert(false, "false", kSourceFile, 0x72);
@@ -289,7 +284,7 @@ void TGAnimation::Draw(float alpha, unsigned int color, int /*frame*/) {
 }
 
 // Only Spine animations are drawn mixed.
-void TGAnimation::DrawMixed(float /*alpha*/, unsigned int /*color*/, const std::vector<TGAnimation *> &/*overlays*/) {
+void TGAnimation::DrawMixed(float /*alpha*/, unsigned int /*color*/, const Std::vector<TGAnimation *> &/*overlays*/) {
 }
 
 void TGAnimation::DrawWithLightMap(float alpha, void *lightMap, int /*frame*/) {
@@ -313,7 +308,7 @@ void TGAnimation::ContinueStoppedAnimation() {
 		return;
 
 	_stopped = false;
-	traceAnimation(L"\"%s\" (active id: %d, data id: %d)", _state, _data);
+	traceAnimation("\"%s\" (active id: %d, data id: %d)", _state, _data);
 
 	_timer.AdjustTimer(TGameControl::GetStopTime().GetTime());
 	if (_timer.GetTime() < 0)
@@ -394,9 +389,9 @@ void TGAnimation::LoadAnimations() {
 			if (tracing()) {
 				TVisObjRef state(record);
 
-				wxLog::logexpanded(L"Failed to load animation: \"%s\" (active id: %d). Could not find original "
-				                   L"animation.",
-				                   state.GetName().c_str().c_str(), PackVisId(state.GetId()));
+				wxLog::logexpanded("Failed to load animation: \"%s\" (active id: %d). Could not find original "
+				                   "animation.",
+				                   state.GetName().mb_str(), PackVisId(state.GetId()));
 			}
 			continue;
 		}
@@ -412,7 +407,7 @@ void TGAnimation::LoadAnimations() {
 		if (graphics->GetPreloadedPicManager()->HasQueuedPictures())
 			animation->PreloadSprites(parentType == 2 || parentType == 0x11);
 		if (tracing())
-			wxLog::logexpanded(L"Animation loaded: ");
+			wxLog::logexpanded("Animation loaded: ");
 	}
 }
 
@@ -457,7 +452,7 @@ void TGAnimation::ContinueAnimations() {
 // Every animation but those of a menu scene (the scene that is the data object's grandparent) is stopped.
 void TGAnimation::StopRunningAnimations() {
 	if (tracing())
-		wxLog::logexpanded(L"The following animations are stopped because changing from scene to a menu:");
+		wxLog::logexpanded("The following animations are stopped because changing from scene to a menu:");
 
 	for (TGAnimation *animation : RunningAnimations) {
 		TVisObjRef scene = animation->_data.GetParent().GetParent();
@@ -466,22 +461,22 @@ void TGAnimation::StopRunningAnimations() {
 			continue;
 
 		animation->_stopped = true;
-		traceAnimation(L"\"%s\" (active id: %d, data id: %d)", animation->_state, animation->_data);
+		traceAnimation("\"%s\" (active id: %d, data id: %d)", animation->_state, animation->_data);
 	}
 
 	if (tracing())
-		wxLog::logexpanded(L"--end of stopped animations---");
+		wxLog::logexpanded("--end of stopped animations---");
 }
 
 void TGAnimation::ContinueStoppedAnimations() {
 	if (tracing())
-		wxLog::logexpanded(L"The following animations are continued because changing from menu to a scene:");
+		wxLog::logexpanded("The following animations are continued because changing from menu to a scene:");
 
 	for (TGAnimation *animation : RunningAnimations)
 		animation->ContinueStoppedAnimation();
 
 	if (tracing())
-		wxLog::logexpanded(L"--end of continued animations---");
+		wxLog::logexpanded("--end of continued animations---");
 }
 
 void TGAnimation::ReattachAnimations(TManagedObject &object) {
@@ -490,7 +485,7 @@ void TGAnimation::ReattachAnimations(TManagedObject &object) {
 			continue;
 		if (!(animation->_ownerObject == object.GetRef()))
 			continue;
-		if (std::find(animation->_owners.begin(), animation->_owners.end(), &object) != animation->_owners.end())
+		if (Common::find(animation->_owners.begin(), animation->_owners.end(), &object) != animation->_owners.end())
 			continue;
 
 		animation->_owners.push_back(&object);
@@ -503,12 +498,12 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 	if (dataObject.IsEmpty())
 		return nullptr;
 
-	std::vector<TSprite> sprites;
+	Std::vector<TSprite> sprites;
 
 	dataObject.GetSprites(kAnimationSprites, sprites);
 	if (sprites.empty() && !TTAnimation::IsModelAnimation(dataObject) &&
 	    !TTAnimation::IsBonesAnimation(dataObject)) {
-		traceAnimation(L"Animation has no frames: \"%s\" (Id: %d)", dataObject);
+		traceAnimation("Animation has no frames: \"%s\" (Id: %d)", dataObject);
 		return nullptr;
 	}
 
@@ -527,7 +522,7 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 			animation->PreloadSprites(parentType == 2 || parentType == 0x11);
 		animation->SetCurrentSprite(false);
 		RunningAnimations.push_back(animation);
-		traceAnimation(L"Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
+		traceAnimation("Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 
 		if (owner)
 			animation->_owners.push_back(owner);
@@ -538,10 +533,10 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 
 	if (animation->IsPreloaded()) {
 		if (animation->_state.GetBool(kAnimationActive)) {
-			traceAnimation(L"Preloaded animation is already running: \"%s\" (active id: %d, data id: %d)",
+			traceAnimation("Preloaded animation is already running: \"%s\" (active id: %d, data id: %d)",
 			               animation->_state, dataObject);
 		} else {
-			traceAnimation(L"Showing preloaded animation: \"%s\" (active id: %d, data id: %d)",
+			traceAnimation("Showing preloaded animation: \"%s\" (active id: %d, data id: %d)",
 			               animation->_state, dataObject);
 			animation->Start(reverse, scale);
 			if (frame >= 0 && frame < animation->GetFrameCount())
@@ -552,11 +547,11 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 		// an animation that has ended and only waits to be deleted
 		if (!animation->_state.GetBool(kAnimationActive))
 			return nullptr;
-		traceAnimation(L"Animation is already running: \"%s\" (active id: %d, data id: %d)",
+		traceAnimation("Animation is already running: \"%s\" (active id: %d, data id: %d)",
 		               animation->_state, dataObject);
 	}
 
-	if (owner && std::find(animation->_owners.begin(), animation->_owners.end(), owner) == animation->_owners.end())
+	if (owner && Common::find(animation->_owners.begin(), animation->_owners.end(), owner) == animation->_owners.end())
 		animation->_owners.push_back(owner);
 	return animation;
 }
@@ -565,12 +560,12 @@ TGAnimation *TGAnimation::StartLuaAnimation(const TVisObjRef &dataObject, bool r
 	if (dataObject.IsEmpty())
 		return nullptr;
 
-	std::vector<TSprite> sprites;
+	Std::vector<TSprite> sprites;
 
 	dataObject.GetSprites(kAnimationSprites, sprites);
 	if (sprites.empty() && !TTAnimation::IsModelAnimation(dataObject) &&
 	    !TTAnimation::IsBonesAnimation(dataObject)) {
-		traceAnimation(L"Animation has no frames: \"%s\" (Id: %d)", dataObject);
+		traceAnimation("Animation has no frames: \"%s\" (Id: %d)", dataObject);
 		return nullptr;
 	}
 
@@ -582,11 +577,11 @@ TGAnimation *TGAnimation::StartLuaAnimation(const TVisObjRef &dataObject, bool r
 		animation->PreloadSprites(true);
 	animation->SetCurrentSprite(false);
 	RunningAnimations.push_back(animation);
-	traceAnimation(L"Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
+	traceAnimation("Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 	return animation;
 }
 
-void TGAnimation::hideAnimation(std::list<TGAnimation *>::iterator position, const TVisObjRef &dataObject) {
+void TGAnimation::hideAnimation(Std::list<TGAnimation *>::iterator position, const TVisObjRef &dataObject) {
 	TGAnimation *animation = *position;
 
 	animation->_state.SetValue(kAnimationActive, false, TSendEventEnum::kNoEvent);
@@ -596,10 +591,10 @@ void TGAnimation::hideAnimation(std::list<TGAnimation *>::iterator position, con
 
 	if (animation->_state.GetBool(kAnimationPreloaded)) {
 		// a preloaded animation stays, ready to be shown again
-		traceAnimation(L"Preloaded animation hidden: \"%s\" (Id: %d)", dataObject);
+		traceAnimation("Preloaded animation hidden: \"%s\" (Id: %d)", dataObject);
 		animation->NotifyOwnersAnimationFinished();
 	} else {
-		traceAnimation(L"Animation removed: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
+		traceAnimation("Animation removed: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 		delete animation;
 		RunningAnimations.erase(position);
 	}
@@ -611,32 +606,32 @@ void TGAnimation::HideAnimation(const TVisObjRef &dataObject) {
 	if (found != RunningAnimations.end())
 		hideAnimation(found, dataObject);
 	else
-		traceAnimation(L"Cannot hide animation \"%s\" (Id: %d) because it is not running.", dataObject);
+		traceAnimation("Cannot hide animation \"%s\" (Id: %d) because it is not running.", dataObject);
 }
 
 // `owner` stops using the animation; it is hidden when nobody else does.
 void TGAnimation::HideAnimation(TGAnimation *animation, TAnimationOwner *owner) {
-	std::list<TGAnimation *>::iterator found = RunningAnimations.begin();
+	Std::list<TGAnimation *>::iterator found = RunningAnimations.begin();
 
 	while (found != RunningAnimations.end() && !((*found)->_state == animation->_state))
 		++found;
 
 	if (found == RunningAnimations.end()) {
-		traceAnimation(L"Cannot hide animation \"%s\" (id: %d) because it is not running.",
+		traceAnimation("Cannot hide animation \"%s\" (id: %d) because it is not running.",
 		               animation->GetDataObject());
 		return;
 	}
 
-	std::vector<TAnimationOwner *> &owners = animation->_owners;
+	Std::vector<TAnimationOwner *> &owners = animation->_owners;
 
 	if (!owners.empty()) {
-		auto ownerIt = std::find(owners.begin(), owners.end(), owner);
+		auto ownerIt = Common::find(owners.begin(), owners.end(), owner);
 
 		if (ownerIt != owners.end())
 			owners.erase(ownerIt);
 		if (!owners.empty()) {
-			traceAnimation(L"Animation \"%s\" (id: %d) not hidden because there are still other owners of this "
-			               L"animation.",
+			traceAnimation("Animation \"%s\" (id: %d) not hidden because there are still other owners of this "
+			               "animation.",
 			               animation->GetDataObject());
 			return;
 		}
@@ -657,7 +652,7 @@ void TGAnimation::UnloadAnimation(const TVisObjRef &dataObject) {
 	auto found = findByData(RunningAnimations, dataObject);
 
 	if (found == RunningAnimations.end()) {
-		traceAnimation(L"Animation could not be unloaded because it is not preloaded: \"%s\" (id: %d)", dataObject);
+		traceAnimation("Animation could not be unloaded because it is not preloaded: \"%s\" (id: %d)", dataObject);
 		return;
 	}
 
@@ -666,7 +661,7 @@ void TGAnimation::UnloadAnimation(const TVisObjRef &dataObject) {
 	if (!animation->IsPreloaded())
 		return;
 
-	traceAnimation(L"Animation unloaded: \"%s\" (id: %d)", dataObject);
+	traceAnimation("Animation unloaded: \"%s\" (id: %d)", dataObject);
 	delete animation;
 	RunningAnimations.erase(found);
 }
@@ -678,12 +673,12 @@ void TGAnimation::PreloadAnimation(const TVisObjRef &dataObject) {
 	auto found = findByData(RunningAnimations, dataObject);
 
 	if (found != RunningAnimations.end()) {
-		traceAnimation(L"Already existing animation preloaded: \"%s\" (Id: %d)", dataObject);
+		traceAnimation("Already existing animation preloaded: \"%s\" (Id: %d)", dataObject);
 		(*found)->_state.SetValue(kAnimationPreloaded, true, TSendEventEnum::kNoEvent);
 		return;
 	}
 
-	traceAnimation(L"Animation preloaded: \"%s\" (id: %d)", dataObject);
+	traceAnimation("Animation preloaded: \"%s\" (id: %d)", dataObject);
 
 	TVisObjRef state = gameControl()->GetVisionaire()->CreateActiveObject(kAnimationStateTable, dataObject);
 	TGAnimation *animation = new TGAnimation(state, dataObject);
@@ -836,72 +831,70 @@ long TGAnimation::GetSizeOfAllAnimations() {
 	return size;
 }
 
-std::list<TGAnimation *> &TGAnimation::GetRunningAnimations() {
+Std::list<TGAnimation *> &TGAnimation::GetRunningAnimations() {
 	return RunningAnimations;
 }
 
 namespace {
 
-wxString formatText(const wchar_t *format, ...) {
-	wchar_t buffer[512];
+wxString formatText(const char *format, ...) {
 	va_list args;
 
 	va_start(args, format);
-	vswprintf(buffer, 512, format, args);
+	const Common::String text = Common::String::vformat(format, args);
 	va_end(args);
 
-	return wxString(buffer);
+	return wxString(text);
 }
 
-const wchar_t *trueFalse(bool value) {
-	// (the original prints "f" for false)
-	return value ? L"true" : L"f";
+const char *trueFalse(bool value) {
+	return value ? "true" : "f";
 }
 
 }
 
 // The lines the debugger shows for a running animation: its names and ids, the sprite and the loop, who owns it,
 // its state, the memory its pictures take, and what kind of animation it is.
-void TGAnimation::GetAnimationDetails(std::list<TGAnimation *>::iterator position, std::list<wxString> &lines) {
+void TGAnimation::GetAnimationDetails(Std::list<TGAnimation *>::iterator position, Std::list<wxString> &lines) {
 	TGAnimation *animation = *position;
 	TVisObjRef dataObject = animation->GetDataObject();
 	TVisObjRef owner = dataObject.GetParent();
 	wxString name = wxString(animation->_state.GetName());
 
-	lines.push_back(formatText(L"Animation \"%ls\" (active id: %d, data id: %d)", name.wc_str(),
+	lines.push_back(formatText("Animation \"%s\" (active id: %d, data id: %d)", name.mb_str().c_str(),
 	                           PackVisId(animation->_state.GetId()), PackVisId(animation->_data.GetId())));
 
 	wxString text;
 	const int spriteIndex = animation->_state.GetInt(kAnimationCurrentSpriteIndex);
 
 	if (spriteIndex >= 0)
-		text = formatText(L"Sprite-index: %d/%d, ", spriteIndex + 1, (int)animation->_sprites.size());
+		text = formatText("Sprite-index: %d/%d, ", spriteIndex + 1, (int)animation->_sprites.size());
 	else
-		text = wxString(L"Sprite-index: invalid, ");
+		text = wxString("Sprite-index: invalid, ");
 
 	const int loopsDone = animation->_state.GetInt(kAnimationLoops);
 	const int loops = animation->GetDataObject().GetInt(kAnimationNumberOfLoops);
 
 	if (loops == 0)
-		text += wxString(L"endless loop");
+		text += wxString("endless loop");
 	else
-		text += formatText(L"loop: %d/%d", loops - loopsDone + 1, loops);
+		text += formatText("loop: %d/%d", loops - loopsDone + 1, loops);
 	lines.push_back(text);
 
 	for (TAnimationOwner *animationOwner : animation->_owners) {
-		text = wxString(L"Owner: ") + animationOwner->GetOwnerName();
+		text = wxString("Owner: ") + animationOwner->GetOwnerName();
 
 		TId id = animationOwner->GetOwnerId();
 
 		if (id.getId() != -1) {
 			const wxString &table = gameControl()->GetVisionaire()->GetTableNamePlural(id.getTable(), true);
 
-			text += formatText(L" (id: %d, table: %ls)", id.getId(), table.wc_str());
+			text += formatText(" (id: %d, table: %s)", id.getId(), table.mb_str().c_str());
 		}
 		lines.push_back(text);
 	}
 
-	lines.push_back(formatText(L"active: %ls, stopped: %ls, preloaded: %ls", trueFalse(animation->_state.GetBool(kAnimationActive)),
+	lines.push_back(formatText("active: %s, stopped: %s, preloaded: %s", trueFalse(animation->_state.GetBool(kAnimationActive)),
 	                           trueFalse(animation->_stopped), trueFalse(animation->_state.GetBool(kAnimationPreloaded))));
 
 	long size = 0;
@@ -909,63 +902,63 @@ void TGAnimation::GetAnimationDetails(std::list<TGAnimation *>::iterator positio
 	for (TPictureIO *sprite : animation->_sprites)
 		size += (int)sprite->GetSpriteMemSize();
 
-	text = wxString(L"Animation size in graphics memory: ");
+	text = wxString("Animation size in graphics memory: ");
 	if (size > 9999999)
-		text += formatText(L"%d MB", (int)(size >> 20));
+		text += formatText("%d MB", (int)(size >> 20));
 	else if (size > 9999)
-		text += formatText(L"%d KB", (int)(size >> 10));
+		text += formatText("%d KB", (int)(size >> 10));
 	else
-		text += formatText(L"%d bytes", (int)size);
+		text += formatText("%d bytes", (int)size);
 	lines.push_back(text);
 
-	text = wxString(L"Animation type: ");
+	text = wxString("Animation type: ");
 
 	const int table = owner.GetId()[3];
 
 	if (table == 6) {
-		text += wxString(owner.GetBool(kObjectIsItem) ? L"item animation" : L"object animation");
+		text += wxString(owner.GetBool(kObjectIsItem) ? "item animation" : "object animation");
 	} else if (table == 0x11) {
 		switch (animation->GetDataObject().GetParentField()) {
 		case 0x10B:
-			text += wxString(L"walk animation");
+			text += wxString("walk animation");
 			break;
 		case 0x10C:
-			text += wxString(L"talk animation");
+			text += wxString("talk animation");
 			break;
 		case 0x141:
-			text += wxString(L"random animation");
+			text += wxString("random animation");
 			break;
 		case 0x17F:
-			text += wxString(L"standing animation");
+			text += wxString("standing animation");
 			break;
 		case 0x10D:
-			text += wxString(L"character animation");
+			text += wxString("character animation");
 			break;
 		default:
-			text += wxString(L"undefined outfit animation");
+			text += wxString("undefined outfit animation");
 			break;
 		}
 	} else if (table == 0xF) {
-		text += wxString(L"cursor animation");
+		text += wxString("cursor animation");
 	} else if (table == 2) {
-		text += wxString(L"button animation");
+		text += wxString("button animation");
 	} else {
-		text += wxString(L"unknown");
+		text += wxString("unknown");
 	}
 	lines.push_back(text);
 }
 
 // The details of every running animation, a blank line after each (with `onlyPreloaded` only the preloaded ones
 // that are not cursors).
-void TGAnimation::PrintRunningAnimations(std::list<wxString> &lines, bool onlyPreloaded) {
+void TGAnimation::PrintRunningAnimations(Std::list<wxString> &lines, bool onlyPreloaded) {
 	if (RunningAnimations.empty()) {
-		lines.push_back(wxString(L"No Animations Running"));
+		lines.push_back(wxString("No Animations Running"));
 		return;
 	}
 
-	lines.push_back(wxString(L"Running Animations:"));
+	lines.push_back(wxString("Running Animations:"));
 
-	for (std::list<TGAnimation *>::iterator it = RunningAnimations.begin(); it != RunningAnimations.end(); ++it) {
+	for (Std::list<TGAnimation *>::iterator it = RunningAnimations.begin(); it != RunningAnimations.end(); ++it) {
 		if (onlyPreloaded) {
 			TVisObjRef owner = (*it)->GetDataObject().GetParent();
 			bool preloaded = owner.GetId()[3] == 0xF ? false : (*it)->_state.GetBool(kAnimationPreloaded);
@@ -975,17 +968,17 @@ void TGAnimation::PrintRunningAnimations(std::list<wxString> &lines, bool onlyPr
 		}
 
 		GetAnimationDetails(it, lines);
-		lines.push_back(wxString(L""));
+		lines.push_back(wxString(""));
 	}
 }
 
 // The running animation number `index` in a frame of 256 by 256 pixels at `position` (the sprite shown now, or
 // with `drawFirstSprite` the first when it shows none), its details go to `lines`; `position` moves down by a
 // frame.
-void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color, float alpha, std::list<wxString> &lines,
+void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color, float alpha, Std::list<wxString> &lines,
                                 bool drawFirstSprite) {
 	if (index < 0 || index >= (int)RunningAnimations.size()) {
-		lines.push_back(wxString(L"Invalid Animation"));
+		lines.push_back(wxString("Invalid Animation"));
 		return;
 	}
 
@@ -1004,9 +997,10 @@ void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color
 	frame.SetBottom(rect.GetBottom() + 1);
 	graphics->DrawBox(frame, color, alpha);
 
-	std::list<TGAnimation *>::iterator it = RunningAnimations.begin();
+	Std::list<TGAnimation *>::iterator it = RunningAnimations.begin();
 
-	std::advance(it, index);
+	for (int i = 0; i < index; i++)
+		++it;
 
 	TGAnimation *animation = *it;
 	TPictureIO *sprite = nullptr;

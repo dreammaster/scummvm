@@ -20,8 +20,7 @@
  */
 
 #include "visionnaire/vsplayer/tg_scene.h"
-
-#include <algorithm>
+#include "visionnaire/baselib/sort.h"
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
@@ -43,12 +42,9 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-std::unordered_map<int, std::list<TSceneActionArea *> *> TGScene::s_sceneActionAreas;
+Std::unordered_map<int, Std::list<TSceneActionArea *> *> TGScene::s_sceneActionAreas;
 
 TGScene::TGScene() {
-	// The real constructor sets up a 128-bucket hash map for the draw-order index (std::unordered_map manages
-	// its own buckets), leaves the selected-slot/first-visible-slot ints uninitialized and clears every other
-	// member as below.
 	_selectedSavegame = -1;
 }
 
@@ -61,7 +57,7 @@ TGScene::~TGScene() {
 // One past the last savegame slot that's both shown and has a click area to
 // show it in (the loop bound Prepare()/Draw() use identically).
 int TGScene::visibleSavegameEnd() const {
-	return std::min(static_cast<int>(_savegames.size()),
+	return MIN(static_cast<int>(_savegames.size()),
 	                static_cast<int>(_savegameAreas.size()) + _firstVisibleSavegame);
 }
 
@@ -69,7 +65,7 @@ int TGScene::visibleSavegameEnd() const {
 // every currently visible savegame slot's screenshot rect set and its own Prepare() run, then every scene
 // object's Prepare().
 void TGScene::Prepare() {
-	g_loadingState = L"Preparing Scene";
+	g_loadingState = "Preparing Scene";
 	if (IsActive()) {
 		_background.RefreshSprite(false);
 
@@ -83,7 +79,7 @@ void TGScene::Prepare() {
 		for (TManagedObject *object : _drawList)
 			object->Prepare();
 	}
-	g_loadingState = L"Loading";
+	g_loadingState = "Loading";
 }
 
 // The particle effect is drawn through the backend's SetOffset() (by the negated scroll position, before and
@@ -224,7 +220,7 @@ TManagedObject *TGScene::GetObject(const wxPoint &pos) const {
 	return nullptr;
 }
 
-std::vector<TGCharacter *> &TGScene::GetCharacters() {
+Std::vector<TGCharacter *> &TGScene::GetCharacters() {
 	return _characters;
 }
 
@@ -256,9 +252,9 @@ bool TGScene::IsMenu() const {
 	return _ref.GetBool(kSceneIsMenu);
 }
 
-std::uint32_t TGScene::objectKey(const TVisObjRef &ref) {
-	const std::uint8_t *id = ref.GetId();
-	return id[0] | (id[1] << 8) | (id[2] << 16) | (static_cast<std::uint32_t>(id[3]) << 24);
+uint32 TGScene::objectKey(const TVisObjRef &ref) {
+	const uint8 *id = ref.GetId();
+	return id[0] | (id[1] << 8) | (id[2] << 16) | (static_cast<uint32>(id[3]) << 24);
 }
 
 // Looks an object up by its data record's id in the draw-order index; null when absent.
@@ -266,7 +262,7 @@ TManagedObject *TGScene::GetObject(const TVisObjRef &object) const {
 	auto it = _drawIndex.find(objectKey(object));
 	if (it == _drawIndex.end())
 		return nullptr;
-	return _drawList[it->second];
+	return _drawList[it->_value];
 }
 
 // Fades the "snoop" overlay in (show) or out (!show) over durationMs, restarting from wherever an unfinished
@@ -542,9 +538,9 @@ void TGScene::InitActionAreas() {
 
 		int key = PackVisId(scene.GetId());
 		for (TVisionaireObject *link : links.items) {
-			std::list<TSceneActionArea *> *&areas = s_sceneActionAreas[key];
+			Std::list<TSceneActionArea *> *&areas = s_sceneActionAreas[key];
 			if (!areas)
-				areas = new std::list<TSceneActionArea *>();
+				areas = new Std::list<TSceneActionArea *>();
 			areas->push_back(new TSceneActionArea(TVisObjRef(*link)));
 		}
 	}
@@ -552,24 +548,23 @@ void TGScene::InitActionAreas() {
 
 void TGScene::ClearActionAreas() {
 	for (auto &entry : s_sceneActionAreas) {
-		for (TSceneActionArea *area : *entry.second)
+		for (TSceneActionArea *area : *entry._value)
 			delete area;
-		delete entry.second;
+		delete entry._value;
 	}
 	s_sceneActionAreas.clear();
 }
 
-// Static in the original too - the scene's own id is the argument, not `this`.
-std::list<TSceneActionArea *> *TGScene::GetActionAreas(const TVisObjRef &scene) {
+Std::list<TSceneActionArea *> *TGScene::GetActionAreas(const TVisObjRef &scene) {
 	auto it = s_sceneActionAreas.find(PackVisId(scene.GetId()));
 	if (it == s_sceneActionAreas.end())
 		return nullptr;
-	return it->second;
+	return it->_value;
 }
 
 // Reconciles the scene's own character list with every character in the game.
 void TGScene::SetCharacters() {
-	std::vector<TGCharacter *> oldCharacters = _characters;
+	Std::vector<TGCharacter *> oldCharacters = _characters;
 	bool isMenu = _ref.GetBool(kSceneIsMenu);
 	_characters.clear();
 
@@ -579,7 +574,7 @@ void TGScene::SetCharacters() {
 			character->SetRandomTime();
 			character->InitWaySystem(_background.GetHeight());
 
-			bool wasInScene = std::find(oldCharacters.begin(), oldCharacters.end(), character) !=
+			bool wasInScene = Common::find(oldCharacters.begin(), oldCharacters.end(), character) !=
 			                  oldCharacters.end();
 			if (!wasInScene && character->GetLifetime() <= 0) {
 				character->PreloadAnimations();
@@ -591,7 +586,7 @@ void TGScene::SetCharacters() {
 			if (character->IsWalkingSoundPlaying())
 				character->StopWalkingSound();
 
-			bool wasInScene = std::find(oldCharacters.begin(), oldCharacters.end(), character) !=
+			bool wasInScene = Common::find(oldCharacters.begin(), oldCharacters.end(), character) !=
 			                  oldCharacters.end();
 
 			bool unload = wasInScene;
@@ -678,12 +673,12 @@ TMSavegame *TGScene::GetSelectedSavegame(bool create) {
 // Rebuilds the savegame list from the slots that exist on disk, scrolled to the last full page when there are
 // more of them than click areas.
 void TGScene::SetSavegames() {
-	std::vector<int> slots;
+	Std::vector<int> slots;
 	if (!TMSavegame::GetExistingSaveGames(slots))
 		return;
 
 	_firstVisibleSavegame = 0;
-	int step = std::abs(_ref.GetInt(kSceneSavegameScrollStep));
+	int step = abs(_ref.GetInt(kSceneSavegameScrollStep));
 	int slotCount = static_cast<int>(slots.size());
 	int areaCount = static_cast<int>(_savegameAreas.size());
 	if (step != 0 && slotCount > areaCount) {
@@ -705,7 +700,7 @@ void TGScene::SetSavegames() {
 	setSavegamesActive();
 }
 
-std::string TGScene::LuaLightmapCallback;
+Common::String TGScene::LuaLightmapCallback;
 
 // Colours a position by the scene's lightmap: with no lightmap, the plain brightness as a grey; otherwise the
 // lightmap's pixel (clamped inside it) at the position scaled to the lightmap's size.
@@ -747,8 +742,8 @@ unsigned int TGScene::GetTint(const TVisObjRef &object, const wxPoint &pos) cons
 	resultGreen.SetType(TArgType::kFloat);
 	resultBlue.SetType(TArgType::kFloat);
 
-	std::vector<TArgument *> arguments = {&objectArgument, &red, &green, &blue};
-	std::vector<TArgument *> results = {&resultRed, &resultGreen, &resultBlue};
+	Std::vector<TArgument *> arguments = {&objectArgument, &red, &green, &blue};
+	Std::vector<TArgument *> results = {&resultRed, &resultGreen, &resultBlue};
 
 	if (LuaExecuteFunction(LuaLightmapCallback, arguments, results)) {
 		int r = static_cast<int>(resultRed.GetFloat() * 255.0f);
@@ -768,12 +763,14 @@ void TGScene::appendToDrawList(TManagedObject *object) {
 
 // Rebuilds the draw order.
 void TGScene::SortAllObjects() {
-	std::vector<TManagedObject *> moving(_characters.begin(), _characters.end());
+	Std::vector<TManagedObject *> moving;
+	for (TGCharacter *character : _characters)
+		moving.push_back(character);
 	for (TManagedObject *object : _objects) {
 		if (object->IsMovingObject())
 			moving.push_back(object);
 	}
-	std::sort(moving.begin(), moving.end(), TManagedObject::CompObjectCenter);
+	stableSort(moving.begin(), moving.end(), TManagedObject::CompObjectCenter);
 
 	_drawList.clear();
 
@@ -807,7 +804,7 @@ void TGScene::SetScene() {
 	_firstVisibleSavegame = 0;
 
 	if (_ref.GetBool(kSceneIsMenu)) {
-		std::vector<wxRect> rects;
+		Std::vector<wxRect> rects;
 		_ref.GetRects(kSceneSavegameAreas, rects);
 
 		if (!rects.empty()) {
@@ -838,7 +835,7 @@ void TGScene::BeginScene() {
 			delete _particleContainer;
 			_particleContainer = nullptr;
 
-			std::string code = "return particleSystem:new(";
+			Common::String code = "return particleSystem:new(";
 
 			code += particleLink.GetStrHolder(kParticleContainerSettings).mb_str();
 			code += ")";

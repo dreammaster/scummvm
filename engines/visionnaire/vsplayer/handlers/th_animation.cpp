@@ -45,7 +45,7 @@ void THAnimation::OnEvent(TEventEnum /*event*/, int field, TVisionaireObject * /
 			return;
 
 		if ((g_traceFlags & 1) && wxLog::loglevel > 1)
-			wxLog::logexpanded(L"Activating preloaded animation: \"%s\" (Id: %d)", _state.GetName().c_str().c_str(),
+			wxLog::logexpanded("Activating preloaded animation: \"%s\" (Id: %d)", _state.GetName().mb_str(),
 			                   PackVisId(_data.GetId()));
 
 		Start(false, 100.0f);

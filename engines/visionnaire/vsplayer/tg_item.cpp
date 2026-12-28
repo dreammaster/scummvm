@@ -83,7 +83,7 @@ void TGItem::Draw() {
 
 // The first active interface that has a place holder for the item gets the event.
 void TGItem::HandlePreExecution(TGEventInfo &info) {
-	std::list<TGInterface *> interfaces = gameControl()->GetActiveInterfaces();
+	Std::list<TGInterface *> interfaces = gameControl()->GetActiveInterfaces();
 
 	for (TGInterface *shown : interfaces) {
 		TGPlaceHolder *placeHolder = shown->GetPlaceHolder(this);

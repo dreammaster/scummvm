@@ -21,10 +21,6 @@
 
 #include "visionnaire/vsplayer/managed/t_managed_object.h"
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
-
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/graphicslib/picture.h"
@@ -41,7 +37,7 @@
 
 namespace Visionnaire {
 
-std::string TManagedObject::HookFunctionRender;
+Common::String TManagedObject::HookFunctionRender;
 
 // The object lets go of what refers to it: it stops using its animation (hiding it when nobody else does), tells
 // the object manager it is gone, leaves the other animations' lists of owners and the text's owner.
@@ -73,7 +69,7 @@ int GetAngle(float dx, float dy) {
 	if (dx == 0.0f)
 		return (0 > dy) ? 90 : 270;
 
-	int angle = (int)(std::atan(-(double)dy / (double)dx) * 57.29577950560105);
+	int angle = (int)(atan(-(double)dy / (double)dx) * 57.29577950560105);
 
 	if (0 > dy) {
 		if (0 > dx)
@@ -130,8 +126,8 @@ void TManagedObject::Draw() {
 			parameter.Set(_objRef);
 			returnValue.SetType(TArgType::kBool);
 
-			std::vector<TArgument *> arguments = {&parameter};
-			std::vector<TArgument *> results = {&returnValue};
+			Std::vector<TArgument *> arguments = {&parameter};
+			Std::vector<TArgument *> results = {&returnValue};
 
 			LuaDebugName("ObjectRenderHook");
 
@@ -209,7 +205,7 @@ void TManagedObject::HandlePostExecution(TGEventInfo &info, const TGActionInfo &
 		static_cast<TGameControl *>(g_pGameControl)->GetObjectManager()->RemoveItem(true);
 }
 
-void TManagedObject::ExecuteMatchingAction(TVList &candidates, std::vector<TypeActionExecution> &types,
+void TManagedObject::ExecuteMatchingAction(TVList &candidates, Std::vector<TypeActionExecution> &types,
         const TGEventInfo &info, TGActionInfo &outAction) {
 	outAction.flag4 = false;
 	outAction.flag5 = false;
@@ -337,7 +333,7 @@ void TManagedObject::ExecuteMatchingAction(TVList &candidates, std::vector<TypeA
 	}
 }
 
-void TManagedObject::GetActionsToTest(TGEventInfo &info, std::vector<TypeActionExecution> &outTypes,
+void TManagedObject::GetActionsToTest(TGEventInfo &info, Std::vector<TypeActionExecution> &outTypes,
                                       TGActionInfo &outAction) {
 	bool sceneFlag124 = static_cast<TGameControl *>(g_pGameControl)->GetScene()->GetRef().GetBool(kSceneIsMenu);
 	outAction.flag7 = false;
@@ -443,7 +439,7 @@ void TManagedObject::ExecuteEvent(TGEventInfo &info) {
 	HandlePreExecution(info);
 
 	TGActionInfo outAction;
-	std::vector<TypeActionExecution> types;
+	Std::vector<TypeActionExecution> types;
 	GetActionsToTest(info, types, outAction);
 
 	if (info.mouseEvent != 5 && info.mouseEvent != 6 && !_bypassReachCheck && info.character) {
@@ -476,7 +472,7 @@ void TManagedObject::ExecuteEvent(TGEventInfo &info) {
 	}
 
 	if (!handled && !info.action.IsEmpty() && _hasActionTypeFallback) {
-		std::vector<TypeActionExecution> newTypes;
+		Std::vector<TypeActionExecution> newTypes;
 		for (TypeActionExecution t : types) {
 			switch (static_cast<int>(t)) {
 			case 3:

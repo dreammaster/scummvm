@@ -21,8 +21,6 @@
 
 #include "visionnaire/vsplayer/managed/tm_character.h"
 
-#include <cstring>
-
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vscommon/c_animation.h"
@@ -78,7 +76,7 @@ static TGameControl *gameControl() {
 bool TMCharacter::IsInside(const wxPoint &position, const TGDetectInfo &info) const {
 	if (!info.flagB)
 		return false;
-	if (std::memcmp(info.character.GetId(), _objRef.GetId(), 4) == 0)
+	if (memcmp(info.character.GetId(), _objRef.GetId(), 4) == 0)
 		return false;
 	return IsInside(position);
 }

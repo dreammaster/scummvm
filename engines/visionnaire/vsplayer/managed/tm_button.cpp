@@ -23,8 +23,6 @@
 
 #include "visionnaire/vsplayer/handlers/condition_listener.h"
 
-#include <algorithm>
-
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/vsplayer/animation_game.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -35,7 +33,7 @@ namespace Visionnaire {
 // The pictures take the sprites of the two sprite records of the button, with the draw settings of the button
 // (rotation, rotation centre, scale, matrix and shader); the button is shown by what its condition says.
 TMButton::TMButton(const TVisObjRef &ref) : TManagedObject(ref) {
-	std::vector<wxPoint> polygon;
+	Std::vector<wxPoint> polygon;
 
 	_objRef.GetPoints(kButtonPolygon, polygon);
 	SetPolygon(polygon);
@@ -121,7 +119,7 @@ void TMButton::SetAnimation(TGAnimation *animation) {
 		return;
 	}
 
-	if (std::find(_animations.begin(), _animations.end(), animation) == _animations.end())
+	if (Common::find(_animations.begin(), _animations.end(), animation) == _animations.end())
 		_animations.push_back(animation);
 }
 

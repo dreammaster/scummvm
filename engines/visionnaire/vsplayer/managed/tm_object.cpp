@@ -46,7 +46,7 @@ TMObject::TMObject(const TVisObjRef &ref, bool animated) : TManagedObject(ref) {
 	_currentAnimation = nullptr;
 	_animated = animated || spriteRecord.IsEmpty();
 
-	int visibility = std::max(std::min(_objRef.GetInt(kObjectVisibility), 100), 0);
+	int visibility = MAX(MIN(_objRef.GetInt(kObjectVisibility), 100), 0);
 
 	_alpha = (float)visibility / 100.0f;
 	SetDestAlpha(_objRef.GetInt(kObjectDestVisibility), _objRef.GetInt(kObjectTimeToDestVisibility));

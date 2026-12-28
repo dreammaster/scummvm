@@ -31,11 +31,11 @@
 namespace Visionnaire {
 
 TSceneActionArea::TSceneActionArea(const TVisObjRef &ref) : TVisObjRef(ref), _executeAlways(false) {
-	std::vector<wxPoint> points;
+	Std::vector<wxPoint> points;
 
 	GetPoints(kActionAreaPolygon, points);
 	if (!CreatePolygonsFromPointList(points, _polygons) && wxLog::loglevel > 0) {
-		wxLog::logexpanded(L"Illegal polygon border for action area '%ls' (id: %d)", GetNameWithParents(3).c_str(),
+		wxLog::logexpanded("Illegal polygon border for action area '%s' (id: %d)", GetNameWithParents(3).mb_str().c_str(),
 		                   GetObjectPointer()->GetId24());
 	}
 

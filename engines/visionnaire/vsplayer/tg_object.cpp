@@ -45,7 +45,7 @@ static TGameControl *gameControl() {
 // The object starts inactive (TMObject), and is set active when the data says it is shown at the start
 // (kObjectConditionNegate) and its condition is not met, or the other way round.
 TGObject::TGObject(const TVisObjRef &ref) : TMObject(ref, true) {
-	std::vector<wxPoint> polygon;
+	Std::vector<wxPoint> polygon;
 
 	_objRef.GetPoints(kObjectPolygon, polygon);
 	SetPolygon(polygon);
@@ -287,7 +287,7 @@ void TGObject::SetActive(bool active) {
 			delete _particleContainer;
 			_particleContainer = nullptr;
 
-			std::string code = "return particleSystem:new(";
+			Common::String code = "return particleSystem:new(";
 
 			code += particleSystem.GetStrHolder(kParticleContainerSettings).mb_str();
 			code += ")";

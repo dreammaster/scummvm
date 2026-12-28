@@ -21,9 +21,6 @@
 
 #include "visionnaire/vsplayer/tg_dialog.h"
 
-#include <list>
-#include <string>
-
 #include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/vscommon/font_manager.h"
@@ -363,16 +360,16 @@ void TGDialog::SetDialog(const TVisObjRef &dialog) {
 		// (the Replace comes before the pause tags are looked for - and takes the '<' of them -, as in the original)
 		wxString text = TTText(part.GetLink(kDialogPartText)).GetTextString();
 
-		text.Replace(wxString(L"<br/>"), wxString(L"\n"), true);
+		text.Replace(wxString("<br/>"), wxString("\n"), true);
 		TTText::ReplaceValues(text, GetVisionaire());
 
-		std::wstring plain = text.ToStdWstring();
-		std::size_t tag = plain.find(L"<p");
+		Common::U32String plain = text.ToU32String();
+		size_t tag = plain.find(Common::U32String("<p"));
 
-		if (tag != std::wstring::npos)
+		if (tag != Common::U32String::npos)
 			text = wxString(plain.substr(0, tag));
 
-		std::list<wxString> texts;
+		Std::list<wxString> texts;
 
 		texts.push_back(text);
 		fonts->SplitTexts(texts, _area.GetWidth());

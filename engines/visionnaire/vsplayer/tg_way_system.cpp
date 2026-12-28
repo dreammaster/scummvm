@@ -20,12 +20,7 @@
  */
 
 #include "visionnaire/vsplayer/tg_way_system.h"
-
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <exception>
-#include <utility>
+#include "visionnaire/baselib/sort.h"
 
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/utils/diagnostics.h"
@@ -35,10 +30,10 @@
 namespace Visionnaire {
 
 wxPoint TGWaySystem::destinationForCmp = {0, 0};
-std::vector<wxPoint> drawPoints;
+Std::vector<wxPoint> drawPoints;
 
-static bool sameId(const std::uint8_t *first, const std::uint8_t *second) {
-	return std::memcmp(first, second, 4) == 0;
+static bool sameId(const uint8 *first, const uint8 *second) {
+	return memcmp(first, second, 4) == 0;
 }
 
 TGWaySystem::TGWaySystem()
@@ -48,7 +43,7 @@ TGWaySystem::TGWaySystem()
 
 // The points of the triangulations and the triangulations are freed (the triangles belong to them).
 TGWaySystem::~TGWaySystem() {
-	for (std::vector<p2t::Point *> &corners : _trianglePoints) {
+	for (Std::vector<p2t::Point *> &corners : _trianglePoints) {
 		for (p2t::Point *corner : corners)
 			delete corner;
 	}
@@ -60,8 +55,8 @@ bool TGWaySystem::ClosestPoint(const TVisionaireObject *first, const TVisionaire
 	const wxPoint &a = *first->GetPoint(kPointPosition);
 	const wxPoint &b = *second->GetPoint(kPointPosition);
 
-	int distanceA = std::abs(a.x - destinationForCmp.x) + std::abs(a.y - destinationForCmp.y);
-	int distanceB = std::abs(b.x - destinationForCmp.x) + std::abs(b.y - destinationForCmp.y);
+	int distanceA = abs(a.x - destinationForCmp.x) + abs(a.y - destinationForCmp.y);
+	int distanceB = abs(b.x - destinationForCmp.x) + abs(b.y - destinationForCmp.y);
 
 	return distanceA < distanceB;
 }
@@ -157,7 +152,7 @@ bool TGWaySystem::GetNextPosition(wxRealPoint &position, int *angle, float speed
 	if (legStarts || !_angleKnown)
 		*angle = GetAngle(dx, dy);
 
-	float length = std::sqrt(dx * dx + dy * dy);
+	float length = sqrt(dx * dx + dy * dy);
 	float step = 0.0f;
 
 	if (length > 0.0f)
@@ -303,7 +298,7 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 	_path.clear();
 	_pathIndex = -1;
 
-	std::vector<wxPoint> points;
+	Std::vector<wxPoint> points;
 
 	waySystem.GetPoints(kWaySystemBorder, points);
 	CreatePolygonsFromPointList(points, _borders);
@@ -312,7 +307,7 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 		return points.size() > 2;
 
 	// drop the previous triangulation
-	for (std::vector<p2t::Point *> &old : _trianglePoints) {
+	for (Std::vector<p2t::Point *> &old : _trianglePoints) {
 		for (p2t::Point *corner : old)
 			delete corner;
 	}
@@ -324,8 +319,8 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 
 	// which polygons are inside which
 	size_t count = _borders.size();
-	std::vector<std::vector<int> > holes(count);
-	std::vector<bool> isHole(count, false);
+	Std::vector<Std::vector<int> > holes(count);
+	Std::vector<bool> isHole(count, false);
 
 	for (size_t outer = 0; outer < count; outer++) {
 		for (size_t inner = 0; inner < count; inner++) {
@@ -345,7 +340,7 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 		if (isHole[polygon])
 			continue;
 
-		std::vector<p2t::Point *> outline;
+		Std::vector<p2t::Point *> outline;
 
 		_trianglePoints.push_back(outline);
 		for (const wxPoint &corner : *_borders[polygon])
@@ -353,38 +348,26 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 		if (_trianglePoints.back().size() <= 2)
 			continue;
 
-		p2t::CDT *triangulation = nullptr;
+		p2t::CDT *triangulation = new p2t::CDT(_trianglePoints.back());
 
-		try {
-			triangulation = new p2t::CDT(_trianglePoints.back());
+		for (int hole : holes[polygon]) {
+			_trianglePoints.push_back(Std::vector<p2t::Point *>());
+			for (const wxPoint &corner : *_borders[hole])
+				_trianglePoints.back().push_back(new p2t::Point((double)corner.x, (double)corner.y));
+			triangulation->AddHole(_trianglePoints.back());
+		}
 
-			for (int hole : holes[polygon]) {
-				_trianglePoints.push_back(std::vector<p2t::Point *>());
-				for (const wxPoint &corner : *_borders[hole])
-					_trianglePoints.back().push_back(new p2t::Point((double)corner.x, (double)corner.y));
-				triangulation->AddHole(_trianglePoints.back());
-			}
-
-			triangulation->Triangulate();
-
-			std::vector<p2t::Triangle *> triangles = triangulation->GetTriangles();
-
-			for (p2t::Triangle *triangle : triangles)
+		if (triangulation->Triangulate()) {
+			for (p2t::Triangle *triangle : triangulation->GetTriangles())
 				_triangles.push_back(triangle);
 			_triangulations.push_back(triangulation);
-		} catch (std::exception &error) {
-			// The format the original logs this with reads as the two letters "wa"
-			// (not resolved); its arguments are the id and name of the way system,
-			// the name of its parent and the exception's text.
-			delete triangulation;
+		} else {
 			if (wxLog::loglevel >= 0) {
-				std::string text = error.what();
-
-				wxLog::logexpanded(L"%d %s %s %s", PackVisId(waySystem.GetId()),
-				                   waySystem.GetName().c_str().c_str(),
-				                   waySystem.GetParent().GetName().c_str().c_str(),
-				                   std::wstring(text.begin(), text.end()).c_str());
+				wxLog::logexpanded("Way system %d '%s' of '%s': %s", PackVisId(waySystem.GetId()),
+				                   waySystem.GetName().mb_str(), waySystem.GetParent().GetName().mb_str(),
+				                   triangulation->GetError());
 			}
+			delete triangulation;
 		}
 	}
 
@@ -396,7 +379,7 @@ bool TGWaySystem::SetWaySystem(const TVisObjRef &waySystem) {
 // through (while the route can still beat the best).
 bool TGWaySystem::SearchWay(TVisionaireObject *wayPoint) {
 	// a way point is only visited once on a route
-	if (std::find(_route.items.begin(), _route.items.end(), wayPoint) != _route.items.end())
+	if (Common::find(_route.items.begin(), _route.items.end(), wayPoint) != _route.items.end())
 		return false;
 
 	_route.push_back(wayPoint);
@@ -419,7 +402,7 @@ bool TGWaySystem::SearchWay(TVisionaireObject *wayPoint) {
 		TVList links;
 
 		wayPoint->GetLinks(kPointRelations, TypeOrder::kValue0, links);
-		std::sort(links.items.begin(), links.items.end(), ClosestPoint);
+		stableSort(links.items.begin(), links.items.end(), ClosestPoint);
 
 		for (TVisionaireObject *link : links) {
 			if (link->IsEmpty())
@@ -427,7 +410,7 @@ bool TGWaySystem::SearchWay(TVisionaireObject *wayPoint) {
 
 			const wxPoint &from = *wayPoint->GetPoint(kPointPosition);
 			const wxPoint &to = *link->GetPoint(kPointPosition);
-			int distance = (int)std::sqrt((double)(from.x - to.x) * (from.x - to.x) +
+			int distance = (int)sqrt((double)(from.x - to.x) * (from.x - to.x) +
 			                              (double)(from.y - to.y) * (from.y - to.y));
 
 			if (_currentLength + distance < _bestLength || _bestLength == -1) {
@@ -486,7 +469,7 @@ bool TGWaySystem::CalculateWay(const TVisObjRef &wayPoint, const wxPoint &from, 
 			for (size_t i = 0; i < visible.size(); i++) {
 				for (int index = 1; index < (int)_path.size(); index++) {
 					if (*visible.at((int)i)->GetPoint(kPointPosition) == _path[index])
-						farthest = std::max(farthest, index);
+						farthest = MAX(farthest, index);
 				}
 			}
 			if (farthest > 0)
@@ -562,13 +545,13 @@ bool TGWaySystem::CalculateWayTriangles(const wxPoint &from, const wxPoint &to) 
 	// reaches `to`, on both sides of that
 	glm::vec2 center = {(float)from.x, (float)from.y};
 	glm::vec2 toVector = {(float)to.x, (float)to.y};
-	float radiusF = std::sqrt((center.y - toVector.y) * (center.y - toVector.y) +
+	float radiusF = sqrt((center.y - toVector.y) * (center.y - toVector.y) +
 	                          (center.x - toVector.x) * (center.x - toVector.x));
 	double radius = radiusF;
-	std::vector<glm::vec2> candidates;
+	Std::vector<glm::vec2> candidates;
 
 	for (size_t polygon = 0; polygon < _borders.size(); polygon++) {
-		const std::vector<wxPoint> &outline = *_borders[polygon];
+		const Std::vector<wxPoint> &outline = *_borders[polygon];
 
 		for (size_t index = 0; index < outline.size(); index++) {
 			size_t next = (index + 1 == outline.size()) ? 0 : index + 1;
@@ -582,7 +565,7 @@ bool TGWaySystem::CalculateWayTriangles(const wxPoint &from, const wxPoint &to) 
 			// a point 2 pixels to either side of each intersection, across the edge
 			float edgeX = edgeFrom.x - edgeTo.x;
 			float edgeY = edgeFrom.y - edgeTo.y;
-			float inverse = 1.0f / std::sqrt(edgeY * edgeY + edgeX * edgeX);
+			float inverse = 1.0f / sqrt(edgeY * edgeY + edgeX * edgeX);
 			float stepX = edgeX * inverse + edgeX * inverse;
 			float stepY = edgeY * inverse + edgeY * inverse;
 
@@ -601,17 +584,17 @@ bool TGWaySystem::CalculateWayTriangles(const wxPoint &from, const wxPoint &to) 
 		drawPoints.push_back(wxPoint{(int)candidate.x, (int)candidate.y});
 
 	// the candidates that lie nearest to the direction of `to` first
-	int reference = (int)((double)(std::atan2(center.y - toVector.y, center.x - toVector.x) * 180.0f) / 3.14159265359);
-	std::vector<int> deviations;
+	int reference = (int)((double)(atan2(center.y - toVector.y, center.x - toVector.x) * 180.0f) / 3.14159265359);
+	Std::vector<int> deviations;
 
 	for (const glm::vec2 &candidate : candidates) {
-		int direction = (int)((double)(std::atan2(center.y - candidate.y, center.x - candidate.x) * 180.0f) /
+		int direction = (int)((double)(atan2(center.y - candidate.y, center.x - candidate.x) * 180.0f) /
 		                      3.14159265359);
 
 		deviations.push_back(angleDist(direction, reference));
 	}
 
-	std::vector<size_t> order;
+	Std::vector<size_t> order;
 
 	argsort(deviations, order);
 	for (size_t index : order) {
@@ -693,7 +676,8 @@ point closesPointOnTriangle(p2t::Point *first, p2t::Point *second, p2t::Point *t
 	float det = a * c - b * b;
 	float s0 = b * e - c * d;
 	float t0 = b * d - a * e;
-	float s, t;
+	float s = 0;
+	float t = 0;
 
 	// the part shared by the regions from which the nearest point is on the edge
 	// between the second and third corner
@@ -795,13 +779,13 @@ bool circleLineSegmentIntersection(const glm::vec2 &first, const glm::vec2 &seco
 	float ey = first.y - center.y;
 	float b = dy * ey + dx * ex;
 	float a = dy * dy + dx * dx;
-	float distance = std::sqrt(ey * ey + ex * ex);
+	float distance = sqrt(ey * ey + ex * ex);
 	double discriminant = (double)b * (double)b - ((double)distance * (double)distance - radius * radius) * (double)a;
 
 	if (0 > discriminant)
 		return false;
 
-	double root = std::sqrt(discriminant);
+	double root = sqrt(discriminant);
 	double t1 = ((double)(-(dy * ey + dx * ex)) + root) / (double)a;
 	double t2 = ((double)(-(ey * dy + ex * dx)) - root) / (double)a;
 	bool outside1 = (0 > t1) || (t1 > 1.0);
@@ -832,25 +816,25 @@ bool circleLineSegmentIntersection(const glm::vec2 &first, const glm::vec2 &seco
 int angleDist(int first, int second) {
 	int difference = first - second;
 
-	return std::min(std::min(std::abs(difference - 360), std::abs(difference + 360)), std::abs(difference));
+	return MIN(MIN(abs(difference - 360), abs(difference + 360)), abs(difference));
 }
 
-static bool lessByValue(const std::pair<size_t, const int *> &first, const std::pair<size_t, const int *> &second) {
+static bool lessByValue(const Std::pair<size_t, const int *> &first, const Std::pair<size_t, const int *> &second) {
 	return *first.second < *second.second;
 }
 
-void argsort(const std::vector<int> &values, std::vector<size_t> &indices) {
-	std::vector<std::pair<size_t, const int *> > pairs;
+void argsort(const Std::vector<int> &values, Std::vector<size_t> &indices) {
+	Std::vector<Std::pair<size_t, const int *> > pairs;
 
 	for (size_t i = 0; i < values.size(); i++)
-		pairs.push_back(std::make_pair(i, &values[i]));
-	std::sort(pairs.begin(), pairs.end(), lessByValue);
+		pairs.push_back(Std::make_pair(i, &values[i]));
+	stableSort(pairs.begin(), pairs.end(), lessByValue);
 
-	for (const std::pair<size_t, const int *> &pair : pairs)
+	for (const Std::pair<size_t, const int *> &pair : pairs)
 		indices.push_back(pair.first);
 }
 
-void TGWaySystem::SetPath(const std::vector<wxPoint> &path) {
+void TGWaySystem::SetPath(const Std::vector<wxPoint> &path) {
 	_path = path;
 	_pathIndex = path.empty() ? -1 : 0;
 }

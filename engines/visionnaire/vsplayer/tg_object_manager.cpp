@@ -21,8 +21,6 @@
 
 #include "visionnaire/vsplayer/tg_object_manager.h"
 
-#include <cstdlib>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
 #include "visionnaire/vsplayer/tg_character.h"
@@ -125,21 +123,21 @@ void TGObjectManager::ObjectReached(TManagedObject *object) {
 static bool isMayorsDoorBlockedByWenzel(const TGCharacter &character, const TVisObjRef &target) {
 	TVisObjRef game = gameControl()->GetVisionaire()->GetGame();
 
-	if (game.GetStr(kGameGameName).Cmp(wxString(L"Deponia")) != 0)
+	if (game.GetStr(kGameGameName).Cmp(wxString("Deponia")) != 0)
 		return false;
 
 	TVisObjRef scene = target.GetParent();
 
-	if (!(target.GetName() == TCharHolder(L"e1014-|27|")) || !(scene.GetName() == TCharHolder(L"1011 - Rathaus")))
+	if (!(target.GetName() == TCharHolder("e1014-|27|")) || !(scene.GetName() == TCharHolder("1011 - Rathaus")))
 		return false;
 
-	if (!(scene.GetLink(kSceneCurrentWaySystem).GetName() == TCharHolder(L"wegsystem_wenzel")))
+	if (!(scene.GetLink(kSceneCurrentWaySystem).GetName() == TCharHolder("wegsystem_wenzel")))
 		return false;
 
 	wxPoint doorPosition = *target.GetPoint(kObjectPosition) + *target.GetPoint(kObjectOffset);
 	wxPoint position = *character.GetRef().GetPoint(kCharacterPosition);
 
-	return std::abs(position.x - doorPosition.x) + std::abs(position.y - doorPosition.y) <= 80;
+	return abs(position.x - doorPosition.x) + abs(position.y - doorPosition.y) <= 80;
 }
 
 void TGObjectManager::ObjectReached(TGCharacter &character, TVisObjRef &target) {
@@ -336,12 +334,12 @@ wxString TGObjectManager::GetActionText() const {
 		position.Set(g_pGameControl->GetMousePos());
 		result.SetType(TArgType::kString);
 
-		std::vector<TArgument *> arguments = {&position};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&position};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("GetActionTextHook");
 
-		if (LuaExecuteFunction(std::string(_actionTextHookName.mb_str()), arguments, results))
+		if (LuaExecuteFunction(Common::String(_actionTextHookName.mb_str()), arguments, results))
 			text = result.GetString();
 
 		return text;
@@ -356,7 +354,7 @@ wxString TGObjectManager::GetActionText() const {
 	text = command.GetLanguageName();
 
 	if (!text.IsEmpty())
-		text += L" ";
+		text += " ";
 
 	TTObject item(game.GetLink(kGameUsedItem));
 
@@ -365,9 +363,9 @@ wxString TGObjectManager::GetActionText() const {
 
 		if (!conjunction.IsEmpty()) {
 			text += item.GetLanguageName();
-			text += L" ";
+			text += " ";
 			text += conjunction;
-			text += L" ";
+			text += " ";
 		}
 	}
 

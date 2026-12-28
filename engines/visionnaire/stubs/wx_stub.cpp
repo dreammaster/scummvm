@@ -692,7 +692,8 @@ TimeDate wxDateTime::GetTmNow() {
 }
 
 int64 wxGetLocalTimeMillis() {
-	return g_system->getMillis();
+	// Static timers are made before there is a system
+	return g_system ? g_system->getMillis() : 0;
 }
 
 void wxMilliSleep(long ms) {

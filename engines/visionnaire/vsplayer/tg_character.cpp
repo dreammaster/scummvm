@@ -20,10 +20,7 @@
  */
 
 #include "visionnaire/vsplayer/tg_character.h"
-
-#include <algorithm>
-#include <cstdlib>
-#include <cstring>
+#include "visionnaire/visionnaire.h"
 
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/actions/tg_action.h"
@@ -71,10 +68,10 @@ wxString TGCharacter::HookCalculateWay;
 // The smallest of the three ways round the circle.
 int diff(int first, int second) {
 	int delta = first - second;
-	int best = std::abs(delta);
+	int best = abs(delta);
 
-	best = std::min(best, std::abs(delta - 360));
-	best = std::min(best, std::abs(delta + 360));
+	best = MIN(best, abs(delta - 360));
+	best = MIN(best, abs(delta + 360));
 	return best;
 }
 
@@ -349,7 +346,7 @@ void TGCharacter::ShowComment(const TVisObjRef &command) {
 	if (count <= 0)
 		return;
 
-	TVisObjRef text(chosen->entries.at(std::rand() % count));
+	TVisObjRef text(chosen->entries.at(g_engine->getRandomNumber(count - 1)));
 	int alignment = gameControl()->GetGameSystem()->GetGame().GetInt(kGameTextAlignment);
 
 	gameControl()->StartText(text, this, (TextAlignmentEnum)alignment, TVisObjRef(), wxPoint());
@@ -475,7 +472,7 @@ void TGCharacter::CheckWalkingSound() {
 	if (x < 0)
 		x = 0;
 	else
-		x = std::min(x, width);
+		x = MIN(x, width);
 
 	int pan = (int)(((double)((float)x / (float)width)) * 200.0 - 100.0);
 
@@ -553,7 +550,7 @@ void TGCharacter::SetRandomTime() {
 	if (span == 0)
 		span = 1;
 
-	_randomTime = minTime + std::rand() % span;
+	_randomTime = minTime + (int)g_engine->getRandomNumber(ABS(span) - 1);
 	_randomTimer.SetTime();
 }
 
@@ -563,7 +560,7 @@ bool TGCharacter::IsReached(const TVisObjRef &target, bool strict) const {
 		return false;
 
 	const wxPoint *targetPosition = target.GetPoint(kCharacterPosition);
-	int distance = std::abs(_position.x - targetPosition->x) + std::abs(_position.y - targetPosition->y);
+	int distance = abs(_position.x - targetPosition->x) + abs(_position.y - targetPosition->y);
 	int reach;
 
 	if (!strict) {
@@ -639,7 +636,7 @@ void TGCharacter::AdjustTimers() {
 
 // The interfaces the character's data lists, as the ones the game has.
 void TGCharacter::SetInterfaces() {
-	std::list<TGInterface *> all = gameControl()->GetAllInterfaces();
+	Std::list<TGInterface *> all = gameControl()->GetAllInterfaces();
 	TVList links;
 
 	_objRef.GetLinks(kCharacterInterfaces, TypeOrder::kValue1, links);
@@ -655,7 +652,7 @@ void TGCharacter::SetInterfaces() {
 	}
 }
 
-std::list<TGInterface *> TGCharacter::GetInterfaces() const {
+Std::list<TGInterface *> TGCharacter::GetInterfaces() const {
 	return _interfaces;
 }
 
@@ -684,11 +681,11 @@ static void runAreaActions(TSceneActionArea &area, const TVisObjRef &character, 
 static bool isScriptedWalkIntoTheTunnel(const TSceneActionArea &area, const TVisObjRef &character) {
 	TVisObjRef game = gameControl()->GetVisionaire()->GetGame();
 
-	if (game.GetStr(kGameGameName).Cmp(wxString(L"Deponia")) != 0)
+	if (game.GetStr(kGameGameName).Cmp(wxString("Deponia")) != 0)
 		return false;
 
-	if (!(area.GetName() == TCharHolder(L"steg")) || !(character.GetName() == TCharHolder(L"Rufus")) ||
-	        !(character.GetLink(kCharacterScene).GetName() == TCharHolder(L"2004 - Viaduct")))
+	if (!(area.GetName() == TCharHolder("steg")) || !(character.GetName() == TCharHolder("Rufus")) ||
+	        !(character.GetLink(kCharacterScene).GetName() == TCharHolder("2004 - Viaduct")))
 		return false;
 
 	for (TGAction *action : TGAction::GetRunningActions()) {
@@ -697,7 +694,7 @@ static bool isScriptedWalkIntoTheTunnel(const TSceneActionArea &area, const TVis
 
 		TVisObjRef data = action->GetDataObject();
 
-		if (data.GetName() == TCharHolder(L"'com_walk' angewandt") && data.GetParent().GetName() == TCharHolder(L"e2007-|23|"))
+		if (data.GetName() == TCharHolder("'com_walk' angewandt") && data.GetParent().GetName() == TCharHolder("e2007-|23|"))
 			return true;
 	}
 
@@ -706,12 +703,12 @@ static bool isScriptedWalkIntoTheTunnel(const TSceneActionArea &area, const TVis
 
 // The actions of the action areas of the scene that the character enters or leaves by walking run.
 void TGCharacter::UpdateActionAreas() {
-	std::list<TSceneActionArea *> *areas = TGScene::GetActionAreas(_objRef.GetLink(kCharacterScene));
+	Std::list<TSceneActionArea *> *areas = TGScene::GetActionAreas(_objRef.GetLink(kCharacterScene));
 
 	if (!areas)
 		return;
 
-	std::list<TSceneActionArea *> inside;
+	Std::list<TSceneActionArea *> inside;
 
 	for (TSceneActionArea *area : *areas) {
 		if (area->CanTrigger(_objRef) && area->IsInside(_position))
@@ -719,8 +716,8 @@ void TGCharacter::UpdateActionAreas() {
 	}
 
 	// the areas it is still in stay; the ones it has left run their "leave" actions
-	for (std::list<TSceneActionArea *>::iterator it = _activeAreas.begin(); it != _activeAreas.end();) {
-		std::list<TSceneActionArea *>::iterator found = std::find(inside.begin(), inside.end(), *it);
+	for (Std::list<TSceneActionArea *>::iterator it = _activeAreas.begin(); it != _activeAreas.end();) {
+		Std::list<TSceneActionArea *>::iterator found = Common::find(inside.begin(), inside.end(), *it);
 
 		if (found != inside.end()) {
 			inside.erase(found);
@@ -789,7 +786,7 @@ static int groupIndex(int start, int size, int variants) {
 }
 
 // How many of the values from `index` on are equal to the one at `index`.
-static int countEqualUp(const std::vector<int> &values, int index) {
+static int countEqualUp(const Std::vector<int> &values, int index) {
 	int count = 0;
 
 	for (int i = index; i < (int)values.size() && values[i] == values[index]; i++)
@@ -798,7 +795,7 @@ static int countEqualUp(const std::vector<int> &values, int index) {
 }
 
 // How many of the values from `index` down are equal to the one at `index`.
-static int countEqualDown(const std::vector<int> &values, int index) {
+static int countEqualDown(const Std::vector<int> &values, int index) {
 	int count = 0;
 
 	for (int i = index; i >= 0 && values[i] == values[index]; i--)
@@ -823,30 +820,30 @@ int TGCharacter::GetDirectionIndex(int direction, TCharacterAnimEnum kind) {
 		directionArgument.Set(direction);
 		result.SetType(TArgType::kInt);
 
-		std::vector<TArgument *> arguments = {&character, &kindArgument, &directionArgument};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&character, &kindArgument, &directionArgument};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("CharacterDirectionHook");
 
 		int index = -1;
 
-		if (LuaExecuteFunction(std::string(HookFunctionGetCharacterAnimationIndex.mb_str()), arguments, results))
+		if (LuaExecuteFunction(Common::String(HookFunctionGetCharacterAnimationIndex.mb_str()), arguments, results))
 			index = result.GetInt();
 
 		if (index != -1)
 			return index;
 	}
 
-	const std::vector<int> *list = &_walkDirections;
+	const Std::vector<int> *list = &_walkDirections;
 
 	if (kind == TCharacterAnimEnum::kTalk)
 		list = &_talkDirections;
 	else if (kind == TCharacterAnimEnum::kStand)
 		list = &_standDirections;
 
-	const std::vector<int> &directions = *list;
+	const Std::vector<int> &directions = *list;
 	int count = (int)directions.size();
-	int variants = std::max(0, _objRef.GetInt(kCharacterAnimIndex));
+	int variants = MAX(0, _objRef.GetInt(kCharacterAnimIndex));
 
 	if (count == 0)
 		return -1;
@@ -914,7 +911,7 @@ void TGCharacter::StartWalkAnim() {
 	if (start && index >= 0 && index < (int)_walkAnimations.size()) {
 		TVisObjRef animation(_walkAnimations.at(index));
 
-		if (!_currentAnimation || std::memcmp(animation.GetId(), _currentAnimation->GetDataObject().GetId(), 4) != 0) {
+		if (!_currentAnimation || memcmp(animation.GetId(), _currentAnimation->GetDataObject().GetId(), 4) != 0) {
 			StopCharacterAnim(TCharacterAnimEnum::kNone, false);
 			StartCharacterAnim(animation, TCharacterAnimEnum::kWalk, false);
 			_walkFrame = 0;
@@ -1165,7 +1162,7 @@ void TGCharacter::StartRandomAnim() {
 	if (fitting == 0)
 		return;
 
-	int pick = std::rand() % fitting;
+	int pick = g_engine->getRandomNumber(fitting - 1);
 
 	for (TVisionaireObject *item : candidates) {
 		int direction = item->GetInt(kAnimationDirection);
@@ -1220,7 +1217,7 @@ void TGCharacter::CheckTurning(int direction) {
 		_state = 4;
 
 		TVisObjRef animation(_turnAnimations.at((int)turn));
-		std::vector<TSprite> sprites;
+		Std::vector<TSprite> sprites;
 		bool mirrored = (i & 3) > 1;
 
 		animation.GetSprites(kAnimationSprites, sprites);
@@ -1313,7 +1310,7 @@ void TGCharacter::WalkWay() {
 	bool perSecond = true;
 
 	if (_currentAnimation) {
-		std::vector<float> steps;
+		Std::vector<float> steps;
 		int frame = _currentAnimation->GetCurrentSpriteIndexOrTick();
 
 		_currentAnimation->GetDataObject().GetFloats(kAnimationWalkSteps, steps);
@@ -1350,13 +1347,13 @@ void TGCharacter::WalkWay() {
 		step = step / 1000.0f * elapsed;
 
 	if ((g_traceFlags & 16) && wxLog::loglevel > 1) {
-		std::vector<float> traceSteps;
+		Std::vector<float> traceSteps;
 
 		if (_currentAnimation)
 			_currentAnimation->GetDataObject().GetFloats(kAnimationWalkSteps, traceSteps);
 
-		wxLog::logexpanded(L"WalkWay: speed %f, step %f, elapsed %f, size %f, animation %d, per second %d, outfit speed %d, slide %d, "
-		                   L"frame %d, steps %d (first %f)",
+		wxLog::logexpanded("WalkWay: speed %f, step %f, elapsed %f, size %f, animation %d, per second %d, outfit speed %d, slide %d, "
+		                   "frame %d, steps %d (first %f)",
 		                   speed, step, elapsed, _objRef.GetFloat(kCharacterSize), _currentAnimation ? 1 : 0, perSecond ? 1 : 0,
 		                   _outfit.GetInt(kOutfitCharacterSpeed), (int)_outfit.GetBool(kOutfitSlideWalkAnimation),
 		                   _currentAnimation ? _currentAnimation->GetCurrentSpriteIndexOrTick() : -2, (int)traceSteps.size(),
@@ -1480,7 +1477,7 @@ void TGCharacter::AssignToScene(const TVisObjRef &scene, const wxPoint &position
 
 	_activeAreas.clear();
 
-	std::list<TSceneActionArea *> *areas = TGScene::GetActionAreas(scene);
+	Std::list<TSceneActionArea *> *areas = TGScene::GetActionAreas(scene);
 
 	if (!areas)
 		return;
@@ -1530,12 +1527,12 @@ void TGCharacter::SetFreeDestination(wxPoint destination, bool keepDestinationOb
 		trianglesArgument.Set(useTriangles);
 		answer.SetType(TArgType::kPointList);
 
-		std::vector<TArgument *> arguments = {&characterArgument, &destinationArgument, &trianglesArgument};
-		std::vector<TArgument *> results = {&answer};
+		Std::vector<TArgument *> arguments = {&characterArgument, &destinationArgument, &trianglesArgument};
+		Std::vector<TArgument *> results = {&answer};
 
 		LuaDebugName("CharacterCalculateWay");
 
-		if (LuaExecuteFunction(std::string(HookCalculateWay.mb_str()), arguments, results)) {
+		if (LuaExecuteFunction(Common::String(HookCalculateWay.mb_str()), arguments, results)) {
 			_waySystem.SetPath(answer.GetPointList());
 			_objRef.SetValue(kCharacterDestination, _waySystem.GetDestination(), TSendEventEnum::kSendEvent);
 

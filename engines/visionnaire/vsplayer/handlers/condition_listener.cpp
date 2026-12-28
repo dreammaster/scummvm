@@ -21,9 +21,6 @@
 
 #include "visionnaire/vsplayer/handlers/condition_listener.h"
 
-#include <cwchar>
-#include <string>
-
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -32,12 +29,8 @@
 namespace Visionnaire {
 
 // Adds "'name' (id: n)" and the suffix to the text of the way down to a condition.
-static void appendCondition(std::wstring &text, const TVisObjRef &condition, const wchar_t *suffix) {
-	std::wstring name = condition.GetName().c_str().ToStdWstring();
-	wchar_t number[16];
-
-	swprintf(number, 16, L"%d", PackVisId(condition.GetId()));
-	text += L"'" + name + L"' (id: " + number + L")" + suffix;
+static void appendCondition(Common::String &text, const TVisObjRef &condition, const char *suffix) {
+	text += Common::String::format("'%s' (id: %d)%s", condition.GetName().mb_str(), PackVisId(condition.GetId()), suffix);
 }
 
 // A condition that is a variable is listened to; one that is made of two others lists them (one level at a time:
@@ -54,17 +47,17 @@ void RegisterConditionHandlers(TEventHandlerInterface *handler, TVisObjRef &cond
 		if (condition == *item) {
 			if (wxLog::loglevel > 0) {
 				// the way down to it
-				std::wstring chain;
+				Common::String chain;
 
 				for (TVisionaireObject *step : path)
-					appendCondition(chain, TVisObjRef(step), L" - ");
+					appendCondition(chain, TVisObjRef(step), " - ");
 
-				appendCondition(chain, condition, L"");
+				appendCondition(chain, condition, "");
 
 				TVisObjRef first(path.front());
 
-				wxLog::logexpanded(L"Condition '%s' (id: %d) has a cyclic reference: %s", first.GetName().c_str().wc_str(),
-				                   PackVisId(first.GetId()), wxString(chain).wc_str());
+				wxLog::logexpanded("Condition '%s' (id: %d) has a cyclic reference: %s", first.GetName().mb_str(),
+				                   PackVisId(first.GetId()), chain.c_str());
 			}
 			return;
 		}

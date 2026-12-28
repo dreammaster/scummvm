@@ -21,9 +21,6 @@
 
 #include "visionnaire/vsplayer/tg_text.h"
 
-#include <algorithm>
-#include <string>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vscommon/c_font.h"
@@ -46,7 +43,7 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-std::vector<TGText *> TGText::s_runningTexts;
+Std::vector<TGText *> TGText::s_runningTexts;
 TTimer TGText::s_stopTime;
 wxString TGText::HookFunctionText;
 wxString TGText::HookFunctionRender;
@@ -83,7 +80,7 @@ TGText::TGText(const TVisObjRef &active, const TVisObjRef &object, TGCharacter *
 }
 
 TGText::~TGText() {
-	std::vector<TGText *>::iterator running = std::find(s_runningTexts.begin(), s_runningTexts.end(), this);
+	Std::vector<TGText *>::iterator running = Common::find(s_runningTexts.begin(), s_runningTexts.end(), this);
 
 	if (running != s_runningTexts.end())
 		s_runningTexts.erase(running);
@@ -150,7 +147,7 @@ int TGText::CalculateSpeakerSoundBalance(TGCharacter *character) {
 	float onScreen = 0.0f;
 
 	if (x >= 0)
-		onScreen = (float)std::min(x, visible.width);
+		onScreen = (float)MIN(x, visible.width);
 
 	int pan = (int)((double)(onScreen / halfWidth) - 100.0);
 
@@ -226,7 +223,7 @@ void TGText::TextStarted() {
 		return;
 
 	LuaDebugName("TextStartedHook");
-	LuaExecuteEventHandler(std::string((const char *)EventHandlerTextStarted.mb_str()), _active);
+	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStarted.mb_str()), _active);
 }
 
 void TGText::TextStopped() {
@@ -234,7 +231,7 @@ void TGText::TextStopped() {
 		return;
 
 	LuaDebugName("TextStoppedHook");
-	LuaExecuteEventHandler(std::string((const char *)EventHandlerTextStopped.mb_str()), _active);
+	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStopped.mb_str()), _active);
 }
 
 // The speaker's font (or the given one), where it is, the pan of its speech, and the speaker starts talking
@@ -327,12 +324,12 @@ void TGText::CalculateRestText() {
 		record.Set(_active);
 		result.SetType(TArgType::kString);
 
-		std::vector<TArgument *> arguments = {&record};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&record};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("TextTextHook");
 
-		if (LuaExecuteFunction(std::string(HookFunctionText.mb_str()), arguments, results))
+		if (LuaExecuteFunction(Common::String(HookFunctionText.mb_str()), arguments, results))
 			_active.SetValue(kTextCurrentText, result.GetString(), TSendEventEnum::kSendEvent);
 	}
 
@@ -350,7 +347,7 @@ void TGText::SplitText() {
 
 	wxString text = _active.GetStr(kTextCurrentText);
 
-	text.Replace(L"<br/>", L"\n", true);
+	text.Replace("<br/>", "\n", true);
 	g_pGameControl->GetFontManager()->PerformAutoLineBreak(text, _lines);
 
 	for (const wxString &line : _lines) {
@@ -371,12 +368,12 @@ void TGText::CalculateTextPos() {
 		record.Set(_active);
 		result.SetType(TArgType::kBool);
 
-		std::vector<TArgument *> arguments = {&record};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&record};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("TextPositionHook");
 
-		if (LuaExecuteFunction(std::string(HookFunctionSetTextPosition.mb_str()), arguments, results) &&
+		if (LuaExecuteFunction(Common::String(HookFunctionSetTextPosition.mb_str()), arguments, results) &&
 		        result.GetBool())
 			return;
 	}
@@ -486,7 +483,7 @@ void TGText::Draw(float scale) {
 		TArgument alignment;
 		TArgument alphaArgument;
 		TArgument result;
-		std::vector<TCharHolder> lines;
+		Std::vector<TCharHolder> lines;
 
 		for (const wxString &line : _lines)
 			lines.push_back(TCharHolder(line.wc_str()));
@@ -499,11 +496,11 @@ void TGText::Draw(float scale) {
 		alphaArgument.Set(static_cast<double>(alpha));
 		result.SetType(TArgType::kBool);
 
-		std::vector<TArgument *> arguments = {&record, &textLines, &widths, &position, &alignment, &alphaArgument};
-		std::vector<TArgument *> results = {&result};
+		Std::vector<TArgument *> arguments = {&record, &textLines, &widths, &position, &alignment, &alphaArgument};
+		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("TextRenderHook");
-		drawnByScript = LuaExecuteFunction(std::string(HookFunctionRender.mb_str()), arguments, results) &&
+		drawnByScript = LuaExecuteFunction(Common::String(HookFunctionRender.mb_str()), arguments, results) &&
 		                result.GetBool();
 	}
 

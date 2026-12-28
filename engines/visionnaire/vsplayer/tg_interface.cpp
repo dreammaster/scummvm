@@ -23,8 +23,6 @@
 
 #include "visionnaire/vsplayer/handlers/condition_listener.h"
 
-#include <cstring>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/tg_action_area.h"
@@ -97,10 +95,10 @@ TGInterface::~TGInterface() {
 }
 
 // The key of an id: its four bytes (the original hashes the same way, and compares with TId).
-std::uint32_t TGInterface::idKey(const TVisObjRef &object) {
-	std::uint32_t key;
+uint32 TGInterface::idKey(const TVisObjRef &object) {
+	uint32 key;
 
-	std::memcpy(&key, object.GetId(), sizeof(key));
+	memcpy(&key, object.GetId(), sizeof(key));
 	return key;
 }
 
@@ -119,7 +117,7 @@ void TGInterface::Init() {
 	SetWorktopSize(0, 0);
 	_bounds = wxRect();
 
-	std::vector<wxPoint> border;
+	Std::vector<wxPoint> border;
 
 	_ref.GetPoints(kInterfaceBorder, border);
 	CreatePolygonsFromPointList(border, _polygons);
@@ -206,7 +204,7 @@ void TGInterface::InitActiveCommand() {
 	}
 }
 
-void TGInterface::SetPolygon(const std::vector<wxPoint> &points) {
+void TGInterface::SetPolygon(const Std::vector<wxPoint> &points) {
 	CreatePolygonsFromPointList(points, _polygons);
 
 	if (!_polygons.empty())
@@ -292,16 +290,16 @@ void TGInterface::Draw() {
 }
 
 TManagedObject *TGInterface::GetObject(const TVisObjRef &object) const {
-	std::uint32_t key = idKey(object);
-	std::unordered_map<std::uint32_t, int>::const_iterator button = _buttonIndex.find(key);
+	uint32 key = idKey(object);
+	Std::unordered_map<uint32, int>::const_iterator button = _buttonIndex.find(key);
 
 	if (button != _buttonIndex.end())
-		return _buttons[button->second];
+		return _buttons[button->_value];
 
-	std::unordered_map<std::uint32_t, int>::const_iterator item = _itemIndex.find(key);
+	Std::unordered_map<uint32, int>::const_iterator item = _itemIndex.find(key);
 
 	if (item != _itemIndex.end())
-		return _items[item->second];
+		return _items[item->_value];
 
 	return nullptr;
 }
@@ -501,13 +499,13 @@ void TGInterface::RemoveAllItems() {
 // alpha of the interface), the ones that are not wanted any more are told to the object manager and deleted;
 // then the scroll position is kept inside the items.
 void TGInterface::UpdateItems(const TVList &items) {
-	std::vector<THItem *> kept;
+	Std::vector<THItem *> kept;
 
 	for (TVisionaireObject *wanted : items) {
 		THItem *existing = nullptr;
 
 		for (THItem *item : _items) {
-			if (std::memcmp(item->GetRef().GetId(), wanted->GetId(), 4) == 0) {
+			if (memcmp(item->GetRef().GetId(), wanted->GetId(), 4) == 0) {
 				existing = item;
 				break;
 			}
@@ -528,7 +526,7 @@ void TGInterface::UpdateItems(const TVList &items) {
 		bool wantedStill = false;
 
 		for (TVisionaireObject *wanted : items) {
-			if (std::memcmp(item->GetRef().GetId(), wanted->GetId(), 4) == 0) {
+			if (memcmp(item->GetRef().GetId(), wanted->GetId(), 4) == 0) {
 				wantedStill = true;
 				break;
 			}
