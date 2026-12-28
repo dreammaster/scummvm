@@ -21,9 +21,6 @@
 
 #include "visionnaire/vsplayer/actions/tg_action.h"
 
-#include <cstdarg>
-#include <cwchar>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/handlers/th_action.h"
@@ -49,10 +46,10 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-std::vector<TGAction *> TGAction::s_runningActions;
-std::map<int, std::string> TGAction::actionPartHook;
-std::map<int, int> TGAction::ActionPartToLuaRef;
-std::unordered_map<int, int> TGAction::s_actionIdToRunningAction;
+Std::vector<TGAction *> TGAction::s_runningActions;
+Std::unordered_map<int, Common::String> TGAction::actionPartHook;
+Std::unordered_map<int, int> TGAction::ActionPartToLuaRef;
+Std::unordered_map<int, int> TGAction::s_actionIdToRunningAction;
 bool TGAction::s_deletedActions = false;
 TVisObjRef TGAction::s_saveAction;
 
@@ -61,24 +58,13 @@ static bool traceActions() {
 	return (g_traceFlags & 2) && wxLog::loglevel > 1;
 }
 
-// (the formats are the original's, where %s is a wide string: see wxLog::logexpanded)
-static wxString format(const wchar_t *fmt, ...) {
-	std::wstring portableFmt;
-
-	for (const wchar_t *p = fmt; *p; ++p) {
-		portableFmt += *p;
-
-		if (*p == L'%' && p[1] == L's')
-			portableFmt += L'l';
-	}
-
-	wchar_t buffer[1024];
+static wxString format(const char *fmt, ...) {
 	va_list args;
 
 	va_start(args, fmt);
-	vswprintf(buffer, 1024, portableFmt.c_str(), args);
+	const Common::String text = Common::String::vformat(fmt, args);
 	va_end(args);
-	return wxString(buffer);
+	return wxString(text);
 }
 
 static int dataId(const TVisObjRef &ref) {
@@ -135,7 +121,7 @@ void TGAction::ContinueStoppedAction() {
 	_stopped = false;
 
 	if (traceActions()) {
-		wxLog::logexpanded(L"\"%s\" (active id: %d, data id: %d)", _data.GetName().c_str().wc_str(), dataId(_active), dataId(_data));
+		wxLog::logexpanded("\"%s\" (active id: %d, data id: %d)", _data.GetName().mb_str(), dataId(_active), dataId(_data));
 	}
 
 	if (_active.GetBool(kActionTimerStarted)) {
@@ -220,7 +206,7 @@ bool TGAction::WaitOnAnimation(TVisObjRef &animation) {
 	return gameControl()->GetCharacter(animation)->IsCharacterAnimRunning();
 }
 
-std::vector<TGAction *> &TGAction::GetRunningActions() {
+Std::vector<TGAction *> &TGAction::GetRunningActions() {
 	return s_runningActions;
 }
 
@@ -235,7 +221,7 @@ TGAction *TGAction::GetRunningAction(const TVisObjRef &data) {
 	if (found == s_actionIdToRunningAction.end())
 		return nullptr;
 
-	return s_runningActions[found->second];
+	return s_runningActions[found->_value];
 }
 
 void TGAction::DeleteRunningAction(const TVisObjRef &id, bool byData) {
@@ -252,7 +238,7 @@ void TGAction::DeleteRunningAction(const TVisObjRef &id, bool byData) {
 		action->_finished = true;
 
 		if (traceActions()) {
-			wxLog::logexpanded(L"Action stopped: \"%s\" (active id: %d, data id: %d)", action->_data.GetName().c_str().wc_str(),
+			wxLog::logexpanded("Action stopped: \"%s\" (active id: %d, data id: %d)", action->_data.GetName().mb_str(),
 			                   dataId(action->_active), dataId(action->_data));
 		}
 
@@ -260,8 +246,8 @@ void TGAction::DeleteRunningAction(const TVisObjRef &id, bool byData) {
 	}
 
 	if (traceActions()) {
-		wxLog::logexpanded(L"Action was not stopped because it is not running: \"%s\" (data id: %d)",
-		                   id.GetName().c_str().wc_str(), dataId(id));
+		wxLog::logexpanded("Action was not stopped because it is not running: \"%s\" (data id: %d)",
+		                   id.GetName().mb_str(), dataId(id));
 	}
 }
 
@@ -313,7 +299,7 @@ void TGAction::FinishAllActions() {
 
 void TGAction::StopRunningActions() {
 	if (traceActions())
-		wxLog::logexpanded(L"The following actions are stopped because changing from scene to a menu:");
+		wxLog::logexpanded("The following actions are stopped because changing from scene to a menu:");
 
 	for (TGAction *action : s_runningActions) {
 		if (action->_finished)
@@ -322,24 +308,24 @@ void TGAction::StopRunningActions() {
 		action->_stopped = true;
 
 		if (traceActions()) {
-			wxLog::logexpanded(L"\"%s\" (active id: %d, data id: %d)", action->_data.GetName().c_str().wc_str(),
+			wxLog::logexpanded("\"%s\" (active id: %d, data id: %d)", action->_data.GetName().mb_str(),
 			                   dataId(action->_active), dataId(action->_data));
 		}
 	}
 
 	if (traceActions())
-		wxLog::logexpanded(L"---end of stopped actions---");
+		wxLog::logexpanded("---end of stopped actions---");
 }
 
 void TGAction::ContinueStoppedActions() {
 	if (traceActions())
-		wxLog::logexpanded(L"The following actions are continued because changing from menu to a scene:");
+		wxLog::logexpanded("The following actions are continued because changing from menu to a scene:");
 
 	for (size_t i = 0; i < s_runningActions.size(); i++)
 		s_runningActions[i]->ContinueStoppedAction();
 
 	if (traceActions())
-		wxLog::logexpanded(L"---end of continued actions---");
+		wxLog::logexpanded("---end of continued actions---");
 }
 
 TVisObjRef TGAction::GetActionByName(const wxString &name) {
@@ -368,11 +354,11 @@ void TGAction::GetActions(TVList &outActions) {
 }
 
 // What the console shows of the running actions.
-void TGAction::PrintRunningActions(std::list<wxString> &outLines) {
-	outLines.push_back(wxString(L"Running Actions:"));
+void TGAction::PrintRunningActions(Std::list<wxString> &outLines) {
+	outLines.push_back(wxString("Running Actions:"));
 
 	if (s_runningActions.empty()) {
-		outLines.push_back(wxString(L"No actions running"));
+		outLines.push_back(wxString("No actions running"));
 		return;
 	}
 
@@ -383,17 +369,17 @@ void TGAction::PrintRunningActions(std::list<wxString> &outLines) {
 
 		int index = action->_active.GetInt(kActionActionPartIndex);
 
-		outLines.push_back(format(L"Action \"%s\" (active id: %d, data id: %d)", action->_data.GetName().c_str().wc_str(),
+		outLines.push_back(format("Action \"%s\" (active id: %d, data id: %d)", action->_data.GetName().mb_str(),
 		                          dataId(action->_active), dataId(action->_data)));
 
 		if (index >= 0 && (size_t)index < parts.size()) {
 			TVisObjRef part(parts.at(index));
 
-			outLines.push_back(format(L"Current action part: \"%s\" (id: %d)", part.GetName().c_str().wc_str(),
+			outLines.push_back(format("Current action part: \"%s\" (id: %d)", part.GetName().mb_str(),
 			                          dataId(part)));
 		}
 
-		outLines.push_back(wxString(L""));
+		outLines.push_back(wxString(""));
 	}
 }
 
@@ -444,7 +430,7 @@ void TGAction::SaveActions() {
 TGAction *TGAction::AddRunningAction(const TVisObjRef &action) {
 	if (action.IsEmpty()) {
 		if ((g_traceFlags & 2) && wxLog::loglevel > 0) {
-			wxLog::logexpanded(L"Action not added because it is empty: \"%s\" (data id: %d)", action.GetName().c_str().wc_str(),
+			wxLog::logexpanded("Action not added because it is empty: \"%s\" (data id: %d)", action.GetName().mb_str(),
 			                   dataId(action));
 		}
 
@@ -455,17 +441,17 @@ TGAction *TGAction::AddRunningAction(const TVisObjRef &action) {
 
 	if (found != s_actionIdToRunningAction.end()) {
 		if (traceActions()) {
-			wxLog::logexpanded(L"Action not added because it is already running: \"%s\" (data id: %d)",
-			                   action.GetName().c_str().wc_str(), dataId(action));
+			wxLog::logexpanded("Action not added because it is already running: \"%s\" (data id: %d)",
+			                   action.GetName().mb_str(), dataId(action));
 		}
 
-		return s_runningActions[found->second];
+		return s_runningActions[found->_value];
 	}
 
 	TVisObjRef active = gameControl()->GetVisionaire()->CreateActiveObject(0x19, action);
 
 	if (traceActions()) {
-		wxLog::logexpanded(L"Action added: \"%s\" (active id: %d, data id: %d)", action.GetName().c_str().wc_str(), dataId(active),
+		wxLog::logexpanded("Action added: \"%s\" (active id: %d, data id: %d)", action.GetName().mb_str(), dataId(active),
 		                   dataId(action));
 	}
 
@@ -494,8 +480,8 @@ void TGAction::LoadActions() {
 
 		if (data.IsEmpty()) {
 			if (traceActions()) {
-				wxLog::logexpanded(L"Failed to load action: \"%s\" (active id: %d). Could not find original action.",
-				                   record->GetName().c_str(), PackVisId(record->GetId()));
+				wxLog::logexpanded("Failed to load action: \"%s\" (active id: %d). Could not find original action.",
+				                   record->GetName().mb_str(), PackVisId(record->GetId()));
 			}
 
 			continue;
@@ -507,7 +493,7 @@ void TGAction::LoadActions() {
 		action->Load(TVisObjRef(*record));
 
 		if (traceActions()) {
-			wxLog::logexpanded(L"Action loaded: \"%s\" (active id: %d, data id: %d)", action->_data.GetName().c_str().wc_str(),
+			wxLog::logexpanded("Action loaded: \"%s\" (active id: %d, data id: %d)", action->_data.GetName().mb_str(),
 			                   dataId(action->_active), dataId(action->_data));
 		}
 	}

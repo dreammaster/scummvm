@@ -21,8 +21,6 @@
 
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
 
-#include <string>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vsplayer/tg_character.h"
 #include "visionnaire/vsplayer/tg_interface.h"
@@ -89,10 +87,10 @@ void TGActionPartExecutor::setStarted(bool started) {
 }
 
 // The message of a part that is not done: the action's name and id are in it.
-void TGActionPartExecutor::logPartNotDone(const wchar_t *format) {
+void TGActionPartExecutor::logPartNotDone(const char *format) {
 	TVisObjRef data = _action.GetDataObject();
 
-	wxLog::logexpanded(format, data.GetName().c_str().wc_str(), dataId(data));
+	wxLog::logexpanded(format, data.GetName().mb_str(), dataId(data));
 }
 
 // (5.3) the branch is skipped at once: the loop goes on at the else, the else if or the end if (kActionActionPartIndex is moved by
@@ -114,9 +112,9 @@ void TGActionPartExecutor::ifFalse() {
 // What each case of the switch does.
 void TGActionPartExecutor::run(int command) {
 	// (not in the original: DEPONIA_TRACE bit 4 says each part that is done)
-	if ((g_traceFlags & 4) && wxLog::loglevel > 1 && _action._data.GetName() != TCharHolder(L"loop") &&
-	        _action._data.GetName() != TCharHolder(L"run_checks") && _action._data.GetName() != TCharHolder(L"sys_setLightmap")) {
-		wxLog::logexpanded(L"Action part: command %d of \"%s\" (data id: %d)", command, _action._data.GetName().c_str().wc_str(),
+	if ((g_traceFlags & 4) && wxLog::loglevel > 1 && _action._data.GetName() != TCharHolder("loop") &&
+	        _action._data.GetName() != TCharHolder("run_checks") && _action._data.GetName() != TCharHolder("sys_setLightmap")) {
+		wxLog::logexpanded("Action part: command %d of \"%s\" (data id: %d)", command, _action._data.GetName().mb_str(),
 		                   dataId(_action._data));
 	}
 
@@ -471,7 +469,7 @@ void TGActionPartExecutor::cmdPluginPart(int command) {
 
 	if (registered == TGAction::ActionPartToLuaRef.end()) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"no plugin registered action part %d", command);
+			wxLog::logexpanded("no plugin registered action part %d", command);
 		return;
 	}
 
@@ -483,10 +481,10 @@ void TGActionPartExecutor::cmdPluginPart(int command) {
 	part.Set(_part);
 	result.SetType(TArgType::kBool);
 
-	std::vector<TArgument *> arguments = {&action, &part};
-	std::vector<TArgument *> results = {&result};
+	Std::vector<TArgument *> arguments = {&action, &part};
+	Std::vector<TArgument *> results = {&result};
 
-	LuaExecuteFunction(registered->second, "action part", arguments, results);
+	LuaExecuteFunction(registered->_value, "action part", arguments, results);
 }
 
 // (5.3) an else that is done as a part is one that a skipped branch went on to: the branch that follows is taken. (An else that is come to
@@ -499,7 +497,7 @@ void TGActionPartExecutor::cmdElse() {
 void TGActionPartExecutor::cmdChangeScene() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel >= 0) {
-			logPartNotDone(L"'Change scene' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Change scene' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -522,7 +520,7 @@ void TGActionPartExecutor::cmdChangeScene() {
 void TGActionPartExecutor::cmdChangeCharacter() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel > 0) {
-			logPartNotDone(L"'Change character' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Change character' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -559,8 +557,8 @@ void TGActionPartExecutor::cmdEndAction() {
 	_action._finished = true;
 
 	if ((g_traceFlags & 2) && wxLog::loglevel > 1) {
-		wxLog::logexpanded(L"Current action stopped: \"%s\" (active id: %d, data id: %d)",
-		                   _action._active.GetName().c_str().wc_str(), dataId(_action._active), dataId(_action._data));
+		wxLog::logexpanded("Current action stopped: \"%s\" (active id: %d, data id: %d)",
+		                   _action._active.GetName().mb_str(), dataId(_action._active), dataId(_action._data));
 	}
 
 	_wait = true;
@@ -753,7 +751,7 @@ void TGActionPartExecutor::cmdCharacterGoToObject() {
 	}
 
 	if ((g_traceFlags & 4) && wxLog::loglevel > 1 && waitForEnd) {
-		wxLog::logexpanded(L"GoToObject: walking %d, destination %d,%d, position %d,%d", (int)character->IsWalking(),
+		wxLog::logexpanded("GoToObject: walking %d, destination %d,%d, position %d,%d", (int)character->IsWalking(),
 		                   character->GetRef().GetPoint(kCharacterDestination)->x, character->GetRef().GetPoint(kCharacterDestination)->y,
 		                   character->GetRef().GetPoint(kCharacterPosition)->x, character->GetRef().GetPoint(kCharacterPosition)->y);
 	}
@@ -795,7 +793,7 @@ void TGActionPartExecutor::cmdSetCommand() {
 void TGActionPartExecutor::cmdShowScene() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel >= 0) {
-			logPartNotDone(L"'Show scene' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Show scene' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -897,7 +895,7 @@ void TGActionPartExecutor::cmdSetLanguage() {
 void TGActionPartExecutor::cmdShowCharacter() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel >= 0) {
-			logPartNotDone(L"'Show character' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Show character' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -946,11 +944,11 @@ void TGActionPartExecutor::cmdShowHideInterface() {
 	if (!found && wxLog::loglevel > 2) {
 		TVisObjRef data = _action.GetDataObject();
 		TVisObjRef characterRef = current->GetRef();
-		wxString className = interfaceClass.IsEmpty() ? wxString(L"Empty") : interfaceClass.GetName().c_str();
+		wxString className = interfaceClass.IsEmpty() ? wxString("Empty") : interfaceClass.GetName().c_str();
 
-		wxLog::logexpanded(L"Could not find interface with class '%s' for action part SHOW_HIDE_INTERFACE in action '%s' (data id: %d). Current character is '%s' (id: %d).",
-		                   className.wc_str(), data.GetName().c_str().wc_str(), dataId(data),
-		                   characterRef.GetName().c_str().wc_str(), dataId(characterRef));
+		wxLog::logexpanded("Could not find interface with class '%s' for action part SHOW_HIDE_INTERFACE in action '%s' (data id: %d). Current character is '%s' (id: %d).",
+		                   className.mb_str().c_str(), data.GetName().mb_str(), dataId(data),
+		                   characterRef.GetName().mb_str(), dataId(characterRef));
 	}
 }
 
@@ -1109,8 +1107,8 @@ void TGActionPartExecutor::cmdSetValue() {
 		if (wxLog::loglevel > 0) {
 			TVisObjRef data = _action.GetDataObject();
 
-			wxLog::logexpanded(L"Value '%s' in 'Set value' action part of action '%s' (data id: %d) cannot be set because it is empty",
-			                   variable.GetName().c_str().wc_str(), data.GetName().c_str().wc_str(), dataId(data));
+			wxLog::logexpanded("Value '%s' in 'Set value' action part of action '%s' (data id: %d) cannot be set because it is empty",
+			                   variable.GetName().mb_str(), data.GetName().mb_str(), dataId(data));
 		}
 
 		return;

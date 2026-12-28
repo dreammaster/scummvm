@@ -107,6 +107,10 @@ MODULE_OBJS = \
 	vsplayer/tg_scroll_button.o \
 	vsplayer/tg_text.o \
 	vsplayer/tg_way_system.o \
+	vsplayer/actions/tg_action.o \
+	vsplayer/actions/tg_action_commands.o \
+	vsplayer/actions/tg_action_commands2.o \
+	vsplayer/actions/tg_action_execute.o \
 	vsplayer/handlers/condition_listener.o \
 	vsplayer/handlers/th_action.o \
 	vsplayer/handlers/th_animation.o \

@@ -22,8 +22,6 @@
 // The second half of the commands of TGAction::Execute() (see tg_action_commands.cpp).
 #include "visionnaire/vsplayer/actions/tg_action_executor.h"
 
-#include <string>
-
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/utils/easing.h"
@@ -384,10 +382,10 @@ void TGActionPartExecutor::cmdFadeInterface() {
 			interfaceRef.SetValue(kInterfaceDestVisibility, _part.GetInt(kActionPartInt), TSendEventEnum::kSendEvent);
 		} else if (wxLog::loglevel > 2) {
 			TVisObjRef data = _action.GetDataObject();
-			wxString className = interfaceClass.IsEmpty() ? wxString(L"Empty") : interfaceClass.GetName().c_str();
+			wxString className = interfaceClass.IsEmpty() ? wxString("Empty") : interfaceClass.GetName().c_str();
 
-			wxLog::logexpanded(L"Could not find interface with class '%s' for action part FADE_INTERFACE in action '%s' (data id: %d). ",
-			                   className.wc_str(), data.GetName().c_str().wc_str(), dataId(data));
+			wxLog::logexpanded("Could not find interface with class '%s' for action part FADE_INTERFACE in action '%s' (data id: %d). ",
+			                   className.mb_str().c_str(), data.GetName().mb_str(), dataId(data));
 		}
 	}
 }
@@ -548,10 +546,10 @@ void TGActionPartExecutor::cmdSetTextSpeed() {
 
 // A script of the game's own Lua is run: `currentAction` is the action while it runs. The
 // scripts are the text with a <br/> for each new line.
-static void runScript(const TVisObjRef &action, wxString code, const std::uint8_t *id) {
+static void runScript(const TVisObjRef &action, wxString code, const uint8 *id) {
 	LuaSetCurrentAction(action);
-	code.Replace(wxString(L"<br/>"), wxString(L"\n"), true);
-	LuaDoString(std::string(code.mb_str()), IdStrStd(id));
+	code.Replace(wxString("<br/>"), wxString("\n"), true);
+	LuaDoString(Common::String(code.mb_str()), IdStrStd(id));
 	LuaSetCurrentAction(TVisObjRef());
 }
 
@@ -664,7 +662,7 @@ void TGActionPartExecutor::saveGame(int slot, bool saveAfter) {
 void TGActionPartExecutor::cmdAutosave() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel > 0) {
-			logPartNotDone(L"'Load/Save autosave' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Load/Save autosave' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -695,7 +693,7 @@ void TGActionPartExecutor::cmdAutosave() {
 void TGActionPartExecutor::cmdGameSave() {
 	if (gameControl()->GetSceneControl()->FadingToNewScene()) {
 		if (wxLog::loglevel > 0) {
-			logPartNotDone(L"'Load/Save game' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
+			logPartNotDone("'Load/Save game' action part of action '%s' (data id: %d) was not executed because scene is currently faded.");
 		}
 
 		return;
@@ -902,8 +900,8 @@ void TGActionPartExecutor::cmdPreloadCharacter() {
 			TVisObjRef data = _action.GetDataObject();
 			TVisObjRef characterRef = character->GetRef();
 
-			wxLog::logexpanded(L"'Preload/Unload character' action part of action '%s' (data id: %d) was not executed because character '%s' (id: %d) is on current scene.",
-			                   data.GetName().c_str().wc_str(), dataId(data), characterRef.GetName().c_str().wc_str(),
+			wxLog::logexpanded("'Preload/Unload character' action part of action '%s' (data id: %d) was not executed because character '%s' (id: %d) is on current scene.",
+			                   data.GetName().mb_str(), dataId(data), characterRef.GetName().mb_str(),
 			                   dataId(characterRef));
 		}
 
@@ -947,8 +945,8 @@ void TGActionPartExecutor::cmdShowObjectText() {
 		if (wxLog::loglevel > 0) {
 			TVisObjRef data = _action.GetDataObject();
 
-			wxLog::logexpanded(L"Invalid alignment for text in 'Display object text' action part of action '%s' (data id: %d).",
-			                   data.GetNameWithParents(3).wc_str(), dataId(data));
+			wxLog::logexpanded("Invalid alignment for text in 'Display object text' action part of action '%s' (data id: %d).",
+			                   data.GetNameWithParents(3).mb_str().c_str(), dataId(data));
 		}
 
 		break;
@@ -957,8 +955,8 @@ void TGActionPartExecutor::cmdShowObjectText() {
 	if (font.IsEmpty() && wxLog::loglevel > 0) {
 		TVisObjRef data = _action.GetDataObject();
 
-		wxLog::logexpanded(L"No object font set. The text in 'Display object text' action part of action '%s' (data id: %d) will not be visible.",
-		                   data.GetNameWithParents(3).wc_str(), dataId(data));
+		wxLog::logexpanded("No object font set. The text in 'Display object text' action part of action '%s' (data id: %d) will not be visible.",
+		                   data.GetNameWithParents(3).mb_str().c_str(), dataId(data));
 	}
 
 	gameControl()->StartObjectText(text, object, alignment, font, position);
@@ -1042,14 +1040,14 @@ void TGActionPartExecutor::cmdIfScript() {
 	const int top = lua_gettop(L);
 	wxString code = _part.GetStr(kActionPartString);
 
-	code.Replace(wxString(L"<br/>"), wxString(L"\n"), true);
-	LuaDoStringWithReturn(std::string(code.mb_str()), IdStrStd(_part.GetId()));
+	code.Replace(wxString("<br/>"), wxString("\n"), true);
+	LuaDoStringWithReturn(Common::String(code.mb_str()), IdStrStd(_part.GetId()));
 
 	if (lua_gettop(L) > top && lua_type(L, -1) == LUA_TBOOLEAN) {
 		if (!lua_toboolean(L, -1))
 			ifFalse();
 	} else if (wxLog::loglevel >= 0) {
-		wxLog::logexpanded(L"Action part '%s' must return a boolean", code.wc_str());
+		wxLog::logexpanded("Action part '%s' must return a boolean", code.mb_str().c_str());
 	}
 
 	lua_settop(L, top);
@@ -1156,7 +1154,7 @@ void TGActionPartExecutor::cmdWaitAction() {
 // TODO: audio busses are not implemented.
 void TGActionPartExecutor::cmdFadeBus() {
 	if (wxLog::loglevel > 2)
-		wxLog::logexpanded(L"Fading the audio bus '%s' is not reconstructed.", link().GetName().c_str().wc_str());
+		wxLog::logexpanded("Fading the audio bus '%s' is not reconstructed.", link().GetName().mb_str());
 }
 
 // The sound of the part's path fades (the volume it has then is its volume): FadeSound(id, the second integer =

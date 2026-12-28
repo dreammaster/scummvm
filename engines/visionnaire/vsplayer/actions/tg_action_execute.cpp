@@ -208,8 +208,8 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 
 			if (guard == 0) {
 				if (wxLog::loglevel > 0) {
-					wxLog::logexpanded(L"Action \"%s\" (active id: %d, data id: %d) has executed more than 10000 action parts without a pause. Action is probably in an endless loop. Execution of action is stopped.",
-					                   _data.GetName().c_str().wc_str(), dataId(_active), dataId(_data));
+					wxLog::logexpanded("Action \"%s\" (active id: %d, data id: %d) has executed more than 10000 action parts without a pause. Action is probably in an endless loop. Execution of action is stopped.",
+					                   _data.GetName().mb_str(), dataId(_active), dataId(_data));
 				}
 
 				_finished = true;
@@ -243,11 +243,11 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 				parameter.Set(part);
 				returnValue.SetType(TArgType::kBool);
 
-				std::vector<TArgument *> arguments = {&parameter};
-				std::vector<TArgument *> results = {&returnValue};
+				Std::vector<TArgument *> arguments = {&parameter};
+				Std::vector<TArgument *> results = {&returnValue};
 
 				LuaDebugName("ObjectRenderHook"); // (the original's label for it, as it is)
-				handled = LuaExecuteFunction(hook->second, arguments, results) && returnValue.GetBool();
+				handled = LuaExecuteFunction(hook->_value, arguments, results) && returnValue.GetBool();
 			}
 
 			// (engines before 5.0.3 have no commands past 0xA0, the plugins' among them)
@@ -267,8 +267,8 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 
 		if (guard == 0) {
 			if (wxLog::loglevel > 0) {
-				wxLog::logexpanded(L"Action \"%s\" (active id: %d, data id: %d) has executed more than 10000 action parts without a pause. Action is probably in an endless loop. Execution of action is stopped.",
-				                   _data.GetName().c_str().wc_str(), dataId(_active), dataId(_data));
+				wxLog::logexpanded("Action \"%s\" (active id: %d, data id: %d) has executed more than 10000 action parts without a pause. Action is probably in an endless loop. Execution of action is stopped.",
+				                   _data.GetName().mb_str(), dataId(_active), dataId(_data));
 			}
 
 			_finished = true;
@@ -297,8 +297,8 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 		game.ClearLink(kGameCutsceneAction, false);
 
 		if (wxLog::loglevel > ((g_traceFlags & 2) ? 0 : 1)) {
-			wxLog::logexpanded(L"A cutscene was started in action \"%s\" (data id: %ld) but was not terminated",
-			                   _data.GetNameWithParents(3).wc_str(), (long)dataId(_active));
+			wxLog::logexpanded("A cutscene was started in action \"%s\" (data id: %ld) but was not terminated",
+			                   _data.GetNameWithParents(3).mb_str().c_str(), (long)dataId(_active));
 		}
 	}
 
