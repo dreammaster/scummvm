@@ -474,22 +474,30 @@ void TVideoMoviePlayer::drawSubtitles() {
 		if (time < subtitle.start || time >= subtitle.end)
 			continue;
 
-		const Common::String line = subtitleText(subtitle.text);
-		int lines = 1;
+		// PrintText() only centres the lines of CR LF text, so each line is drawn by itself
+		const Common::String block = subtitleText(subtitle.text);
+		Common::StringArray lines(1);
 
-		for (const char c : line)
-			lines += c == '\n' ? 1 : 0;
+		for (const char c : block) {
+			if (c == '\n')
+				lines.push_back(Common::String());
+			else
+				lines.back() += c;
+		}
 
-		wxString text;
-		wxPoint size;
-		wxPoint where = _settings.subtitlePosition;
+		for (uint i = 0; i < lines.size(); i++) {
+			wxString text;
+			wxPoint size;
+			wxPoint where = _settings.subtitlePosition;
 
-		toUTF(&text, line.c_str());
-		font->GetTextDimension(text, size);
+			lines[i].trim();	// (the files have a space around the line break)
+			toUTF(&text, lines[i].c_str());
+			font->GetTextDimension(text, size);
 
-		// (a text of several lines ends at the position, so that it does not leave the window)
-		where.y -= size.y * (lines - 1) / lines;
-		font->PrintText(text, TextAlignmentEnum::kCenter, where, 1.0f, -1, nullptr);
+			// (the last line is at the position, so that the text does not leave the window)
+			where.y -= size.y * (lines.size() - 1 - i);
+			font->PrintText(text, TextAlignmentEnum::kCenter, where, 1.0f, -1, nullptr);
+		}
 	}
 #endif
 }
