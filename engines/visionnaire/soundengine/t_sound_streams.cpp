@@ -26,6 +26,7 @@
 #include "common/textconsole.h"
 #include "audio/audiostream.h"
 #include "audio/mixer.h"
+#include "audio/decoders/opus.h"
 #include "audio/decoders/vorbis.h"
 
 #include "visionnaire/baselib/file.h"
@@ -237,18 +238,28 @@ TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTyp
 	if (data.GetLen() <= kPacket || READ_BE_UINT32(data.GetData()) != MKTAG('O', 'g', 'g', 'S'))
 		return nullptr;
 
-	if (data.GetData()[kPacket] == 'O') {
-		// TODO: Opus needs a decoder in ScummVM
-		warning("Opus sounds are not supported yet");
+	const bool opus = data.GetData()[kPacket] == 'O';
+
+#ifndef USE_OPUS
+	if (opus) {
+		warning("This build of ScummVM cannot play Opus sounds");
 		return nullptr;
 	}
+#endif
 
 	byte *copy = static_cast<byte *>(malloc(data.GetLen()));
 
 	memcpy(copy, data.GetData(), data.GetLen());
 
-	Audio::SeekableAudioStream *source = Audio::makeVorbisStream(
-		new Common::MemoryReadStream(copy, data.GetLen(), DisposeAfterUse::YES), DisposeAfterUse::YES);
+	Common::MemoryReadStream *stream = new Common::MemoryReadStream(copy, data.GetLen(), DisposeAfterUse::YES);
+	Audio::SeekableAudioStream *source = nullptr;
+
+#ifdef USE_OPUS
+	if (opus)
+		source = Audio::makeOpusStream(stream, DisposeAfterUse::YES);
+	else
+#endif
+		source = Audio::makeVorbisStream(stream, DisposeAfterUse::YES);
 
 	return source ? new TMixedSoundStream(source, loop, getMixerType(type)) : nullptr;
 }
