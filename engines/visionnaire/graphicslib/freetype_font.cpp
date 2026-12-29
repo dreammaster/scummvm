@@ -23,6 +23,7 @@
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
 
 #include "common/unicode-bidi.h"
+#include "graphics/fonts/freetype.h"
 #include "visionnaire/graphicslib/freetype_font.h"
 
 #include "visionnaire/baselib/t_composed_file_manager.h"
@@ -32,13 +33,9 @@
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/graphicslib/graphics.h"
 
-#include <ft2build.h>
-#include FT_FREETYPE_H
-#include FT_ADVANCES_H
-#include FT_GLYPH_H
-#include FT_STROKER_H
-
 namespace Visionnaire {
+
+namespace FreeType = Graphics::FreeType;
 
 // The font files that are in use, by path (the original's font_cache: a file is read once for all the fonts that name it).
 struct TFreetypeFont::FontFile {
@@ -76,7 +73,7 @@ TFreetypeFont::~TFreetypeFont() {
 	clear();
 
 	if (_face)
-		FT_Done_Face(_face);
+		FreeType::Done_Face(_face);
 
 	if (_file && --_file->references == 0) {
 		for (auto it = s_fontCache.begin(); it != s_fontCache.end(); ++it) {
@@ -90,7 +87,7 @@ TFreetypeFont::~TFreetypeFont() {
 	}
 
 	if (s_fontCache.empty() && s_library) {
-		FT_Done_FreeType(s_library);
+		FreeType::Done_FreeType(s_library);
 		s_library = nullptr;
 	}
 }
@@ -165,17 +162,17 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 	_maxBearingY = 0;
 
 	if (_face) {
-		FT_Done_Face(_face);
+		FreeType::Done_Face(_face);
 		_face = nullptr;
 	}
 
-	if (!s_library && FT_Init_FreeType(&s_library) != 0) {
+	if (!s_library && FreeType::Init_FreeType(&s_library) != 0) {
 		s_library = nullptr;
 		_valid = false;
 		return false;
 	}
 
-	if (FT_New_Memory_Face(s_library, _file->data.data(), static_cast<FT_Long>(_file->data.size()), 0, &_face) != 0) {
+	if (FreeType::New_Memory_Face(s_library, _file->data.data(), static_cast<FT_Long>(_file->data.size()), 0, &_face) != 0) {
 		_face = nullptr;
 		_valid = false;
 		return false;
@@ -196,7 +193,7 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 	_heightLocked = false;
 	_size = static_cast<int>(size);
 
-	FT_Set_Char_Size(_face, 0, static_cast<FT_F26Dot6>(size * 64.0f), 0, 0);
+	FreeType::Set_Char_Size(_face, 0, static_cast<FT_F26Dot6>(size * 64.0f), 0, 0);
 
 	_lineHeight = _size;
 	return true;
@@ -246,7 +243,7 @@ TFreetypeFont::Character *TFreetypeFont::glyph(unsigned int index) {
 
 	FT_Int32 flags = _border ? FT_LOAD_NO_BITMAP : FT_LOAD_RENDER;
 
-	if ((_shaping ? FT_Load_Glyph(_face, index, flags) : FT_Load_Char(_face, index, flags)) != 0)
+	if ((_shaping ? FreeType::Load_Glyph(_face, index, flags) : FreeType::Load_Char(_face, index, flags)) != 0)
 		return &made;
 
 	FT_GlyphSlot slot = _face->glyph;
@@ -255,13 +252,13 @@ TFreetypeFont::Character *TFreetypeFont::glyph(unsigned int index) {
 		FT_Glyph outline = nullptr;
 		FT_Stroker stroker = nullptr;
 
-		if (FT_Get_Glyph(slot, &outline) == 0) {
-			if (FT_Stroker_New(s_library, &stroker) == 0) {
-				FT_Stroker_Set(stroker, static_cast<FT_Fixed>(_borderSize * 64.0f), FT_STROKER_LINECAP_ROUND,
+		if (FreeType::Get_Glyph(slot, &outline) == 0) {
+			if (FreeType::Stroker_New(s_library, &stroker) == 0) {
+				FreeType::Stroker_Set(stroker, static_cast<FT_Fixed>(_borderSize * 64.0f), FT_STROKER_LINECAP_ROUND,
 				               FT_STROKER_LINEJOIN_ROUND, 0);
 
-				if (FT_Glyph_Stroke(&outline, stroker, 1) == 0 &&
-				        FT_Glyph_To_Bitmap(&outline, FT_RENDER_MODE_NORMAL, nullptr, 1) == 0) {
+				if (FreeType::Glyph_Stroke(&outline, stroker, 1) == 0 &&
+				        FreeType::Glyph_To_Bitmap(&outline, FT_RENDER_MODE_NORMAL, nullptr, 1) == 0) {
 					FT_BitmapGlyph bitmapGlyph = reinterpret_cast<FT_BitmapGlyph>(outline);
 
 					made._borderLeft = bitmapGlyph->left;
@@ -271,15 +268,15 @@ TFreetypeFont::Character *TFreetypeFont::glyph(unsigned int index) {
 					made._borderSprite = makeSprite(bitmapGlyph->bitmap);
 				}
 
-				FT_Stroker_Done(stroker);
+				FreeType::Stroker_Done(stroker);
 			}
 
-			FT_Done_Glyph(outline);
+			FreeType::Done_Glyph(outline);
 		}
 	}
 
 	if (_border)
-		FT_Render_Glyph(slot, FT_RENDER_MODE_NORMAL);
+		FreeType::Render_Glyph(slot, FT_RENDER_MODE_NORMAL);
 
 	made._advance = static_cast<int>(slot->metrics.horiAdvance >> 6);
 	made._bearingX = slot->bitmap_left;
@@ -318,7 +315,7 @@ TFreetypeFont::Character *TFreetypeFont::GetChar(unsigned int code) {
 		return &_tab;
 	}
 
-	return glyph(_shaping ? FT_Get_Char_Index(_face, code) : code);
+	return glyph(_shaping ? FreeType::Get_Char_Index(_face, code) : code);
 }
 
 // The width of the longest line; each character is its width and the letter spacing; a line break ends the line
@@ -358,7 +355,7 @@ void TFreetypeFont::CheckFillRate() {
 static float exactAdvance(FT_Face face, unsigned index) {
 	FT_Fixed advance = 0;
 
-	if (FT_Get_Advance(face, index, FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING, &advance) != 0)
+	if (FreeType::Get_Advance(face, index, FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING, &advance) != 0)
 		return 0.0f;
 
 	return static_cast<float>((advance + (1 << 9)) >> 10) / 64.0f;
@@ -408,10 +405,10 @@ void TFreetypeFont::layoutShaped(float x, float y, const Common::String &utf8, f
 				continue;
 			}
 
-			const unsigned glyphIndex = FT_Get_Char_Index(_face, code);
+			const unsigned glyphIndex = FreeType::Get_Char_Index(_face, code);
 			FT_Vector kerning;
 
-			if (previous != 0 && FT_Get_Kerning(_face, previous, glyphIndex, FT_KERNING_UNFITTED, &kerning) == 0)
+			if (previous != 0 && FreeType::Get_Kerning(_face, previous, glyphIndex, FT_KERNING_UNFITTED, &kerning) == 0)
 				penX += static_cast<float>(kerning.x) / 64.0f * scale;
 
 			bool shown = (firstLetter < 0 || index >= firstLetter) && (lastLetter < 0 || index <= lastLetter);
