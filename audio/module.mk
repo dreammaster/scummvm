@@ -94,6 +94,11 @@ MODULE_OBJS += \
 	softsynth/opl/nuked.o
 endif
 
+ifdef USE_OPUS
+MODULE_OBJS += \
+	decoders/opus.o
+endif
+
 ifdef USE_A52
 MODULE_OBJS += \
 	decoders/ac3.o
