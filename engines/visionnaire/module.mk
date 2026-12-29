@@ -163,6 +163,11 @@ MODULE_OBJS = \
 	vstables/visionaire_game.o \
 	vstables/visionaire_game_upgrade.o
 
+ifdef USE_OPENGL_SHADERS
+MODULE_OBJS += \
+	graphicslib/opengl_graphics.o
+endif
+
 ifdef USE_WEBP
 MODULE_OBJS += \
 	graphicslib/t_picture_webp.o

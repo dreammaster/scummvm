@@ -26,9 +26,13 @@
 #include "common/translation.h"
 #include "engines/util.h"
 #include "graphics/framelimiter.h"
+#ifdef USE_OPENGL_SHADERS
+#include "graphics/opengl/context.h"
+#endif
 
 #include "visionnaire/console.h"
 #include "visionnaire/detection.h"
+#include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/visionnaire.h"
@@ -78,6 +82,17 @@ void VisionnaireEngine::initScreen(int width, int height) {
 	delete _screen;
 	_screen = nullptr;
 
+#ifdef USE_OPENGL_SHADERS
+	if (_openGL) {
+		initGraphics3d(width, height);
+
+		if (OpenGLContext.framebufferObjectSupported)
+			return;
+
+		_openGL = false;
+	}
+#endif
+
 	initGraphics(width, height, &format);
 	_screen = new Graphics::Screen();
 }
@@ -100,11 +115,12 @@ void VisionnaireEngine::drawPicture() {
 	const int width = _picture->GetMemWidth();
 	const int height = _picture->GetMemHeight();
 
-	initScreen(MAX(width, 640), MAX(height, 480));
-	_screen->clear(_screen->format.RGBToColor(kBackground, kBackground, kBackground));
+	Graphics::ManagedSurface surface(MAX(width, 640), MAX(height, 480), Graphics::PixelFormat::createFormatRGBA32());
 
-	const int left = (_screen->w - width) / 2;
-	const int top = (_screen->h - height) / 2;
+	surface.clear(surface.format.RGBToColor(kBackground, kBackground, kBackground));
+
+	const int left = (surface.w - width) / 2;
+	const int top = (surface.h - height) / 2;
 
 	// The colours are already multiplied by the alpha
 	for (int y = 0; y < height; y++) {
@@ -117,11 +133,11 @@ void VisionnaireEngine::drawPicture() {
 
 			const int back = kBackground * (255 - a) / 255;
 
-			_screen->setPixel(left + x, top + y, _screen->format.RGBToColor(r + back, g + back, b + back));
+			surface.setPixel(left + x, top + y, surface.format.RGBToColor(r + back, g + back, b + back));
 		}
 	}
 
-	_screen->update();
+	graphics->ShowSurface(surface);
 }
 
 bool VisionnaireEngine::handleEvents() {
@@ -168,6 +184,11 @@ Common::Error VisionnaireEngine::saveGameState(int slot, const Common::String &d
 }
 
 Common::Error VisionnaireEngine::run() {
+#ifdef USE_OPENGL_SHADERS
+	// (renderer=software in the settings keeps the software renderer)
+	_openGL = g_system->hasFeature(OSystem::kFeatureShadersForGame) &&
+		ConfMan.get("renderer") != "software";
+#endif
 	initScreen(640, 480);
 	syncSoundSettings();
 

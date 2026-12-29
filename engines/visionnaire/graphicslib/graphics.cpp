@@ -51,6 +51,55 @@ TGraphicsInterface::~TGraphicsInterface() {
 	delete _snapshot;
 }
 
+void TGraphicsInterface::ShowSurface(const Graphics::ManagedSurface &surface) {
+	g_engine->showFrame(surface);
+}
+
+bool TGraphicsInterface::GetTransform(FloatRect &dest, float offsetX, float offsetY, float rotation,
+                                      const wxPoint &rotationCenter, float scaleX, float scaleY, int matrixId, float (&m)[9]) {
+	const float centerX = rotationCenter.x < 0 ? dest.x + dest.width / 2.0f : static_cast<float>(rotationCenter.x) + offsetX;
+	const float centerY = rotationCenter.y < 0 ? dest.y + dest.height / 2.0f : static_cast<float>(rotationCenter.y) + offsetY;
+
+	if (scaleX == 0.0f)
+		scaleX = 1.0f;
+	if (scaleY == 0.0f)
+		scaleY = 1.0f;
+
+	if (scaleX != 1.0f) {
+		dest.x = centerX + (dest.x - centerX) * scaleX;
+		dest.width *= scaleX;
+	}
+	if (scaleY != 1.0f) {
+		dest.y = centerY + (dest.y - centerY) * scaleY;
+		dest.height *= scaleY;
+	}
+
+	const float cosine = cosf(rotation);
+	const float sine = sinf(rotation);
+	const float turned[9] = {
+		dest.width * cosine, -dest.height * sine, centerX + (dest.x - centerX) * cosine - (dest.y - centerY) * sine,
+		dest.width * sine, dest.height * cosine, centerY + (dest.x - centerX) * sine + (dest.y - centerY) * cosine,
+		0.0f, 0.0f, 1.0f
+	};
+
+	memcpy(m, turned, sizeof(turned));
+
+	if (!matricesActive || matrixId == 0 || matrix1.size() != 9)
+		return rotation == 0.0f;
+
+	// (the scripts have the columns of the matrix one after the other)
+	float product[9];
+
+	for (int row = 0; row < 3; row++) {
+		for (int column = 0; column < 3; column++)
+			product[row * 3 + column] = matrix1[row] * m[column] + matrix1[row + 3] * m[column + 3] + matrix1[row + 6] * m[column + 6];
+	}
+
+	memcpy(m, product, sizeof(product));
+	dest = FloatRect(m[2], m[5], m[0], m[4]);
+	return m[1] == 0.0f && m[3] == 0.0f && m[6] == 0.0f && m[7] == 0.0f && m[8] == 1.0f;
+}
+
 void TGraphicsInterface::MultiplyByMatrix1() {
 	if (!matricesActive || matrix1.size() != 9)
 		return;

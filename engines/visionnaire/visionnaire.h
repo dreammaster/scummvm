@@ -57,6 +57,7 @@ protected:
 	void initializePath(const Common::FSNode &gamePath) override;
 public:
 	Graphics::Screen *_screen = nullptr;
+	bool _openGL = false;
 public:
 	VisionnaireEngine(OSystem *syst, const VisionnaireGameDescription *gameDesc);
 	~VisionnaireEngine() override;
@@ -93,6 +94,10 @@ public:
 	 * Shows a frame that the graphics have drawn
 	 */
 	void showFrame(const Graphics::ManagedSurface &frame);
+	/** The screen is an OpenGL one: nothing can be copied to it as pixels. */
+	bool isOpenGL() const {
+		return _openGL;
+	}
 
 	/**
 	 * Shows a picture in place of the game until a key is pressed (for the debugger); it is deleted afterwards

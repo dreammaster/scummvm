@@ -30,6 +30,10 @@
 #include "visionnaire/graphicslib/vector3d.h"
 #include "visionnaire/stubs/wx_stub.h"
 
+namespace Graphics {
+class ManagedSurface;
+}
+
 namespace Visionnaire {
 
 class TPictureIO;
@@ -174,6 +178,18 @@ public:
 	void RemoveTransparentEdges(int &left, int &top, int &width, int &height, const char *rgba);
 	/** The memory a sprite handle takes (the handle's own number). */
 	int GetSpriteMemSize(TSpriteHandle *handle) const;
+
+	/** Shows a picture of its own in place of the game's (the debugger's pictures). */
+	virtual void ShowSurface(const Graphics::ManagedSurface &surface);
+
+protected:
+	/**
+	 * Places a picture: scaled about the centre, turned, then moved through the matrix of the scripts. `dest` and
+	 * `offset` are of the screen, `m` moves the corners of the square from 0, 0 to 1, 1 to those of the picture.
+	 * True when it stays upright: `dest` is then its rectangle.
+	 */
+	static bool GetTransform(FloatRect &dest, float offsetX, float offsetY, float rotation, const wxPoint &rotationCenter,
+	                         float scaleX, float scaleY, int matrixId, float (&m)[9]);
 
 private:
 	int _width = 0;

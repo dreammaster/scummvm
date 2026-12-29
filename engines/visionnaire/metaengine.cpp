@@ -107,6 +107,27 @@ void VisionnaireMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
 	        static_cast<TGameControl *>(g_pGameControl)->GetScene()->GetRef().GetBool(kSceneIsMenu))
 		snapshot = graphics->GetSnapshotForSavegame();
 
+	// (else the frame that was shown last: an OpenGL screen cannot be read by the usual way)
+	Std::vector<unsigned char> rgb;
+	int frameWidth = 0;
+	int frameHeight = 0;
+
+	if (!snapshot && graphics && graphics->ReadScreen(rgb, frameWidth, frameHeight)) {
+		const int width = 160;
+		const int height = width * frameHeight / frameWidth;
+
+		thumb.create(width, height, Graphics::PixelFormat::createFormatRGBA32());
+
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				const byte *pixel = &rgb[static_cast<size_t>(y * frameHeight / height * frameWidth + x * frameWidth / width) * 3];
+
+				thumb.setPixel(x, y, thumb.format.RGBToColor(pixel[0], pixel[1], pixel[2]));
+			}
+		}
+		return;
+	}
+
 	if (!snapshot || snapshot->GetMemWidth() <= 0 || snapshot->GetMemHeight() <= 0) {
 		MetaEngine::getSavegameThumbnail(thumb);
 		return;
