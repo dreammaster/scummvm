@@ -52,8 +52,10 @@ MODULE_OBJS = \
 	graphicslib/t_picture_png.o \
 	graphicslib/t_sprite_handle.o \
 	graphicslib/vector3d.o \
+	mmedialib/t_movie.o \
 	p2t/p2t.o \
 	soundengine/t_sound_streams.o \
+	stubs/sdl_stub.o \
 	stubs/wx_file_config.o \
 	stubs/wx_stub.o \
 	thirdparty/lua51.o \
@@ -130,6 +132,7 @@ MODULE_OBJS = \
 	vsplayer/handlers/th_object.o \
 	vsplayer/handlers/th_scene.o \
 	vsplayer/handlers/th_text.o \
+	vsplayer/main/app_functions.o \
 	vsplayer/main/app_globals.o \
 	vsplayer/managed/t_managed_object.o \
 	vsplayer/managed/tm_button.o \

@@ -46,8 +46,6 @@ namespace Visionnaire {
 // A TVisionaire of the game type group (file version 0xCD in engine 5.3: 0xC0 in 5.0.x), the XML names, and the
 // 44 tables of the game schema, registered with the same order, ids and names as the original.
 TVisionaireGame::TVisionaireGame() : TVisionaire(TTGame::GetTypeGroup(), currentProjectVersion()) {
-	static bool initTypeGroups = false;
-
 	InitXMLNames();
 	// (engine 5.3: 44 tables, Night of the Rabbit: 42, Deponia 1: 39; the savegames of an engine hold its tables)
 	CreateTables(g_engineVersion >= EngineVersion::k53 ? 0x2C : (g_engineVersion >= EngineVersion::k503 ? 0x2A : 0x27));
@@ -104,10 +102,9 @@ TVisionaireGame::TVisionaireGame() : TVisionaire(TTGame::GetTypeGroup(), current
 
 	CompleteTables();
 
-	if (!initTypeGroups) {
+	// The record types depend on the version of the engine; TVisionaire::CleanUp() makes them be built again
+	if (!g_lookupTable.pEntries)
 		InitWithVersion(currentProjectVersion());
-		initTypeGroups = true;
-	}
 
 	NewGame();
 }
@@ -180,11 +177,8 @@ bool TVisionaireGame::NewGame() {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/vstables/visionaireGame.cpp";
 
 void TVisionaireGame::InitXMLNames() {
-	static bool init = false;
-
-	if (init)
+	if (!TXMLNames::IsEmpty())
 		return;
-	init = true;
 
 	TXMLNames::InitXMLNamesIntern();
 

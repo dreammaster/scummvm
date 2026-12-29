@@ -22,16 +22,18 @@
 #ifndef VISIONNAIRE_VSPLAYER_MAIN_APP_FUNCTIONS_H
 #define VISIONNAIRE_VSPLAYER_MAIN_APP_FUNCTIONS_H
 
-#include "visionnaire/stubs/wx_stub.h"
+#include "common/events.h"
 
 namespace Visionnaire {
 
-void CleanUp(bool forceExit);
-bool Init(const wxString &appName, wxSize &surfaceSize, wxSize &renderSize);
-void TerminateApplication();
-bool CreateWindowGL(const wxSize &windowSize, wxSize &renderSize, long brightness);
-void ShowMessageBox(const wxString &title, const wxString &message);
-void ShowFrame(void *userData);
+/** Loads the game in the archive and starts it; false when it cannot be read. */
+bool Init(const char *archive);
+/** Ends the game, and sets everything back so that another one can start. */
+void CleanUp();
+/** Gives an event to the game. */
+void HandleEvent(const Common::Event &event);
+/** One turn of the main loop; a movie that plays is stepped. */
+void ShowFrame();
 
 } // End of namespace Visionnaire
 

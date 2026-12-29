@@ -237,8 +237,8 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 			bool handled = false;
 
 			if (hook != actionPartHook.end()) {
-				static TArgument parameter;
-				static TArgument returnValue;
+				TArgument parameter;
+				TArgument returnValue;
 
 				parameter.Set(part);
 				returnValue.SetType(TArgType::kBool);
@@ -353,7 +353,7 @@ size_t TGAction::skipToNextExecutable(const TVList &parts, size_t position, bool
 // Every running action is executed once (not while a video is playing); an action that is added meanwhile is
 // executed too.
 void TGAction::ContinueRunningActions(bool skip) {
-	static t_SkipCutsceneInfo skipInfo;
+	t_SkipCutsceneInfo skipInfo;
 
 	s_deletedActions = false;
 

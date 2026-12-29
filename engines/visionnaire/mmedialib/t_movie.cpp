@@ -19,28 +19,22 @@
  *
  */
 
-#include "visionnaire/mmedialib/t_movie.h"
-
-#include <algorithm>
+#include "common/algorithm.h"
+#include "common/util.h"
 
 #include "visionnaire/baselib/t_composed_file_manager.h"
 #include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/mmedialib/t_movie.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
-#include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 
 namespace Visionnaire {
 
-// The key of the scrambled headers of the movies.
-static const wchar_t *const kMovieKey = L"VIS4MOVPWS";
+Std::vector<TMovie *> TMovie::s_openMovies;
 
-std::vector<TMovie *> TMovie::s_openMovies;
-
-TMoviePlayer *(*g_createMoviePlayer)() = CreateMatroskaMoviePlayer;
-
-// Without a player (a platform that sets `g_createMoviePlayer` to null) the movies cannot be shown; the movie ends at once.
+// TODO: the player of the movies. Without one they end at once.
 TMoviePlayer *CreateMoviePlayer() {
-	return g_createMoviePlayer ? g_createMoviePlayer() : nullptr;
+	return nullptr;
 }
 
 TMovie::TMovie() {
@@ -66,75 +60,32 @@ bool TMovie::Initialize(bool preview) {
 	return true;
 }
 
-bool TMovie::PlayCutScene(const wxFileName &file, const TMovieSettings &settings, bool encrypted, bool showBlackScreenAfter) {
+// TODO: the headers of the movies in containers are encrypted (`encrypted`), and are to be decrypted in memory
+bool TMovie::PlayCutScene(const wxFileName &file, const TMovieSettings &settings, bool /*encrypted*/, bool showBlackScreenAfter) {
 	if (!_player)
 		return false;
 
-	_deleteFile = false;
-	_scrambleAgain = false;
 	_blackScreenAfter = showBlackScreenAfter;
 
 	TMovieSettings movieSettings = settings;
 
 	if (settings.soundManager)
-		movieSettings.volume = std::min(settings.soundManager->GetMovieVolume(), settings.soundManager->GetGlobalVolume());
+		movieSettings.volume = MIN(settings.soundManager->GetMovieVolume(), settings.soundManager->GetGlobalVolume());
 
 	wxFileName normalized = file;
+	wxFileName container;
 
 	normalized.NormalizePath();
-
-	bool decrypted = false;
-
-	// WORKAROUND: the movies of the 2009 release use another key and are unscrambled in memory;
-	// DecryptComposedFile() would damage the file.
-	const bool scrambledInFile = (g_engineVersion != EngineVersion::k2009);
-
-	if (encrypted && scrambledInFile) {
-		// the header of a movie in a container is scrambled: unscramble it for the time of the movie
-		wxFileName unscrambled;
-
-		if (TComposedFileManager::DecryptComposedFile(normalized, unscrambled, wxString(kMovieKey))) {
-			_path = unscrambled.GetFullPath();
-			_scrambleAgain = true;
-			decrypted = true;
-		}
-	}
-
-	if (!decrypted) {
-		wxFileName container;
-
-		if (TComposedFileManager::GetComposedMovieFileName(normalized, container))
-			_path = container.GetFullPath();
-		else
-			_path = normalized.GetFullPath();
-	}
-
-	bool opened = _player->Open(_path, movieSettings);
-
-	if (!opened && scrambledInFile) {
-		// maybe the header of the movie is scrambled after all: unscrambled (for good) and tried again
-		wxFileName unscrambled;
-
-		if (TComposedFileManager::DecryptComposedFile(file, unscrambled, wxString(kMovieKey))) {
-			_path = unscrambled.GetFullPath();
-			opened = _player->Open(_path, movieSettings);
-
-			if (!opened) {
-				// it was not that: scrambled again
-				TComposedFileManager::DecryptComposedFile(file, unscrambled, wxString(kMovieKey));
-			}
-		}
-	}
-
+	_path = TComposedFileManager::GetComposedMovieFileName(normalized, container) ? container.GetFullPath() : normalized.GetFullPath();
 	_file = file;
-	return opened;
+	return _player->Open(_path, movieSettings);
 }
 
 bool TMovie::OneFrame() {
 	if (!_player)
 		return false;
 
-	if (_player->Frame(_eventFunction))
+	if (_player->Frame(_eventFunction.get()))
 		return true;
 
 	Finish();
@@ -142,16 +93,10 @@ bool TMovie::OneFrame() {
 }
 
 void TMovie::Finish() {
-	auto it = std::find(s_openMovies.begin(), s_openMovies.end(), this);
+	auto it = Common::find(s_openMovies.begin(), s_openMovies.end(), this);
 
 	if (it != s_openMovies.end())
 		s_openMovies.erase(it);
-
-	if (_deleteFile)
-		wxRemoveFile(_path);
-
-	if (_scrambleAgain)
-		TComposedFileManager::EncryptComposedFile(_file, wxString(kMovieKey));
 
 	if (_player) {
 		_player->Close();

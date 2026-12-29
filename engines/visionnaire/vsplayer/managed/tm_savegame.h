@@ -82,6 +82,10 @@ public:
 	// there are none.
 	static bool GetExistingSaveGames(Std::vector<int> &outSlots);
 
+	static void ClearSaveGamePath() {
+		s_strSaveGamePath = wxString();
+	}
+
 private:
 	static wxString s_strSaveGamePath;
 

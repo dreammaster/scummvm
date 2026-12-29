@@ -100,6 +100,10 @@ void StoreNamesOfInternalGlobalVars() {
 	lua_settop(L, -2);
 }
 
+void ClearNamesOfInternalGlobalVars() {
+	s_internalGlobalVars.clear();
+}
+
 bool IsInternalGlobalVar(const wxString &name) {
 	return s_internalGlobalVars.contains(name.ToU32String());
 }

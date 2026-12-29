@@ -292,6 +292,14 @@ void TGAction::ClearActions() {
 	s_runningActions.clear();
 }
 
+void TGAction::CleanUp() {
+	ClearActions();
+	s_deletedActions = false;
+	s_saveAction.Clear();
+	actionPartHook.clear();
+	ActionPartToLuaRef.clear();
+}
+
 void TGAction::FinishAllActions() {
 	for (TGAction *action : s_runningActions)
 		action->_finished = true;

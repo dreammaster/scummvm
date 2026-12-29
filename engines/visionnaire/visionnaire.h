@@ -28,7 +28,6 @@
 #include "common/fs.h"
 #include "common/hash-str.h"
 #include "common/random.h"
-#include "common/serializer.h"
 #include "common/util.h"
 #include "engines/engine.h"
 #include "engines/savestate.h"
@@ -49,6 +48,8 @@ private:
 	Console *_console = nullptr;
 
 	void drawPicture();
+	/** Gives the events to the game; false when it ends. */
+	bool handleEvents();
 protected:
 	// Engine APIs
 	Common::Error run() override;
@@ -93,7 +94,7 @@ public:
 	void showFrame(const Graphics::ManagedSurface &frame);
 
 	/**
-	 * Shows a picture on its own screen from the next frame on (for the debugger), and deletes it afterwards
+	 * Shows a picture in place of the game until a key is pressed (for the debugger); it is deleted afterwards
 	 */
 	void showPicture(TPictureMEM *picture);
 
@@ -105,32 +106,8 @@ public:
 	}
 
 	bool hasFeature(EngineFeature f) const override {
-		return
-		    (f == kSupportsLoadingDuringRuntime) ||
-		    (f == kSupportsSavingDuringRuntime) ||
-		    (f == kSupportsReturnToLauncher);
-	};
-
-	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override {
-		return true;
-	}
-	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override {
-		return true;
-	}
-
-	/**
-	 * Uses a serializer to allow implementing savegame
-	 * loading and saving using a single method
-	 */
-	Common::Error syncGame(Common::Serializer &s);
-
-	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override {
-		Common::Serializer s(nullptr, stream);
-		return syncGame(s);
-	}
-	Common::Error loadGameStream(Common::SeekableReadStream *stream) override {
-		Common::Serializer s(stream, nullptr);
-		return syncGame(s);
+		// TODO: savegames
+		return f == kSupportsReturnToLauncher;
 	}
 };
 

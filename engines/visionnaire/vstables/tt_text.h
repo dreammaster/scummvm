@@ -49,6 +49,10 @@ public:
 	static int GetLanguageId() {
 		return s_languageId;
 	}
+	/** No language is set, as at the start. */
+	static void ResetLanguage() {
+		s_languageId = s_speechLanguageId = -1;
+	}
 	static void SetSpeechLanguage(const TVisObjRef &language);
 	static int GetSpeechLanguageId() {
 		return s_speechLanguageId;

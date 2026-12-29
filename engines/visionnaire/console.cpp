@@ -37,20 +37,17 @@
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/datastruct/v_list.h"
 #include "visionnaire/graphicslib/graphics.h"
-#include "visionnaire/graphicslib/graphics_backend.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
-#include "visionnaire/v501/t_sound_ffmpeg.h"
-#include "visionnaire/v503/t_sound_ffmpeg.h"
 #include "visionnaire/visionnaire.h"
 #include "visionnaire/vscommon/c_animation.h"
 #include "visionnaire/vscommon/c_font.h"
 #include "visionnaire/vscommon/font_manager.h"
 #include "visionnaire/vscommon/obj_access.h"
-#include "visionnaire/vscommon/scripting/command.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
+#include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 #include "visionnaire/vstables/e_command.h"
 #include "visionnaire/vstables/field_ids.h"
@@ -88,23 +85,12 @@ Console::Console() : GUI::Debugger() {
 }
 
 Console::~Console() {
-	close();
+	clearFrame();
 }
 
-void Console::close() {
-	clearFrame();
-	delete _fonts;
-	_fonts = nullptr;
-	delete _sounds;
-	_sounds = nullptr;
-	_soundFiles.clear();
-
-	if (_luaOpened)
-		CloseCommands();
-	_luaOpened = false;
-
-	delete _project;
-	_project = nullptr;
+/** The project of the game that runs. */
+static TVisionaireGame *project() {
+	return static_cast<TGameControl *>(g_pGameControl)->GetVisionaire();
 }
 
 static const char *getExtension(const byte *data, uint32 size) {
@@ -151,8 +137,8 @@ bool Console::openEntry(TFile &file, TComposedFile &archive, int index, const wx
 	Std::vector<TCharHolder> volumes;
 
 	// Only the project knows the files of the volumes
-	if (archive.IsVis5() && loadProject())
-		_project->GetGame().GetStrings(kGameContainers, volumes);
+	if (archive.IsVis5())
+		project()->GetGame().GetStrings(kGameContainers, volumes);
 	if (volumes.empty())
 		return archive.Open(file, wxFileName(name), index);
 
@@ -389,117 +375,9 @@ bool Console::Cmd_picture(int argc, const char **argv) {
 	return false;
 }
 
-bool Console::loadProject() {
-	if (_project)
-		return true;
-
-	const char *archive = g_engine->getMainArchive();
-	const wxString password(g_engine->getArchivePassword());
-
-	if (!TComposedFileManager::InitMainContainer(wxFileName(wxString(archive)), password)) {
-		debugPrintf("'%s' could not be read as an archive\n", archive);
-		return false;
-	}
-
-	// The project is the last file of a VIS3 archive, a VIS5 one finds it by name
-	const TComposedFile *container = TComposedFileManager::GetMainContainer();
-	Common::String name = "game.veb";
-
-	if (!container->IsVis5())
-		name = Common::String::format("%s#v#-01#%05d#", archive, MAX<int>(container->GetNumberOfEntries() - 1, 0));
-
-	const wxFileName path((wxString(name)));
-	int version = 0;
-
-	TVisionaire::SetVisPlayerMode(true);
-	_project = new TVisionaireGame();
-
-	// As in the game, the loading screens are read first, then the rest
-	if (_project->Load(path, password, eSaveGame::kValue0, TLoadingTypeEnum::kValue0, &version, nullptr, nullptr)) {
-		g_projectVersion = version;
-		if (_project->LoadDataGame(path, password, TLoadingTypeEnum::kValue1, false, nullptr, nullptr)) {
-			openArchives(password);
-			return true;
-		}
-	}
-
-	debugPrintf("The project could not be read\n");
-	delete _project;
-	_project = nullptr;
-	return false;
-}
-
-void Console::openArchives(const wxString &password) {
-	const wxFileName mainArchive((wxString(g_engine->getMainArchive())));
-	const TVisObjRef game = _project->GetGame();
-	Std::vector<TCharHolder> names;
-
-	game.GetStrings(kGameContainers, names);
-
-	if (!names.empty()) {
-		TComposedFileManager::Init(mainArchive, password, names);
+void Console::findSounds() {
+	if (!_soundFiles.empty())
 		return;
-	}
-
-	TComposedFileManager::Init(mainArchive, password,
-		game.GetInt(kGameGameComposedFiles), wxFileName(game.GetPath(kGameGameComposedFile)),
-		game.GetInt(kGameSceneComposedFiles), wxFileName(game.GetPath(kGameSceneComposedFile)),
-		game.GetInt(kGameCharacterComposedFiles), wxFileName(game.GetPath(kGameCharacterComposedFile)),
-		game.GetInt(kGameInterfaceComposedFiles), wxFileName(game.GetPath(kGameInterfaceComposedFile)),
-		game.GetInt(kGameMovieComposedFiles), wxFileName(game.GetPath(kGameMovieComposedFile)));
-}
-
-bool Console::openLua() {
-	if (!loadProject())
-		return false;
-
-	if (!_luaOpened) {
-		const TStandardPaths paths;
-
-		InitCommands(_project, wxString(paths.GetConfigDir()), paths.GetResourcesDir(true), wxString());
-		_luaOpened = true;
-	}
-
-	return true;
-}
-
-bool Console::openGraphics() {
-	if (!loadProject())
-		return false;
-
-	if (!_fonts) {
-		const TVisionaireObject *game = _project->GetMainObject();
-		const wxPoint *size = game->GetPoint(kGameWindowResolution);
-		TGraphicsStartup startup;
-		TVList fonts;
-
-		startup.gameResolution = startup.windowSize = wxSize(size->x, size->y);
-		startup.nearestNeighbor = game->GetBool(kGameNearestNeighborInterpolation);
-		if (!CreateGraphicsBackend(startup)) {
-			debugPrintf("The graphics could not be started\n");
-			return false;
-		}
-
-		_control.InitControl(size->x, size->y);
-		_control.SetCurrent();
-		_fonts = new TFontManager();
-		_project->GetList(kFontTable, fonts, true);
-		_fonts->Initialize(fonts);
-	}
-
-	return true;
-}
-
-bool Console::openSounds() {
-	if (!loadProject())
-		return false;
-	if (_sounds)
-		return true;
-
-	if (g_engineVersion >= EngineVersion::k503)
-		_sounds = new V503::TSoundFFMPEG();
-	else
-		_sounds = new V501::TSoundFFMPEG();
 
 	Common::HashMap<Common::String, bool, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> known;
 	const auto add = [&](const wxString &path) {
@@ -516,7 +394,7 @@ bool Console::openSounds() {
 	for (int i = 0; i < kTableCount; i++) {
 		TTable *table = nullptr;
 
-		if (!_project->GetTable(i, &table) || !table)
+		if (!project()->GetTable(i, &table) || !table)
 			continue;
 
 		for (const TVisionaireObject *object : table->GetObjects()) {
@@ -538,13 +416,6 @@ bool Console::openSounds() {
 			}
 		}
 	}
-
-	return true;
-}
-
-void Console::updateSounds() {
-	if (_sounds)
-		_sounds->Update();
 }
 
 void Console::clearFrame() {
@@ -554,12 +425,16 @@ void Console::clearFrame() {
 }
 
 bool Console::drawFrame() {
-	if (_shownFont == -1 && !_animation)
+	if (!isShowing())
 		return false;
 
 	const int width = graphics->GetWidth();
 	const int height = graphics->GetHeight();
+	TPaintControl *const current = TPictureIO::s_pPaintControl;
+	TPaintControl control;
 
+	control.InitControl(width, height);
+	control.SetCurrent();
 	graphics->DrawBox(wxRect(0, 0, width, height), kGrey, 1.0f);
 
 	if (_animation) {
@@ -576,22 +451,25 @@ bool Console::drawFrame() {
 			sprite->SetPosition(position, -1.0f);
 		}
 	} else {
-		_fonts->SetCurrentFont(TVisObjRef(findObject(kFontTable, _shownFont)));
+		TFontManager *fonts = g_pGameControl->GetFontManager();
+
+		fonts->SetCurrentFont(TVisObjRef(findObject(kFontTable, _shownFont)));
 
 		Std::list<wxString> lines;
 		Std::vector<int> widths;
 
-		_fonts->PerformAutoLineBreak(_shownText, lines);
+		fonts->PerformAutoLineBreak(_shownText, lines);
 		for (const wxString &line : lines) {
 			wxPoint size;
 
-			_fonts->GetTextDimension(line, size);
+			fonts->GetTextDimension(line, size);
 			widths.push_back(size.x);
 		}
 
-		_fonts->PrintTextLines(lines, widths, TextAlignmentEnum::kCenter, wxPoint(width / 2, height / 3), 1.0f, false, nullptr);
+		fonts->PrintTextLines(lines, widths, TextAlignmentEnum::kCenter, wxPoint(width / 2, height / 3), 1.0f, false, nullptr);
 	}
 
+	TPictureIO::s_pPaintControl = current;
 	graphics->Swap();
 	return true;
 }
@@ -601,9 +479,9 @@ TTable *Console::findTable(const char *text) {
 	TTable *table = nullptr;
 
 	if (!Common::isDigit(text[0]))
-		number = _project->GetTableIdentifierByPluralName(wxString(text), false);
+		number = project()->GetTableIdentifierByPluralName(wxString(text), false);
 
-	if (number < 0 || number >= kTableCount || !_project->GetTable(number, &table) || !table) {
+	if (number < 0 || number >= kTableCount || !project()->GetTable(number, &table) || !table) {
 		debugPrintf("There is no table '%s'\n", text);
 		return nullptr;
 	}
@@ -615,7 +493,7 @@ TVisionaireObject *Console::findObject(int number, int id) {
 	TTable *table = nullptr;
 	TVisionaireObject *object = nullptr;
 
-	if (_project->GetTable(number, &table) && table)
+	if (project()->GetTable(number, &table) && table)
 		object = table->GetObject(TId(id, number));
 
 	if (!object)
@@ -625,17 +503,14 @@ TVisionaireObject *Console::findObject(int number, int id) {
 }
 
 bool Console::Cmd_project(int argc, const char **argv) {
-	if (!loadProject())
-		return true;
-
-	debugPrintf("Version %d, revision %d\n", g_projectVersion, _project->GetRevision());
+	debugPrintf("Version %d, revision %d\n", g_projectVersion, project()->GetRevision());
 	debugPrintf("Table  Objects  Name\n");
 
 	for (int i = 0; i < kTableCount; i++) {
 		TTable *table = nullptr;
 
-		if (_project->GetTable(i, &table) && table && table->GetCount() > 0)
-			debugPrintf("%5d  %7d  %s\n", i, (int)table->GetCount(), _project->GetTableNamePlural(i, false).mb_str().c_str());
+		if (project()->GetTable(i, &table) && table && table->GetCount() > 0)
+			debugPrintf("%5d  %7d  %s\n", i, (int)table->GetCount(), project()->GetTableNamePlural(i, false).mb_str().c_str());
 	}
 
 	return true;
@@ -647,9 +522,6 @@ bool Console::Cmd_objects(int argc, const char **argv) {
 		debugPrintf("The table is a number or a name of the list that 'project' gives\n");
 		return true;
 	}
-
-	if (!loadProject())
-		return true;
 
 	const TTable *table = findTable(argv[1]);
 
@@ -666,9 +538,6 @@ bool Console::Cmd_object(int argc, const char **argv) {
 		debugPrintf("Usage: %s <table> <id>\n", argv[0]);
 		return true;
 	}
-
-	if (!loadProject())
-		return true;
 
 	TTable *table = findTable(argv[1]);
 
@@ -690,17 +559,14 @@ bool Console::Cmd_object(int argc, const char **argv) {
 
 		if (value)
 			debugPrintf("%s: %s\n", TXMLNames::GetString(type->GetDescription()).mb_str().c_str(),
-				TData::ToString(type->GetType(), value, _project).mb_str().c_str());
+				TData::ToString(type->GetType(), value, project()).mb_str().c_str());
 	}
 
 	return true;
 }
 
 bool Console::Cmd_fonts(int argc, const char **argv) {
-	if (!openGraphics())
-		return true;
-
-	for (const TCFont *font : _fonts->GetFonts()) {
+	for (const TCFont *font : g_pGameControl->GetFontManager()->GetFonts()) {
 		const TVisObjRef &object = font->GetFontObject();
 		const bool isLink = !object.GetLink(kFontFont).IsEmpty();
 
@@ -717,9 +583,6 @@ bool Console::Cmd_text(int argc, const char **argv) {
 		debugPrintf("Usage: %s <font id> <text>\n", argv[0]);
 		return true;
 	}
-
-	if (!openGraphics())
-		return true;
 
 	const int id = atoi(argv[1]);
 	Common::String text;
@@ -742,9 +605,6 @@ bool Console::Cmd_animation(int argc, const char **argv) {
 		return true;
 	}
 
-	if (!openGraphics())
-		return true;
-
 	TVisionaireObject *object = findObject(kAnimationTable, atoi(argv[1]));
 
 	if (!object)
@@ -753,7 +613,7 @@ bool Console::Cmd_animation(int argc, const char **argv) {
 	const TVisObjRef data(object);
 
 	clearFrame();
-	_animation = new TCAnimation(_project->CreateActiveObject(kAnimationStateTable, data), data);
+	_animation = new TCAnimation(project()->CreateActiveObject(kAnimationStateTable, data), data);
 	_animation->Start(false, 100.0f);
 
 	// The animations of characters are drawn around the point where the character stands
@@ -771,8 +631,7 @@ bool Console::Cmd_sounds(int argc, const char **argv) {
 		return true;
 	}
 
-	if (!openSounds())
-		return true;
+	findSounds();
 
 	Common::String wanted(argc == 2 ? argv[1] : "");
 
@@ -795,20 +654,21 @@ bool Console::Cmd_sound(int argc, const char **argv) {
 		return true;
 	}
 
-	if (!openSounds())
-		return true;
+	TSoundManager *const sounds = g_pGameControl->GetSoundManager();
+
+	findSounds();
 
 	if (argc == 1) {
 		Std::list<wxString> lines;
 
-		_sounds->PrintSounds(lines);
+		sounds->PrintSounds(lines);
 		for (const wxString &line : lines)
 			debugPrintf("%s\n", line.mb_str().c_str());
 		return true;
 	}
 
 	if (!Common::isDigit(argv[1][0])) {
-		_sounds->CleanUp();
+		sounds->CleanUp();
 		return true;
 	}
 
@@ -824,27 +684,24 @@ bool Console::Cmd_sound(int argc, const char **argv) {
 
 	// The later engines have the volume in decibels
 	if (g_engineVersion >= EngineVersion::k503)
-		id = _sounds->Play(file, TVisObjRef(), 0, 0, false, TSoundTypeEnum::kSound, 0, 0);
+		id = sounds->Play(file, TVisObjRef(), 0, 0, false, TSoundTypeEnum::kSound, 0, 0);
 	else
-		id = _sounds->Play(file, 100, 0, false, TSoundTypeEnum::kSound, false, 0);
+		id = sounds->Play(file, 100, 0, false, TSoundTypeEnum::kSound, false, 0);
 
 	if (id == -1) {
 		debugPrintf("The sound could not be played\n");
 		return true;
 	}
 
-	debugPrintf("Sound %d, %d milliseconds\n", id, _sounds->GetDuration(id));
+	debugPrintf("Sound %d, %d milliseconds\n", id, sounds->GetDuration(id));
 	return false;
 }
 
 bool Console::Cmd_scripts(int argc, const char **argv) {
-	if (!openLua())
-		return true;
-
 	TTable *table = nullptr;
 	int count = 0, errors = 0;
 
-	if (_project->GetTable(kScriptTable, &table) && table) {
+	if (project()->GetTable(kScriptTable, &table) && table) {
 		for (TVisionaireObject *object : table->GetObjects()) {
 			count++;
 			if (!checkScript(*object, kScriptScript))
@@ -852,7 +709,7 @@ bool Console::Cmd_scripts(int argc, const char **argv) {
 		}
 	}
 
-	if (_project->GetTable(kActionPartTable, &table) && table) {
+	if (project()->GetTable(kActionPartTable, &table) && table) {
 		for (TVisionaireObject *object : table->GetObjects()) {
 			const int command = object->GetInt(kActionPartCommand);
 
@@ -889,9 +746,6 @@ bool Console::Cmd_lua(int argc, const char **argv) {
 		debugPrintf("For example: %s return #Scenes, game.name\n", argv[0]);
 		return true;
 	}
-
-	if (!openLua())
-		return true;
 
 	Common::String code;
 

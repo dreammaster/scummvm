@@ -83,13 +83,8 @@ public:
 	virtual bool Draw(float x, float y, float width, float height) = 0;
 };
 
-/** Makes the player of the movies of the platform; null when there is none (the ScummVM engine provides it, here it is
- *  whatever `g_createMoviePlayer` makes, which is nothing to begin with). */
+/** Makes the player of the movies; null when there is none. */
 TMoviePlayer *CreateMoviePlayer();
-extern TMoviePlayer *(*g_createMoviePlayer)();
-
-/** The player of the movies of the game (t_movie_player_mkv.cpp: Matroska files with VP8 video), which is what `g_createMoviePlayer` is at first. */
-TMoviePlayer *CreateMatroskaMoviePlayer();
 
 class TMovie {
 public:
@@ -139,8 +134,6 @@ public:
 private:
 	bool _preview = false;
 	bool _blackScreenAfter = false;
-	bool _deleteFile = false;
-	bool _scrambleAgain = false;
 	TMoviePlayer *_player = nullptr;
 };
 

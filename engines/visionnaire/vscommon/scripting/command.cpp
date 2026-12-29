@@ -308,6 +308,7 @@ void CloseCommands() {
 	CommandQueue = nullptr;
 	UnregisterCommands();
 	CloseLua();
+	Game = nullptr;
 }
 
 void ClosePlayerCommands() {

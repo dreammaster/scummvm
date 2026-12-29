@@ -48,6 +48,7 @@ void ExportGameObject();
 void ExportDividingPoint();
 void ExportDirs(const wxString &appDir, const wxString &resourcesDir, const wxString &unused);
 void StoreNamesOfInternalGlobalVars();
+void ClearNamesOfInternalGlobalVars();
 /** The script function `print`. */
 int LuaPrint(lua_State *state);
 /** Whether `name` is a global variable that InitLua() made (the others are the scripts' own: only

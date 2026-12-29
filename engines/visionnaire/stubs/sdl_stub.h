@@ -22,9 +22,11 @@
 #ifndef VISIONNAIRE_STUBS_SDL_STUB_H
 #define VISIONNAIRE_STUBS_SDL_STUB_H
 
-// Stand-ins for the SDL names that the engine still uses.
+// Stand-ins for the SDL names that the engine still uses: the scripts know the keys, buttons and events by them.
 
+#include "common/keyboard.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
 namespace Visionnaire {
 
@@ -34,174 +36,13 @@ using Sint16 = int16;
 using Uint32 = uint32;
 using Sint32 = int32;
 
-struct SDL_Window;
-using SDL_GLContext = void*;
-struct SDL_RWops;
-struct SDL_Joystick;
-struct SDL_GameController;
-struct SDL_Haptic;
+/** The name of a key, empty if it has none. */
+Common::String SDL_GetKeyName(int key);
 
-constexpr Uint32 SDL_INIT_TIMER = 0x00000001u;
-constexpr Uint32 SDL_INIT_VIDEO = 0x00000020u;
-
-// Event type constant used by main(): SDL_TEXTINPUT == 0x303 in real SDL2.
-constexpr Uint32 SDL_TEXTINPUT = 0x303u;
-
-enum SDL_bool { SDL_FALSE = 0, SDL_TRUE = 1 };
-
-constexpr int SDL_ENABLE = 1;
-constexpr int SDL_DISABLE = 0;
-
-struct SDL_JoystickGUID {
-	Uint8 data[16];
-};
-
-struct SDL_DisplayMode {
-	Uint32 format;
-	int w;
-	int h;
-	int refresh_rate;
-	void *driverdata;
-};
-
-// The pixel formats of 32 bits (SDL_PIXELFORMAT_RGBX8888 ...).
-constexpr Uint32 SDL_PIXELFORMAT_RGB888 = 0x16161804u;
-constexpr Uint32 SDL_PIXELFORMAT_RGBX8888 = 0x16261804u;
-constexpr Uint32 SDL_PIXELFORMAT_BGR888 = 0x16561804u;
-constexpr Uint32 SDL_PIXELFORMAT_BGRX8888 = 0x16661804u;
-constexpr Uint32 SDL_PIXELFORMAT_ARGB8888 = 0x16362004u;
-constexpr Uint32 SDL_PIXELFORMAT_RGBA8888 = 0x16462004u;
-constexpr Uint32 SDL_PIXELFORMAT_ABGR8888 = 0x16762004u;
-constexpr Uint32 SDL_PIXELFORMAT_BGRA8888 = 0x16862004u;
-
-int SDL_Init(Uint32 flags);
-void SDL_Quit(void);
-const char *SDL_GetError(void);
-Uint32 SDL_GetTicks(void);
-const char *SDL_GetKeyName(int key);
-
-int SDL_ShowCursor(int toggle);
-Uint8 SDL_EventState(Uint32 type, int state);
-
-int SDL_NumJoysticks(void);
-
-SDL_RWops *SDL_RWFromFile(const char *file, const char *mode);
-int SDL_GameControllerAddMappingsFromRW(SDL_RWops *rw, int freesrc);
-
-// --- Game controller / joystick ---
-int SDL_IsGameController(int joystickIndex);
-SDL_GameController *SDL_GameControllerOpen(int joystickIndex);
-void SDL_GameControllerClose(SDL_GameController *controller);
-SDL_Joystick *SDL_GameControllerGetJoystick(SDL_GameController *controller);
-const char *SDL_GameControllerName(SDL_GameController *controller);
-int SDL_JoystickInstanceID(SDL_Joystick *joystick);
-const char *SDL_JoystickName(SDL_Joystick *joystick);
-SDL_JoystickGUID SDL_JoystickGetGUID(SDL_Joystick *joystick);
-void SDL_JoystickGetGUIDString(SDL_JoystickGUID guid, char *pszGUID, int cbGUID);
-
-// --- Displays and the machine ---
-int SDL_GetCPUCount(void);
-int SDL_GetNumDisplayModes(int displayIndex);
-int SDL_GetDisplayMode(int displayIndex, int modeIndex, SDL_DisplayMode *mode);
-int SDL_JoystickIsHaptic(SDL_Joystick *joystick);
-
-// --- Haptics ---
-SDL_Haptic *SDL_HapticOpenFromJoystick(SDL_Joystick *joystick);
-void SDL_HapticClose(SDL_Haptic *haptic);
-int SDL_HapticQuery(SDL_Haptic *haptic);
-int SDL_HapticNumAxes(SDL_Haptic *haptic);
-int SDL_HapticNumEffects(SDL_Haptic *haptic);
-int SDL_HapticRumbleSupported(SDL_Haptic *haptic);
-int SDL_HapticRumbleInit(SDL_Haptic *haptic);
-int SDL_HapticRumblePlay(SDL_Haptic *haptic, float strength, Uint32 lengthMs);
-int SDL_HapticRumbleStop(SDL_Haptic *haptic);
-int SDL_HapticStopAll(SDL_Haptic *haptic);
-
-struct SDL_HapticDirection {
-	Uint8 type;
-	Sint32 dir[3];
-};
-
-struct SDL_HapticConstant {
-	Uint16 type;
-	SDL_HapticDirection direction;
-	Uint32 length;
-	Uint16 delay;
-	Uint16 button;
-	Uint16 interval;
-	Sint16 level;
-	Uint16 attack_length;
-	Uint16 attack_level;
-	Uint16 fade_length;
-	Uint16 fade_level;
-};
-
-struct SDL_HapticPeriodic {
-	Uint16 type;
-	SDL_HapticDirection direction;
-	Uint32 length;
-	Uint16 delay;
-	Uint16 button;
-	Uint16 interval;
-	Uint16 period;
-	Sint16 magnitude;
-	Sint16 offset;
-	Uint16 phase;
-	Uint16 attack_length;
-	Uint16 attack_level;
-	Uint16 fade_length;
-	Uint16 fade_level;
-};
-
-struct SDL_HapticCondition {
-	Uint16 type;
-	SDL_HapticDirection direction;
-	Uint32 length;
-	Uint16 delay;
-	Uint16 button;
-	Uint16 interval;
-	Uint16 right_sat[3];
-	Uint16 left_sat[3];
-	Sint16 right_coeff[3];
-	Sint16 left_coeff[3];
-	Uint16 deadband[3];
-	Sint16 center[3];
-};
-
-struct SDL_HapticRamp {
-	Uint16 type;
-	SDL_HapticDirection direction;
-	Uint32 length;
-	Uint16 delay;
-	Uint16 button;
-	Uint16 interval;
-	Sint16 start;
-	Sint16 end;
-	Uint16 attack_length;
-	Uint16 attack_level;
-	Uint16 fade_length;
-	Uint16 fade_level;
-};
-
-struct SDL_HapticLeftRight {
-	Uint16 type;
-	Uint32 length;
-	Uint16 large_magnitude;
-	Uint16 small_magnitude;
-};
-
-union SDL_HapticEffect {
-	Uint16 type;
-	SDL_HapticConstant constant;
-	SDL_HapticPeriodic periodic;
-	SDL_HapticCondition condition;
-	SDL_HapticRamp ramp;
-	SDL_HapticLeftRight leftright;
-};
-
-int SDL_HapticNewEffect(SDL_Haptic *haptic, SDL_HapticEffect *effect);
-int SDL_HapticRunEffect(SDL_Haptic *haptic, int effect, Uint32 iterations);
-int SDL_HapticStopEffect(SDL_Haptic *haptic, int effect);
+/** SDL's code for a key, 0 if it has none. */
+Sint32 getSDLKey(Common::KeyCode key);
+/** SDL's modifiers for the flags of a KeyState. */
+Uint16 getSDLModifiers(byte flags);
 
 enum SDL_GameControllerAxis {
 	SDL_CONTROLLER_AXIS_INVALID = -1,
@@ -273,26 +114,6 @@ constexpr Uint8 SDL_WINDOWEVENT_ENTER = 10;
 constexpr Uint8 SDL_WINDOWEVENT_LEAVE = 11;
 constexpr Uint8 SDL_WINDOWEVENT_FOCUS_GAINED = 12;
 constexpr Uint8 SDL_WINDOWEVENT_FOCUS_LOST = 13;
-
-constexpr Uint32 SDL_WINDOW_FULLSCREEN = 0x1u;
-constexpr Uint32 SDL_WINDOW_FULLSCREEN_DESKTOP = 0x1001u;
-constexpr Uint32 SDL_WINDOW_OPENGL = 0x2u;
-constexpr Uint32 SDL_WINDOW_SHOWN = 0x4u;
-constexpr Uint32 SDL_WINDOW_RESIZABLE = 0x20u;
-constexpr Uint32 SDL_WINDOW_ALLOW_HIGHDPI = 0x2000u;
-constexpr int SDL_WINDOWPOS_CENTERED = 0x2FFF0000;
-
-// SDL_GLattr
-constexpr int SDL_GL_RED_SIZE = 0;
-constexpr int SDL_GL_GREEN_SIZE = 1;
-constexpr int SDL_GL_BLUE_SIZE = 2;
-constexpr int SDL_GL_ALPHA_SIZE = 3;
-constexpr int SDL_GL_DOUBLEBUFFER = 5;
-constexpr int SDL_GL_DEPTH_SIZE = 6;
-constexpr int SDL_GL_ACCELERATED_VISUAL = 15;
-constexpr int KMOD_CTRL = 0xC0;
-constexpr int KMOD_ALT = 0x300;
-constexpr int SDL_GETEVENT = 2;
 
 struct SDL_MouseMotionEvent {
 	Uint32 type;
@@ -410,30 +231,6 @@ union SDL_Event {
 	SDL_ControllerButtonEvent cbutton;
 	Uint8 padding[56];
 };
-
-int SDL_GL_SetAttribute(int attr, int value);
-int SDL_GL_GetAttribute(int attr, int *value);
-SDL_Window *SDL_CreateWindow(const char *title, int x, int y, int w, int h, Uint32 flags);
-void SDL_DestroyWindow(SDL_Window *window);
-SDL_GLContext SDL_GL_CreateContext(SDL_Window *window);
-int SDL_GL_SetSwapInterval(int interval);
-void SDL_DisableScreenSaver(void);
-int SDL_GetDesktopDisplayMode(int displayIndex, SDL_DisplayMode *mode);
-int SDL_SetRelativeMouseMode(SDL_bool enabled);
-void SDL_SetWindowTitle(SDL_Window *window, const char *title);
-float SDL_GetWindowBrightness(SDL_Window *window);
-int SDL_SetWindowBrightness(SDL_Window *window, float brightness);
-int SDL_PushEvent(SDL_Event *event);
-char *SDL_GetClipboardText(void);
-int SDL_SetClipboardText(const char *text);
-void SDL_free(void *memory);
-void SDL_WarpMouseInWindow(SDL_Window *window, int x, int y);
-void SDL_PumpEvents(void);
-int SDL_PeepEvents(SDL_Event *events, int numevents, int action, Uint32 minType, Uint32 maxType);
-int SDL_WaitEvent(SDL_Event *event);
-int SDL_GetModState(void);
-void SDL_GetWindowSize(SDL_Window *window, int *w, int *h);
-Uint32 SDL_GetWindowFlags(SDL_Window *window);
 
 } // End of namespace Visionnaire
 

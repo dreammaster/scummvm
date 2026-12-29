@@ -26,31 +26,22 @@
 #include "common/std/vector.h"
 #include "gui/debugger.h"
 #include "visionnaire/stubs/wx_stub.h"
-#include "visionnaire/vsplayer/t_paint_control.h"
 
 namespace Visionnaire {
 
 class TCAnimation;
 class TComposedFile;
 class TFile;
-class TFontManager;
 class TMemoryBuffer;
-class TSoundManager;
 class TTable;
-class TVisionaireGame;
 class TVisionaireObject;
 
 class Console : public GUI::Debugger {
 private:
-	TVisionaireGame *_project = nullptr;
-	bool _luaOpened = false;
-	TFontManager *_fonts = nullptr;
-	TPaintControl _control;
 	// What drawFrame() shows
 	int _shownFont = -1;
 	wxString _shownText;
 	TCAnimation *_animation = nullptr;
-	TSoundManager *_sounds = nullptr;
 	Std::vector<wxString> _soundFiles;
 
 	/** Lists the archives of the game. */
@@ -61,7 +52,7 @@ private:
 	bool Cmd_extract(int argc, const char **argv);
 	/** Shows a picture of an archive on the screen. */
 	bool Cmd_picture(int argc, const char **argv);
-	/** Loads the project of the game and lists its tables. */
+	/** Lists the tables of the project. */
 	bool Cmd_project(int argc, const char **argv);
 	/** Lists the objects of a table of the project. */
 	bool Cmd_objects(int argc, const char **argv);
@@ -69,7 +60,7 @@ private:
 	bool Cmd_object(int argc, const char **argv);
 	/** Loads the scripts of the project without running them, and lists the errors. */
 	bool Cmd_scripts(int argc, const char **argv);
-	/** Runs a piece of Lua with the project loaded, and shows its results. */
+	/** Runs a piece of Lua in the game, and shows its results. */
 	bool Cmd_lua(int argc, const char **argv);
 
 	/** Lists the fonts of the project. */
@@ -84,15 +75,8 @@ private:
 	/** Plays or stops a sound of the list, or shows the sounds that play. */
 	bool Cmd_sound(int argc, const char **argv);
 
-	bool loadProject();
-	/** Opens the archives of the scenes, characters and interfaces that the project names. */
-	void openArchives(const wxString &password);
-	/** Loads the project and makes the Lua state for it. */
-	bool openLua();
-	/** Loads the project, sets the screen to its size and makes its fonts. */
-	bool openGraphics();
-	/** Loads the project, makes the sound manager and finds the sounds. */
-	bool openSounds();
+	/** Finds the sounds that the project names. */
+	void findSounds();
 	/** Loads the script in a field of the object; false (and the error is shown) when it is not right. */
 	bool checkScript(const TVisionaireObject &object, int field);
 	/** The table with the number or name `text`, null if there is none. */
@@ -110,14 +94,13 @@ public:
 	Console();
 	~Console() override;
 
-	/** Lets go of the project and of everything made from it. */
-	void close();
 	/** Draws the text or animation that the commands show; false when there is none. */
 	bool drawFrame();
+	bool isShowing() const {
+		return _shownFont != -1 || _animation;
+	}
 	/** Ends the showing of a text or an animation. */
 	void clearFrame();
-	/** Lets the sound manager go on; called for each frame. */
-	void updateSounds();
 };
 
 } // End of namespace Visionnaire

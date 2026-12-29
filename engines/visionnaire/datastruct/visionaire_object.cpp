@@ -261,13 +261,12 @@ wxString TVisionaireObject::GetNameWithParents(int depth) const {
 	return result;
 }
 
-const wxString &TVisionaireObject::GetNameInList() const {
-	static wxString name;
+wxString TVisionaireObject::GetNameInList() const {
+	wxString name;
 
 	if (isValid() && _data->GetTypeGroupPtr()->GetNameInList(this, name))
 		return name;
-	name = wxString(GetName());
-	return name;
+	return wxString(GetName());
 }
 
 long TVisionaireObject::GetLastModified() const {

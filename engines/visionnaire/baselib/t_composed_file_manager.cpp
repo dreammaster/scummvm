@@ -99,6 +99,13 @@ void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &pass
 }
 
 void TComposedFileManager::CleanUp() {
+	s_bCompiledGame = false;
+	s_manualContainers.clear();
+	s_mainContainer = TComposedFile();
+	s_savegameContainer = TComposedFile();
+	s_gameContainer = TComposedFile();
+	s_movieComposedFile.clear();
+	TComposedFile::ClearSharedEntries();
 	s_sceneContainers.clear();
 	s_characterContainers.clear();
 	s_interfaceContainers.clear();

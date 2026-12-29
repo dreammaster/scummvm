@@ -118,6 +118,8 @@ public:
 	static void DeleteFinishedActions();
 	/** Deletes all actions. */
 	static void ClearActions();
+	/** Lets go of the actions and of what the scripts and plugins registered, for the next game. */
+	static void CleanUp();
 	/** Ends all actions. */
 	static void FinishAllActions();
 	/** The game stops (a menu): all actions that are running are stopped with it. */

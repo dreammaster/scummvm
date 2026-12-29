@@ -56,6 +56,7 @@ void CloseLua() {
 
 	L = nullptr;
 	ClearLuaObjectCaches();
+	ClearNamesOfInternalGlobalVars();
 }
 
 TVisionaire *GetLuaGame() {

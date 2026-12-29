@@ -23,13 +23,9 @@
 
 namespace Visionnaire {
 
-SDL_Window *VSPlayerWindow = nullptr;
-SDL_GLContext VSPlayerContext = nullptr;
 int g_projectVersion = 0;
 
-wxString strAppName;
 // 1280 x 720 to begin with.
-wxSize surfaceSize = {0x500, 0x2D0};
 wxSize renderSize = {0x500, 0x2D0};
 bool g_unlockAspect = false;
 const char *g_loadingState = "Loading";
@@ -37,13 +33,8 @@ wxString passwd("SAVEGAMEPWD30");
 
 TStandardPaths standardPaths;
 
-wxFileName g_logfile;
-
-int AppStatus = 0;
-int isProgramLooping = 0;
 int eMouseMessage = 0;
-unsigned char byte_11F8B01 = 0;
-unsigned char byte_11F8B02 = 0;
+bool windowFocused = true;
 
 // Made by Init() (THGameControl) and deleted by CleanUp().
 TMasterControl *g_pGameControl = nullptr;
@@ -80,9 +71,6 @@ float windowBrightness = 1.0f;
 Common::Queue<SDL_Event> pushedEvents;
 
 wxString passw("AGAME4VISPL4");
-unsigned int Vflags = 0;
-wxString FirstSceneName;
-wxString VSPlayerTitle("Visionaire Player");
 
 bool EngineUpdatePaused = false;
 
@@ -90,7 +78,6 @@ bool MainLoopsPaused = false;
 wxPoint mousePos;
 int numFingers = 0;
 int bLeftButtonPressed = 0;
-unsigned int lastMultigestureTicks = 0xFFFFFFFFu;
 bool CanLoseFocus = true;
 bool g_bMoviePauseAllowed = true;
 Common::String protectedEngineEventHandler;
@@ -101,6 +88,52 @@ float fps = 0.0f;
 int lastFrameTime = 0;
 
 wxRect g_displayedArea;
+
+void resetGlobals() {
+	g_projectVersion = 0;
+	renderSize = {0x500, 0x2D0};
+	g_unlockAspect = false;
+	eMouseMessage = 0;
+	windowFocused = true;
+	GameMinDownTime = 0;
+	g_traceFlags = 0;
+
+	movex = movey = 0;
+	charmovex = charmovey = 0;
+	stopped_char = 0;
+	xspeed = yspeed = 0.0f;
+	speedDownX = speedDownY = 0.0f;
+	startspeed = 0.1f;
+
+	matricesActive = false;
+	matrix1.clear();
+	matrix2.clear();
+	textMatrix.clear();
+	invMatrix1.clear();
+	fontShaderIndizes.clear();
+	fontShader = 0;
+	luaDrawBeforeScene.clear();
+	luaDrawAfterScene.clear();
+	luaDrawAfterInterfaces.clear();
+	drawLua.clear();
+	b2xoffset = b2yoffset = 0.0f;
+	windowBrightness = 1.0f;
+	pushedEvents.clear();
+
+	EngineUpdatePaused = false;
+	MainLoopsPaused = false;
+	mousePos = wxPoint();
+	numFingers = 0;
+	bLeftButtonPressed = 0;
+	CanLoseFocus = true;
+	g_bMoviePauseAllowed = true;
+	protectedEngineEventHandler.clear();
+	subtitleHook.clear();
+	lastFrameEnd = 0;
+	fps = 0.0f;
+	lastFrameTime = 0;
+	g_displayedArea = wxRect();
+}
 
 bool hasInverseMatrix() {
 	return invMatrix1.size() == 9;

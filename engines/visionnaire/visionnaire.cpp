@@ -19,79 +19,22 @@
  *
  */
 
-#include "visionnaire/visionnaire.h"
-#include "graphics/framelimiter.h"
-#include "visionnaire/detection.h"
-#include "visionnaire/console.h"
-#include "visionnaire/graphicslib/graphics.h"
-#include "visionnaire/graphicslib/t_picture_mem.h"
-#include "visionnaire/stubs/wx_stub.h"
-#include "visionnaire/vsplayer/main/app_globals.h"
-#include "common/scummsys.h"
 #include "common/config-manager.h"
-#include "common/debug-channels.h"
+#include "common/debug.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/translation.h"
 #include "engines/util.h"
+#include "graphics/framelimiter.h"
 
-// Temporary: headers that no compiled file includes yet
-#include "visionnaire/baselib/matroska.h"
-#include "visionnaire/graphicslib/builtin_shaders.h"
-#include "visionnaire/graphicslib/gl_backend.h"
-#include "visionnaire/mmedialib/t_movie.h"
-#include "visionnaire/mmedialib/t_movie_codecs.h"
-#include "visionnaire/player.h"
-#include "visionnaire/stubs/glm_stub.h"
-#include "visionnaire/vsplayer/actions/tg_action.h"
-#include "visionnaire/vsplayer/actions/tg_action_executor.h"
-#include "visionnaire/vsplayer/animation_game.h"
-#include "visionnaire/vsplayer/control/cursor_control.h"
-#include "visionnaire/vsplayer/control/game_control.h"
-#include "visionnaire/vsplayer/control/game_controller.h"
-#include "visionnaire/vsplayer/control/loading_control.h"
+#include "visionnaire/console.h"
+#include "visionnaire/detection.h"
+#include "visionnaire/graphicslib/t_picture_mem.h"
+#include "visionnaire/stubs/wx_stub.h"
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vsplayer/control/master_control.h"
-#include "visionnaire/vsplayer/control/s_cursor.h"
-#include "visionnaire/vsplayer/control/t_scene_control.h"
-#include "visionnaire/vsplayer/control/th_game_control.h"
-#include "visionnaire/vsplayer/handlers/condition_listener.h"
-#include "visionnaire/vsplayer/handlers/th_action.h"
-#include "visionnaire/vsplayer/handlers/th_animation.h"
-#include "visionnaire/vsplayer/handlers/th_button.h"
-#include "visionnaire/vsplayer/handlers/th_character.h"
-#include "visionnaire/vsplayer/handlers/th_interface.h"
-#include "visionnaire/vsplayer/handlers/th_item.h"
-#include "visionnaire/vsplayer/handlers/th_object.h"
-#include "visionnaire/vsplayer/handlers/th_scene.h"
-#include "visionnaire/vsplayer/handlers/th_text.h"
-#include "visionnaire/vsplayer/main/app_config.h"
 #include "visionnaire/vsplayer/main/app_functions.h"
-#include "visionnaire/vsplayer/managed/t_animation_owner.h"
-#include "visionnaire/vsplayer/managed/t_managed_object.h"
-#include "visionnaire/vsplayer/managed/tm_button.h"
-#include "visionnaire/vsplayer/managed/tm_character.h"
-#include "visionnaire/vsplayer/managed/tm_object.h"
-#include "visionnaire/vsplayer/managed/tm_savegame.h"
-#include "visionnaire/vsplayer/managed/tm_savegame_area.h"
-#include "visionnaire/vsplayer/scripting/lua_system.h"
-#include "visionnaire/vsplayer/scripting/player_commands.h"
-#include "visionnaire/vsplayer/t_console.h"
-#include "visionnaire/vsplayer/t_game_client_sdk.h"
-#include "visionnaire/vsplayer/t_scene_action_area.h"
-#include "visionnaire/vsplayer/tg_action_area.h"
-#include "visionnaire/vsplayer/tg_character.h"
-#include "visionnaire/vsplayer/tg_command.h"
-#include "visionnaire/vsplayer/tg_detect_info.h"
-#include "visionnaire/vsplayer/tg_dialog.h"
-#include "visionnaire/vsplayer/tg_event_info.h"
-#include "visionnaire/vsplayer/tg_interface.h"
-#include "visionnaire/vsplayer/tg_item.h"
-#include "visionnaire/vsplayer/tg_object.h"
-#include "visionnaire/vsplayer/tg_object_manager.h"
-#include "visionnaire/vsplayer/tg_place_holder.h"
-#include "visionnaire/vsplayer/tg_scene.h"
-#include "visionnaire/vsplayer/tg_scroll_button.h"
-#include "visionnaire/vsplayer/tg_text.h"
-#include "visionnaire/vsplayer/tg_way_system.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
 
 namespace Visionnaire {
 
@@ -102,16 +45,10 @@ VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescrip
 	_gameDescription(gameDesc), _randomSource("Visionnaire") {
 	g_engine = this;
 	g_engineVersion = gameDesc->engineVersion;
-	graphics = new TGraphicsInterface();
+	passw = wxString(gameDesc->archivePassword);
 }
 
 VisionnaireEngine::~VisionnaireEngine() {
-	// (its pictures and fonts need the graphics, and the debugger goes last)
-	if (_console)
-		_console->close();
-
-	delete graphics;
-	graphics = nullptr;
 	wxDeleteTempFiles();
 	delete _picture;
 	delete _screen;
@@ -183,8 +120,24 @@ void VisionnaireEngine::drawPicture() {
 		}
 	}
 
-	delete _picture;
-	_picture = nullptr;
+	_screen->update();
+}
+
+bool VisionnaireEngine::handleEvents() {
+	const bool showing = _picture || _console->isShowing();
+	Common::Event event;
+
+	while (g_system->getEventManager()->pollEvent(event)) {
+		if (!showing) {
+			HandleEvent(event);
+		} else if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_LBUTTONDOWN) {
+			// Back to the game
+			showPicture(nullptr);
+			_console->clearFrame();
+		}
+	}
+
+	return !shouldQuit() && !g_pGameControl->GetQuitGame();
 }
 
 Common::Error VisionnaireEngine::run() {
@@ -195,43 +148,32 @@ Common::Error VisionnaireEngine::run() {
 	_console = new Console();
 	setDebugger(_console);
 
-	// If a savegame was selected from the launcher, load it
-	int saveSlot = ConfMan.getInt("save_slot");
-	if (saveSlot != -1)
-		(void)loadGameState(saveSlot);
+	// 1 warnings, 2 information, 3 everything
+	wxLog::SetLogLevel(CLIP(gDebugLevel + 1, 1, 3));
 
-	Common::Event e;
-	Graphics::FrameLimiter limiter(g_system, 60);
+	const bool started = Init(getMainArchive());
 
-	while (!shouldQuit()) {
-		while (g_system->getEventManager()->pollEvent(e)) {
+	if (started) {
+		// (without vsync: it does not wait for a frame in which nothing changes)
+		Graphics::FrameLimiter limiter(g_system, 60, false);
+
+		while (handleEvents()) {
+			limiter.delayBeforeSwap();
+
+			if (_picture)
+				drawPicture();
+			else if (!_console->drawFrame())
+				ShowFrame();
+
+			limiter.startFrame();
 		}
-
-		if (_picture)
-			drawPicture();
-		else
-			_console->drawFrame();
-		_console->updateSounds();
-
-		// Delay for a bit. All events loops should have a delay
-		// to prevent the system being unduly loaded
-		limiter.delayBeforeSwap();
-		_screen->update();
-		limiter.startFrame();
 	}
 
-	return Common::kNoError;
-}
+	_console->clearFrame();
+	CleanUp();
 
-Common::Error VisionnaireEngine::syncGame(Common::Serializer &s) {
-	// The Serializer has methods isLoading() and isSaving()
-	// if you need to specific steps; for example setting
-	// an array size after reading it's length, whereas
-	// for saving it would write the existing array's length
-	int dummy = 0;
-	s.syncAsUint32LE(dummy);
-
-	return Common::kNoError;
+	return started || shouldQuit() ? Common::Error(Common::kNoError) :
+		Common::Error(Common::kUnknownError, _s("The game could not be loaded"));
 }
 
 } // End of namespace Visionnaire

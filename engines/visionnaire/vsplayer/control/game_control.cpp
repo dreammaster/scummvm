@@ -106,6 +106,7 @@ TGameControl::~TGameControl() {
 	for (TGCharacter *character : _characters)
 		delete character;
 	_characters.clear();
+	EngineEvents.clear();
 }
 
 bool TGameControl::Update() {
@@ -2470,7 +2471,7 @@ void TGameControl::HandleKeyEvent(TKeyboardMessageEnum msg, const wxString &key,
 			nameArg.Set(key);
 		} else {
 			wxString converted;
-			toUTF(&converted, SDL_GetKeyName(a));
+			toUTF(&converted, SDL_GetKeyName(a).c_str());
 			nameArg.Set(converted);
 		}
 

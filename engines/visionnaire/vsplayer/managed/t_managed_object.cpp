@@ -120,8 +120,8 @@ void TManagedObject::Prepare() {
 void TManagedObject::Draw() {
 	if (_active) {
 		if (!HookFunctionRender.empty()) {
-			static TArgument parameter;
-			static TArgument returnValue;
+			TArgument parameter;
+			TArgument returnValue;
 
 			parameter.Set(_objRef);
 			returnValue.SetType(TArgType::kBool);

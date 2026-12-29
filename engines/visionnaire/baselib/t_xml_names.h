@@ -31,9 +31,9 @@ public:
 	static bool IsScrambled();
 	static void SetScrambled(bool scrambled);
 
-	/** Frees the name tables (the hash map itself is left alone, as in the
-	 *  original). */
+	/** Forgets the names. */
 	static void CleanUp();
+	static bool IsEmpty();
 
 	/** The wide name for a 1-based id, or an empty string if out of range. */
 	static const wxString &GetString(int id);

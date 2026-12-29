@@ -29,7 +29,6 @@ namespace Visionnaire {
 
 namespace {
 bool g_xmlNamesScrambled = false;
-bool g_xmlNamesInternInitialized = false;
 Std::vector<wxString> g_xmlNames;
 Std::vector<const char *> g_xmlNamesUtf8;
 Common::HashMap<Common::String, int> g_xmlNamesMap;
@@ -48,6 +47,12 @@ void TXMLNames::CleanUp() {
 		free(const_cast<char *>(name));
 	g_xmlNamesUtf8.clear();
 	g_xmlNames.clear();
+	g_xmlNamesMap.clear();
+	g_xmlNamesScrambled = false;
+}
+
+bool TXMLNames::IsEmpty() {
+	return g_xmlNames.empty();
 }
 
 const wxString &TXMLNames::GetString(int id) {
@@ -103,9 +108,8 @@ bool TXMLNames::AddXMLName(const wxString &name, int id, bool /*readable*/) {
 
 // Ids 1-58 by name, then ids 59-99 all as "DSunused" (a loop).
 void TXMLNames::InitXMLNamesIntern() {
-	if (g_xmlNamesInternInitialized)
+	if (!g_xmlNames.empty())
 		return;
-	g_xmlNamesInternInitialized = true;
 
 	int id = 1;
 	for (const char *name : kInternXMLNames) {

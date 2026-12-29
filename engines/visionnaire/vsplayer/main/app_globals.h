@@ -22,7 +22,7 @@
 #ifndef VISIONNAIRE_VSPLAYER_MAIN_APP_GLOBALS_H
 #define VISIONNAIRE_VSPLAYER_MAIN_APP_GLOBALS_H
 
-// Global state referenced by main().
+// Global state of the player.
 
 #include "common/queue.h"
 #include "common/std/vector.h"
@@ -36,9 +36,6 @@ namespace Visionnaire {
 
 class TMasterControl;
 
-extern SDL_Window *VSPlayerWindow;
-extern SDL_GLContext VSPlayerContext;
-
 /** The engine whose behaviour is followed. */
 extern EngineVersion g_engineVersion;
 
@@ -51,8 +48,6 @@ inline bool usesShapedText() {
  *  the later builds does not take place and UpdateVersion() is given this one). */
 extern int g_projectVersion;
 
-extern wxString strAppName;
-extern wxSize surfaceSize;
 extern wxSize renderSize;
 
 extern bool g_unlockAspect;
@@ -63,9 +58,6 @@ extern float windowBrightness;
 extern Common::Queue<SDL_Event> pushedEvents;
 
 extern TStandardPaths standardPaths;
-
-// wxFileName, not wxString: main() calls GetFullPath() on it, which is a wxFileName member.
-extern wxFileName g_logfile;
 
 // The scripts that draw (luaDrawBeforeScene and the others) are lists of the names of Lua functions that
 // TMasterControl::Draw() runs before the scene, after it and after the interfaces.
@@ -96,16 +88,14 @@ extern Common::String drawLua;
 extern float b2xoffset;
 extern float b2yoffset;
 
-extern int AppStatus;
-extern int isProgramLooping;
+/** What the mouse did since the last frame (a TMouseMessageEnum). */
 extern int eMouseMessage;
-extern unsigned char byte_11F8B01;
-extern unsigned char byte_11F8B02;
+/** The game goes on; a script can have it stopped while the window is not in front (CanLoseFocus). */
+extern bool windowFocused;
 
 extern wxPoint mousePos;
 extern int numFingers;
 extern int bLeftButtonPressed;
-extern unsigned int lastMultigestureTicks;
 
 extern TMasterControl *g_pGameControl;
 extern wxRect g_displayedArea;
@@ -135,10 +125,6 @@ extern bool matricesActive;
 
 extern wxString passw;
 
-extern unsigned int Vflags;
-extern wxString FirstSceneName;
-extern wxString VSPlayerTitle;
-
 // The scripts set it with `system.pauseEngineUpdate = true` (see lua_system.cpp).
 extern bool EngineUpdatePaused;
 
@@ -154,6 +140,9 @@ extern wxCriticalSection g_loadingScreenLock;
 extern unsigned int lastFrameEnd;
 extern float fps;
 extern int lastFrameTime;
+
+/** Sets all of these back for the next game. */
+void resetGlobals();
 
 } // End of namespace Visionnaire
 

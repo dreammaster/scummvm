@@ -144,7 +144,7 @@ public:
 	/** The name preceded by those of up to `depth` parents ("parent: name"). */
 	wxString GetNameWithParents(int depth) const;
 	/** The name the editor lists the object under. */
-	const wxString &GetNameInList() const;
+	wxString GetNameInList() const;
 
 	long GetLastModified() const;
 	void SetLastModified(long stamp);

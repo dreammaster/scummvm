@@ -412,9 +412,9 @@ static int graphics_loadMemoryJPG(lua_State *state) {
 }
 
 static int graphics_loadMemoryWEBP(lua_State *state) {
-	TPictureWebP format;
+	Common::ScopedPtr<TPictureFormat> format(CreatePictureFormat(TPictureKind::kWebP));
 
-	return loadMemoryPicture(state, format);
+	return format ? loadMemoryPicture(state, *format) : 0;
 }
 
 static int graphics_drawAnimation(lua_State *state) {
