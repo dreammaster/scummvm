@@ -24,15 +24,29 @@
 #include "audio/audiostream.h"
 #include "audio/decoders/raw.h"
 #include "common/debug.h"
+#include "common/ptr.h"
+#include "common/queue.h"
 #include "common/stream.h"
-#include "common/system.h"
 #include "common/textconsole.h"
 #include "common/util.h"
-#include "graphics/pixelformat.h"
+#include "graphics/surface.h"
 #include "graphics/yuv_to_rgb.h"
 #include "image/codecs/codec.h"
 
 #include "video/mkv/mkvparser.h"
+
+#ifdef USE_TREMOR
+#include <tremor/ivorbiscodec.h>
+#else
+#include <vorbis/codec.h>
+#endif
+
+#include <vpx/vpx_decoder.h>
+#include <vpx/vp8dx.h>
+
+#ifdef USE_THEORADEC
+#include <theora/theoradec.h>
+#endif
 
 namespace mkvparser  {
 
@@ -100,448 +114,733 @@ int MkvReader::Length(long long *total, long long *available) {
 
 namespace Video {
 
-MKVDecoder::MKVDecoder() {
-	_fileStream = 0;
+// How far the sound is queued ahead of the next picture
+static const uint32 kAudioLeadMs = 1000;
 
-	_videoTrack = 0;
-	_audioTrack = 0;
-	_hasVideo = _hasAudio = false;
+namespace {
 
-	_reader = nullptr;
+/**
+ * The three headers in the codec private data of Vorbis and Theora: the number
+ * of packets less one, the sizes of the first two, each a run of 255s and a
+ * last byte, then the packets.
+ */
+bool splitXiphHeaders(const byte *data, size_t size, const byte *packets[3], size_t sizes[3]) {
+	if (!data || size < 1 || data[0] != 2)
+		return false;
+
+	size_t at = 1;
+
+	for (int i = 0; i < 2; i++) {
+		byte part;
+
+		sizes[i] = 0;
+
+		do {
+			if (at >= size)
+				return false;
+
+			part = data[at++];
+			sizes[i] += part;
+		} while (part == 255);
+	}
+
+	if (at + sizes[0] + sizes[1] > size)
+		return false;
+
+	sizes[2] = size - at - sizes[0] - sizes[1];
+	packets[0] = data + at;
+	packets[1] = packets[0] + sizes[0];
+	packets[2] = packets[1] + sizes[1];
+	return true;
+}
+
+void makeOggPacket(ogg_packet &packet, const byte *data, size_t size, int number) {
+	memset(&packet, 0, sizeof(packet));
+	packet.packet = const_cast<byte *>(data);
+	packet.bytes = size;
+	packet.b_o_s = number == 0;
+	packet.packetno = number;
+	packet.granulepos = -1;
+}
+
+class PictureDecoder {
+public:
+	virtual ~PictureDecoder() {}
+	virtual bool open(const byte *header, size_t headerSize) = 0;
+	/** Decodes a packet. Without a surface the picture is not converted. */
+	virtual void decode(const byte *data, uint32 size, Graphics::Surface *surface, const Graphics::PixelFormat &format) = 0;
+	virtual void reset() {}
+};
+
+/** Converts planes of Y, Cb and Cr; the shifts are those of the chroma planes. */
+void convertPlanes(Graphics::Surface &surface, const Graphics::PixelFormat &format, const byte *y, const byte *u, const byte *v,
+		int width, int height, int yPitch, int uvPitch, int xShift, int yShift) {
+	width &= ~xShift;
+	height &= ~yShift;
+
+	if (surface.w != width || surface.h != height || surface.format != format) {
+		surface.free();
+		surface.create(width, height, format);
+	}
+
+	if (xShift && yShift)
+		YUVToRGBMan.convert420(&surface, Graphics::YUVToRGBManager::kScaleITU, y, u, v, width, height, yPitch, uvPitch);
+	else if (xShift)
+		YUVToRGBMan.convert422(&surface, Graphics::YUVToRGBManager::kScaleITU, y, u, v, width, height, yPitch, uvPitch);
+	else
+		YUVToRGBMan.convert444(&surface, Graphics::YUVToRGBManager::kScaleITU, y, u, v, width, height, yPitch, uvPitch);
+}
+
+class VP8Decoder : public PictureDecoder {
+public:
+	~VP8Decoder() override {
+		stop();
+	}
+
+	bool open(const byte *, size_t) override {
+		_started = vpx_codec_dec_init(&_codec, &vpx_codec_vp8_dx_algo, nullptr, 0) == VPX_CODEC_OK;
+		return _started;
+	}
+
+	void reset() override {
+		stop();
+		open(nullptr, 0);
+	}
+
+	void decode(const byte *data, uint32 size, Graphics::Surface *surface, const Graphics::PixelFormat &format) override {
+		if (!_started || vpx_codec_decode(&_codec, data, size, nullptr, 0) != VPX_CODEC_OK) {
+			warning("MKVDecoder: Failed to decode a VP8 frame");
+			return;
+		}
+
+		vpx_codec_iter_t iter = nullptr;
+		vpx_image_t *img;
+
+		while ((img = vpx_codec_get_frame(&_codec, &iter))) {
+			if (surface && img->fmt == VPX_IMG_FMT_I420)
+				convertPlanes(*surface, format, img->planes[0], img->planes[1], img->planes[2], img->d_w, img->d_h,
+				              img->stride[0], img->stride[1], 1, 1);
+		}
+	}
+
+private:
+	void stop() {
+		if (_started)
+			vpx_codec_destroy(&_codec);
+
+		_started = false;
+	}
+
+	vpx_codec_ctx_t _codec;
+	bool _started = false;
+};
+
+#ifdef USE_THEORADEC
+class TheoraPictureDecoder : public PictureDecoder {
+public:
+	~TheoraPictureDecoder() override {
+		if (_context)
+			th_decode_free(_context);
+
+		th_comment_clear(&_comment);
+		th_info_clear(&_info);
+	}
+
+	TheoraPictureDecoder() {
+		th_info_init(&_info);
+		th_comment_init(&_comment);
+	}
+
+	bool open(const byte *header, size_t headerSize) override {
+		const byte *packets[3];
+		size_t sizes[3];
+
+		if (!splitXiphHeaders(header, headerSize, packets, sizes))
+			return false;
+
+		th_setup_info *setup = nullptr;
+
+		for (int i = 0; i < 3; i++) {
+			ogg_packet packet;
+
+			makeOggPacket(packet, packets[i], sizes[i], i);
+
+			if (th_decode_headerin(&_info, &_comment, &setup, &packet) < 0) {
+				th_setup_free(setup);
+				return false;
+			}
+		}
+
+		_context = th_decode_alloc(&_info, setup);
+		th_setup_free(setup);
+		return _context != nullptr;
+	}
+
+	void decode(const byte *data, uint32 size, Graphics::Surface *surface, const Graphics::PixelFormat &format) override {
+		ogg_packet packet;
+
+		makeOggPacket(packet, data, size, ++_packetNumber + 2);
+
+		// A duplicate of the last frame leaves the picture as it is
+		if (th_decode_packetin(_context, &packet, nullptr) != 0 || !surface)
+			return;
+
+		th_ycbcr_buffer planes;
+
+		if (th_decode_ycbcr_out(_context, planes) != 0)
+			return;
+
+		const int xShift = _info.pixel_fmt == TH_PF_444 ? 0 : 1;
+		const int yShift = _info.pixel_fmt == TH_PF_420 ? 1 : 0;
+		const int x = _info.pic_x & ~xShift;
+		const int y = _info.pic_y & ~yShift;
+
+		convertPlanes(*surface, format,
+		              planes[0].data + y * planes[0].stride + x,
+		              planes[1].data + (y >> yShift) * planes[1].stride + (x >> xShift),
+		              planes[2].data + (y >> yShift) * planes[2].stride + (x >> xShift),
+		              _info.pic_width, _info.pic_height, planes[0].stride, planes[1].stride, xShift, yShift);
+	}
+
+private:
+	th_info _info;
+	th_comment _comment;
+	th_dec_ctx *_context = nullptr;
+	int _packetNumber = 0;
+};
+#endif // USE_THEORADEC
+
+PictureDecoder *createPictureDecoder(const char *codec) {
+	if (!codec)
+		return nullptr;
+	if (!strcmp(codec, "V_VP8"))
+		return new VP8Decoder();
+#ifdef USE_THEORADEC
+	if (!strcmp(codec, "V_THEORA"))
+		return new TheoraPictureDecoder();
+#endif
+	return nullptr;
+}
+
+bool isWanted(const mkvparser::Track *track, const Common::StringArray &languages) {
+	// The default language of a track is English
+	const char *language = track->GetLanguage() ? track->GetLanguage() : "eng";
+
+	for (const Common::String &wanted : languages) {
+		if (wanted.equalsIgnoreCase(language))
+			return true;
+	}
+
+	return false;
+}
+
+} // End of anonymous namespace
+
+class MKVDecoder::MKVVideoTrack : public VideoDecoder::VideoTrack {
+public:
+	MKVVideoTrack(PictureDecoder *decoder, uint16 width, uint16 height, const bool &finished) :
+			_decoder(decoder), _width(width), _height(height), _finished(finished),
+			_pixelFormat(Image::Codec::getDefaultYUVFormat()), _curFrame(-1), _time(0), _lastTime(0) {}
+
+	~MKVVideoTrack() override {
+		_surface.free();
+		delete _decoder;
+	}
+
+	bool endOfTrack() const override { return _finished && _packets.empty(); }
+	uint16 getWidth() const override { return _width; }
+	uint16 getHeight() const override { return _height; }
+	Graphics::PixelFormat getPixelFormat() const override { return _pixelFormat; }
+	bool setOutputPixelFormat(const Graphics::PixelFormat &format) override {
+		if (format.bytesPerPixel != 2 && format.bytesPerPixel != 4)
+			return false;
+		_pixelFormat = format;
+		return true;
+	}
+
+	int getCurFrame() const override { return _curFrame; }
+	uint32 getNextFrameStartTime() const override { return _packets.empty() ? _time : _packets.front()->time; }
+
+	const Graphics::Surface *decodeNextFrame() override {
+		if (!_packets.empty())
+			decodePacket(&_surface);
+
+		return _surface.getPixels() ? &_surface : nullptr;
+	}
+
+	void addPacket(uint32 time, const Common::Array<byte> &data) {
+		Common::SharedPtr<Packet> packet(new Packet());
+
+		packet->time = time;
+		_lastTime = time;
+		packet->data = data;
+		_packets.push(packet);
+	}
+
+	uint getPacketCount() const { return _packets.size(); }
+
+	/** Whether the last queued packet is at or after the time. */
+	bool hasPacketAt(uint32 time) const { return !_packets.empty() && _lastTime >= time; }
+
+	/** Drops the queued packets (a later one is a key frame). */
+	void clearPackets() {
+		_curFrame += _packets.size();
+		_packets.clear();
+	}
+
+	/** Decodes all queued packets but the last one, without showing them. */
+	void skipPackets() {
+		while (_packets.size() > 1)
+			decodePacket(nullptr);
+	}
+
+	void reset() {
+		_packets.clear();
+		_decoder->reset();
+		_curFrame = -1;
+		_time = 0;
+		_lastTime = 0;
+	}
+
+private:
+	struct Packet {
+		uint32 time;
+		Common::Array<byte> data;
+	};
+
+	void decodePacket(Graphics::Surface *surface) {
+		Common::SharedPtr<Packet> packet = _packets.pop();
+
+		_time = packet->time;
+		_curFrame++;
+
+		// An empty packet repeats the last picture
+		if (!packet->data.empty())
+			_decoder->decode(packet->data.begin(), packet->data.size(), surface, _pixelFormat);
+	}
+
+	PictureDecoder *_decoder;
+	uint16 _width;
+	uint16 _height;
+	const bool &_finished;
+	Graphics::PixelFormat _pixelFormat;
+	Graphics::Surface _surface;
+	Common::Queue<Common::SharedPtr<Packet> > _packets;
+	int _curFrame;
+	uint32 _time;
+	uint32 _lastTime;
+};
+
+class MKVDecoder::MKVAudioTrack : public VideoDecoder::AudioTrack {
+public:
+	MKVAudioTrack(Audio::Mixer::SoundType soundType) : AudioTrack(soundType), _stream(nullptr),
+			_vorbis(false), _rate(0), _channels(0), _samples(0), _packetNumber(0) {}
+
+	~MKVAudioTrack() override {
+		if (_vorbis) {
+			vorbis_block_clear(&_block);
+			vorbis_dsp_clear(&_dsp);
+			vorbis_info_clear(&_info);
+		}
+
+		delete _stream;
+	}
+
+	bool open(const mkvparser::AudioTrack *track) {
+		const char *codec = track->GetCodecId();
+
+		if (codec && !strcmp(codec, "A_VORBIS")) {
+			size_t headerSize = 0;
+			const byte *header = track->GetCodecPrivate(headerSize);
+
+			if (!openVorbis(header, headerSize))
+				return false;
+		} else if (codec && !strcmp(codec, "A_PCM/INT/LIT") && track->GetBitDepth() == 16) {
+			_rate = (int)track->GetSamplingRate();
+			_channels = (int)track->GetChannels();
+		} else {
+			return false;
+		}
+
+		if (_rate <= 0 || _channels < 1 || _channels > 2)
+			return false;
+
+		reset(0);
+		return true;
+	}
+
+	/** Makes an empty queue that starts at the given time. */
+	void reset(uint32 time) {
+		delete _stream;
+		_stream = Audio::makeQueuingAudioStream(_rate, _channels == 2);
+		_samples = (uint64)time * _rate / 1000;
+
+		if (_vorbis)
+			vorbis_synthesis_restart(&_dsp);
+	}
+
+	/** The time up to which sound is queued. */
+	uint32 getQueuedTime() const { return (uint32)(_samples * 1000 / _rate); }
+
+	void finish() { _stream->finish(); }
+
+	void decode(const Common::Array<byte> &data) {
+		if (data.empty())
+			return;
+
+		if (!_vorbis) {
+			const uint32 size = data.size() & ~(2 * _channels - 1);
+			byte *buffer = (byte *)malloc(size);
+
+			memcpy(buffer, data.begin(), size);
+			queue(buffer, size, Audio::FLAG_16BITS | Audio::FLAG_LITTLE_ENDIAN);
+			return;
+		}
+
+		ogg_packet packet;
+
+		makeOggPacket(packet, data.begin(), data.size(), _packetNumber++);
+
+		if (vorbis_synthesis(&_block, &packet) != 0 || vorbis_synthesis_blockin(&_dsp, &_block) != 0) {
+			warning("MKVDecoder: Vorbis synthesis failed");
+			return;
+		}
+
+#ifdef USE_TREMOR
+		ogg_int32_t **pcm;
+#else
+		float **pcm;
+#endif
+		int count;
+
+		while ((count = vorbis_synthesis_pcmout(&_dsp, &pcm)) > 0) {
+			const uint32 size = count * _channels * 2;
+			int16 *buffer = (int16 *)malloc(size);
+
+			for (int channel = 0; channel < _channels; channel++) {
+				for (int i = 0; i < count; i++) {
+#ifdef USE_TREMOR
+					const int value = pcm[channel][i] >> 9;
+#else
+					const int value = (int)floor(pcm[channel][i] * 32768.f + 0.5f);
+#endif
+					buffer[i * _channels + channel] = CLIP(value, -32768, 32767);
+				}
+			}
+
+			byte flags = Audio::FLAG_16BITS;
+#ifdef SCUMM_LITTLE_ENDIAN
+			flags |= Audio::FLAG_LITTLE_ENDIAN;
+#endif
+			queue((byte *)buffer, size, flags);
+			vorbis_synthesis_read(&_dsp, count);
+		}
+	}
+
+protected:
+	Audio::AudioStream *getAudioStream() const override { return _stream; }
+
+private:
+	bool openVorbis(const byte *header, size_t headerSize) {
+		const byte *packets[3];
+		size_t sizes[3];
+
+		if (!splitXiphHeaders(header, headerSize, packets, sizes))
+			return false;
+
+		vorbis_comment comment;
+
+		vorbis_info_init(&_info);
+		vorbis_comment_init(&comment);
+
+		bool valid = true;
+
+		for (int i = 0; i < 3 && valid; i++) {
+			ogg_packet packet;
+
+			makeOggPacket(packet, packets[i], sizes[i], i);
+			valid = vorbis_synthesis_headerin(&_info, &comment, &packet) == 0;
+		}
+
+		vorbis_comment_clear(&comment);
+
+		if (!valid || vorbis_synthesis_init(&_dsp, &_info) != 0) {
+			vorbis_info_clear(&_info);
+			return false;
+		}
+
+		vorbis_block_init(&_dsp, &_block);
+		_vorbis = true;
+		_rate = _info.rate;
+		_channels = _info.channels;
+		_packetNumber = 3;
+		return true;
+	}
+
+	void queue(byte *buffer, uint32 size, byte flags) {
+		if (_channels == 2)
+			flags |= Audio::FLAG_STEREO;
+
+		_samples += size / (2 * _channels);
+		_stream->queueBuffer(buffer, size, DisposeAfterUse::YES, flags);
+	}
+
+	Audio::QueuingAudioStream *_stream;
+	bool _vorbis;
+	vorbis_info _info;
+	vorbis_dsp_state _dsp;
+	vorbis_block _block;
+	int _rate;
+	int _channels;
+	uint64 _samples;
+	int _packetNumber;
+};
+
+MKVDecoder::MKVDecoder() : _fileStream(nullptr), _reader(nullptr), _segment(nullptr), _cluster(nullptr),
+		_blockEntry(nullptr), _videoTrack(nullptr), _audioTrack(nullptr), _videoNumber(-1), _audioNumber(-1),
+		_finished(false) {
 }
 
 MKVDecoder::~MKVDecoder() {
 	close();
 }
 
-static uint64 xiph_lace_value(byte **np) {
-	uint64 lace;
-	uint64 value;
-	byte *p = *np;
-
-	lace = *p++;
-	value = lace;
-	while (lace == 255) {
-		lace = *p++;
-		value += lace;
-	}
-
-	*np = p;
-	return value;
-}
-
 bool MKVDecoder::loadStream(Common::SeekableReadStream *stream) {
 	close();
 
-	warning("MKVDecoder::loadStream()");
-
+	_fileStream = stream;
 	_reader = new mkvparser::MkvReader(stream);
 
 	long long pos = 0;
 	mkvparser::EBMLHeader ebmlHeader;
-	ebmlHeader.Parse(_reader, pos);
 
-	long long ret = mkvparser::Segment::CreateInstance(_reader, pos, _pSegment);
-	if (ret) {
-		error("MKVDecoder::loadStream(): Segment::CreateInstance() failed (%lld).", ret);
+	if (ebmlHeader.Parse(_reader, pos) < 0 || mkvparser::Segment::CreateInstance(_reader, pos, _segment) != 0 ||
+	    !_segment || _segment->Load() < 0 || !_segment->GetTracks()) {
+		warning("MKVDecoder: Not a Matroska file");
+		close();
+		return false;
 	}
 
-	ret = _pSegment->Load();
-	if (ret) {
-		error("MKVDecoder::loadStream(): Segment::Load() failed (%lld).", ret);
-	}
+	const mkvparser::Tracks *tracks = _segment->GetTracks();
+	const mkvparser::Track *audio = nullptr;
+	long subtitles = -1;
 
-	_pTracks = _pSegment->GetTracks();
+	for (unsigned long i = 0; i < tracks->GetTracksCount(); i++) {
+		const mkvparser::Track *track = tracks->GetTrackByIndex(i);
 
-	uint32 i = 0;
-	const unsigned long j = _pTracks->GetTracksCount();
-
-	debugC(1, kDebugLevelGVideo, "Number of tracks: %lu", j);
-
-	enum {VIDEO_TRACK = 1, AUDIO_TRACK = 2};
-	_vTrack = -1;
-	_aTrack = -1;
-
-	while (i != j) {
-		const mkvparser::Track *const pTrack = _pTracks->GetTrackByIndex(i++);
-
-		if (pTrack == NULL)
+		if (!track)
 			continue;
 
-		const long long trackType = pTrack->GetType();
-		if (trackType == mkvparser::Track::kVideo && _vTrack < 0) {
-			_vTrack = pTrack->GetNumber();
+		if (track->GetType() == mkvparser::Track::kVideo && !_videoTrack) {
+			PictureDecoder *decoder = createPictureDecoder(track->GetCodecId());
+			size_t headerSize = 0;
+			const byte *header = track->GetCodecPrivate(headerSize);
 
-			_videoTrack = new VPXVideoTrack(pTrack);
+			if (!decoder || !decoder->open(header, headerSize)) {
+				warning("MKVDecoder: Unsupported video codec '%s'", track->GetCodecId());
+				delete decoder;
+				continue;
+			}
 
+			const mkvparser::VideoTrack *video = static_cast<const mkvparser::VideoTrack *>(track);
+
+			_videoNumber = track->GetNumber();
+			_videoTrack = new MKVVideoTrack(decoder, video->GetWidth(), video->GetHeight(), _finished);
 			addTrack(_videoTrack);
-		}
+		} else if (track->GetType() == mkvparser::Track::kAudio) {
+			if (!audio || (!isWanted(audio, _audioLanguages) && isWanted(track, _audioLanguages)))
+				audio = track;
+		} else if (track->GetType() == mkvparser::Track::kSubtitle) {
+			const char *codec = track->GetCodecId();
 
-		if (trackType == mkvparser::Track::kAudio && _aTrack < 0) {
-			_aTrack = pTrack->GetNumber();
-
-			const mkvparser::AudioTrack *const pAudioTrack = static_cast<const mkvparser::AudioTrack *>(pTrack);
-
-			size_t audioHeaderSize;
-			byte *audioHeader = const_cast<byte *>(pAudioTrack->GetCodecPrivate(audioHeaderSize));
-
-			if (audioHeaderSize < 1) {
-				warning("Strange audio track in movie.");
-				_aTrack = -1;
-				continue;
-			}
-
-			byte *p = audioHeader;
-
-			uint count = *p++ + 1;
-			if (count != 3) {
-				warning("Strange audio track in movie.");
-				_aTrack = -1;
-				continue;
-			}
-
-			_audioTrack = new VorbisAudioTrack(pTrack);
-			addTrack(_audioTrack);
+			if (subtitles < 0 && codec && !strncmp(codec, "S_TEXT/", 7) && isWanted(track, _subtitleLanguages))
+				subtitles = track->GetNumber();
 		}
 	}
 
-	if (_vTrack < 0)
-		error("Movie error: No video in movie file.");
-
-	if (_aTrack < 0)
-		error("Movie error: No sound found.");
-
-	const unsigned long long clusterCount = _pSegment->GetCount();
-
-	if (clusterCount == 0) {
-		error("Movie error: Segment has no clusters.\n");
-	}
-
-	_frame = new byte[256 * 1024];
-	if (!_frame)
+	if (!_videoTrack) {
+		warning("MKVDecoder: No video that can be decoded");
+		close();
 		return false;
-
-	_cluster = _pSegment->GetFirst();
-
-	if (_cluster->GetFirst(_pBlockEntry))
-		error("_cluster::GetFirst() failed");
-
-	if ((_pBlockEntry == NULL) || _pBlockEntry->EOS()) {
-		_cluster = _pSegment->GetNext(_cluster);
-		if ((_cluster == NULL) || _cluster->EOS()) {
-			error("Error: No movie found in the movie file.");
-		}
-		if (_cluster->GetFirst(_pBlockEntry))
-			error("_cluster::GetFirst() failed");
 	}
 
-	_pBlock = _pBlockEntry->GetBlock();
-	_trackNum = _pBlock->GetTrackNumber();
-	_frameCount = _pBlock->GetFrameCount();
-	_fileStream = stream;
+	if (audio) {
+		MKVAudioTrack *track = new MKVAudioTrack(getSoundType());
 
+		if (track->open(static_cast<const mkvparser::AudioTrack *>(audio))) {
+			_audioTrack = track;
+			_audioNumber = audio->GetNumber();
+			addTrack(_audioTrack);
+		} else {
+			warning("MKVDecoder: Unsupported audio codec '%s'", audio->GetCodecId());
+			delete track;
+		}
+	}
+
+	if (subtitles >= 0)
+		loadSubtitles(subtitles);
+
+	_cluster = _segment->GetFirst();
+	_blockEntry = nullptr;
+	readNextPacket();
 	return true;
 }
 
 void MKVDecoder::close() {
 	VideoDecoder::close();
 
-	delete _fileStream;
-	_fileStream = nullptr;
+	delete _segment;
+	_segment = nullptr;
 	delete _reader;
 	_reader = nullptr;
+	delete _fileStream;
+	_fileStream = nullptr;
+
+	_cluster = nullptr;
+	_blockEntry = nullptr;
+	_videoTrack = nullptr;
+	_audioTrack = nullptr;
+	_videoNumber = _audioNumber = -1;
+	_finished = false;
+	_subtitles.clear();
+}
+
+Audio::Timestamp MKVDecoder::getDuration() const {
+	const long long duration = _segment && _segment->GetInfo() ? _segment->GetInfo()->GetDuration() : -1;
+
+	return Audio::Timestamp(duration > 0 ? (uint32)(duration / 1000000) : 0, 1000);
+}
+
+const mkvparser::BlockEntry *MKVDecoder::nextBlockEntry() {
+	while (_cluster && !_cluster->EOS()) {
+		const mkvparser::BlockEntry *entry = nullptr;
+		const long result = _blockEntry ? _cluster->GetNext(_blockEntry, entry) : _cluster->GetFirst(entry);
+
+		if (result < 0)
+			break;
+
+		if (entry && !entry->EOS()) {
+			_blockEntry = entry;
+			return entry;
+		}
+
+		_cluster = _segment->GetNext(_cluster);
+		_blockEntry = nullptr;
+	}
+
+	_cluster = nullptr;
+	return nullptr;
+}
+
+bool MKVDecoder::demuxBlock(uint32 skipTo) {
+	const mkvparser::BlockEntry *entry = nextBlockEntry();
+
+	if (!entry) {
+		_finished = true;
+
+		if (_audioTrack)
+			_audioTrack->finish();
+
+		return false;
+	}
+
+	const mkvparser::Block *block = entry->GetBlock();
+	const long number = (long)block->GetTrackNumber();
+
+	if (number != _videoNumber && number != _audioNumber)
+		return true;
+
+	const uint32 time = (uint32)(MAX<long long>(0, block->GetTime(_cluster)) / 1000000);
+	Common::Array<byte> data;
+
+	for (int i = 0; i < block->GetFrameCount(); i++) {
+		const mkvparser::Block::Frame &frame = block->GetFrame(i);
+
+		data.resize(frame.len);
+
+		if (frame.len > 0 && frame.Read(_reader, data.begin()) < 0)
+			continue;
+
+		if (number == _videoNumber) {
+			if (time <= skipTo && block->IsKey())
+				_videoTrack->clearPackets();
+
+			_videoTrack->addPacket(time, data);
+		} else if (time >= skipTo) {
+			_audioTrack->decode(data);
+		}
+	}
+
+	return true;
 }
 
 void MKVDecoder::readNextPacket() {
-
-	// First, let's get our frame
-	if (_cluster == nullptr || _cluster->EOS()) {
-		_videoTrack->setEndOfVideo();
-		if (!_audioTrack->hasAudio())
-			_audioTrack->setEndOfAudio();
+	if (!_videoTrack)
 		return;
-	}
 
-	// ensure we have enough buffers in the stream
-	while (_audioTrack->needsAudio()) {
-		if (_frameCounter >= _frameCount) {
-		_cluster->GetNext(_pBlockEntry, _pBlockEntry);
-
-			if ((_pBlockEntry == NULL) || _pBlockEntry->EOS()) {
-				_cluster = _pSegment->GetNext(_cluster);
-				if ((_cluster == NULL) || _cluster->EOS()) {
-					_videoTrack->setEndOfVideo();
-					_audioTrack->setEndOfAudio();
-					return;
-				}
-				int ret = _cluster->GetFirst(_pBlockEntry);
-				if (ret < 0)
-					error("MKVDecoder::readNextPacket(): GetFirst() failed");
-			}
-
-			_pBlock  = _pBlockEntry->GetBlock();
-			_trackNum = _pBlock->GetTrackNumber();
-			_frameCount = _pBlock->GetFrameCount();
-			_frameCounter = 0;
-		}
-
-		const mkvparser::Block::Frame &theFrame = _pBlock->GetFrame(_frameCounter);
-		const uint32 size = theFrame.len;
-
-		if (size > sizeof(_frame)) {
-			if (_frame)
-				delete[] _frame;
-			_frame = new unsigned char[size];
-			if (!_frame)
-				return;
-		}
-
-		if (_trackNum == _vTrack) {
-			theFrame.Read(_reader, _frame);
-			_videoTrack->decodeFrame(_frame, size);
-		} else if (_trackNum == _aTrack) {
-			if (size > 0) {
-				theFrame.Read(_reader, _frame);
-				queueAudio(size);
-			}
-		} else {
-			warning("Unprocessed track %lld", _trackNum);
-		}
-		++_frameCounter;
+	// The start time of the next picture has to be known, and the sound has to
+	// be ahead of it, or the clock that follows the sound would stop
+	while (!_finished && (_videoTrack->getPacketCount() < 2 ||
+	       (_audioTrack && _audioTrack->getQueuedTime() < _videoTrack->getNextFrameStartTime() + kAudioLeadMs))) {
+		if (!demuxBlock(0))
+			break;
 	}
 }
 
-MKVDecoder::VPXVideoTrack::VPXVideoTrack(const mkvparser::Track *const pTrack) {
-	const mkvparser::VideoTrack *const pVideoTrack = static_cast<const mkvparser::VideoTrack *>(pTrack);
+bool MKVDecoder::seekIntern(const Audio::Timestamp &time) {
+	const uint32 target = time.msecs();
 
-	_width = pVideoTrack->GetWidth();
-	_height = pVideoTrack->GetHeight();
-	_pixelFormat = Image::Codec::getDefaultYUVFormat();
+	_cluster = _segment->GetFirst();
+	_blockEntry = nullptr;
+	_finished = false;
+	_videoTrack->reset();
 
-	debugC(1, kDebugLevelGVideo, "VideoTrack: %d x %d", _width, _height);
+	if (_audioTrack)
+		_audioTrack->reset(target);
 
-	_endOfVideo = false;
-	_nextFrameStartTime = 0.0;
-	_curFrame = -1;
+	// Gather the packets from the last key frame before the time
+	while (!_videoTrack->hasPacketAt(target)) {
+		if (!demuxBlock(target))
+			break;
 
-	_codec = new vpx_codec_ctx_t;
-
-	/* Initialize video codec */
-	if (vpx_codec_dec_init(_codec, &vpx_codec_vp8_dx_algo, NULL, 0))
-		error("Failed to initialize decoder for movie.");
-}
-
-MKVDecoder::VPXVideoTrack::~VPXVideoTrack() {
-	// The last frame is not freed in decodeNextFrame(), clear it hear instead.
-	_surface.free();
-	delete _codec;
-}
-
-bool MKVDecoder::VPXVideoTrack::endOfTrack() const {
-	if (_endOfVideo && _displayQueue.size())
-		return false;
-	return _endOfVideo;
-}
-
-const Graphics::Surface *MKVDecoder::VPXVideoTrack::decodeNextFrame() {
-	if (_displayQueue.size()) {
-		if (_surface.getPixels())
-			_surface.free();
-		_surface = _displayQueue.pop();
-	}
-	return &_surface;
-}
-
-bool MKVDecoder::VPXVideoTrack::decodeFrame(byte *frame, long size) {
-
-	//warning("In within decodeFrame");
-
-	/* Decode the frame */
-	if (vpx_codec_decode(_codec, frame, size, NULL, 0))
-		error("Failed to decode frame");
-
-	// Let's decode an image frame!
-	vpx_codec_iter_t iter = NULL;
-	vpx_image_t *img;
-	Graphics::Surface tmp;
-	tmp.create(getWidth(), getHeight(), getPixelFormat());
-
-	/* Get frame data */
-	while ((img = vpx_codec_get_frame(_codec, &iter))) {
-		if (img->fmt != VPX_IMG_FMT_I420)
-			error("Movie error. The movie is not in I420 colour format, which is the only one I can hanlde at the moment.");
-
-		YUVToRGBMan.convert420(&tmp, Graphics::YUVToRGBManager::kScaleITU, img->planes[0], img->planes[1], img->planes[2], img->d_w, img->d_h, img->stride[0], img->stride[1]);
-		_displayQueue.push(tmp);
-	}
-	return false;
-}
-
-MKVDecoder::VorbisAudioTrack::VorbisAudioTrack(const mkvparser::Track *const pTrack) :
-		AudioTrack(Audio::Mixer::kPlainSoundType) {
-
-	vorbis_comment vorbisComment;
-
-	const mkvparser::AudioTrack *const pAudioTrack = static_cast<const mkvparser::AudioTrack *>(pTrack);
-
-	const long long audioChannels = pAudioTrack->GetChannels();
-	const long long audioBitDepth = pAudioTrack->GetBitDepth();
-	const double audioSampleRate = pAudioTrack->GetSamplingRate();
-
-	debugC(1, kDebugLevelGVideo, "audioChannels %lld audioBitDepth %lld audioSamplerate %f", audioChannels, audioBitDepth, audioSampleRate);
-
-	size_t audioHeaderSize;
-	byte *audioHeader = const_cast<byte *>(pAudioTrack->GetCodecPrivate(audioHeaderSize));
-	byte *p = audioHeader;
-
-	uint count = *p++ + 1;
-
-	uint64 sizes[3], total;
-
-	int l = 0;
-	total = 0;
-	while (--count) {
-		sizes[l] = xiph_lace_value(&p);
-		total += sizes[l];
-		l += 1;
-	}
-	sizes[l] = audioHeaderSize - total - (p - audioHeader);
-
-	// initialize vorbis
-	vorbis_info_init(&_vorbisInfo);
-	vorbis_comment_init(&vorbisComment);
-	memset(&_vorbisDSP, 0, sizeof(_vorbisDSP));
-	memset(&_vorbisBlock, 0, sizeof(_vorbisBlock));
-
-	oggPacket.e_o_s = false;
-	oggPacket.granulepos = 0;
-	oggPacket.packetno = 0;
-	int r;
-	for (int s = 0; s < 3; s++) {
-		oggPacket.packet = p;
-		oggPacket.bytes = sizes[s];
-		oggPacket.b_o_s = oggPacket.packetno == 0;
-		r = vorbis_synthesis_headerin(&_vorbisInfo, &vorbisComment, &oggPacket);
-		if (r)
-			warning("vorbis_synthesis_headerin failed, error: %d", r);
-		oggPacket.packetno++;
-		p += sizes[s];
+		if (_videoTrack->getPacketCount() > 1024)
+			_videoTrack->skipPackets();
 	}
 
-	r = vorbis_synthesis_init(&_vorbisDSP, &_vorbisInfo);
-	if(r)
-		error("vorbis_synthesis_init, error: %d", r);
-	r = vorbis_block_init(&_vorbisDSP, &_vorbisBlock);
-	if(r)
-		error("vorbis_block_init, error: %d", r);
-
-	_audStream = Audio::makeQueuingAudioStream(_vorbisInfo.rate, _vorbisInfo.channels != 1);
-	_endOfAudio = false;
+	_videoTrack->skipPackets();
+	readNextPacket();
+	return true;
 }
 
-MKVDecoder::VorbisAudioTrack::~VorbisAudioTrack() {
-	vorbis_dsp_clear(&_vorbisDSP);
-	vorbis_block_clear(&_vorbisBlock);
-	delete _audStream;
-}
+void MKVDecoder::loadSubtitles(long trackNumber) {
+	const long long scale = _segment->GetInfo() ? _segment->GetInfo()->GetTimeCodeScale() : 1000000;
 
-Audio::AudioStream *MKVDecoder::VorbisAudioTrack::getAudioStream() const {
-	return _audStream;
-}
+	_cluster = _segment->GetFirst();
+	_blockEntry = nullptr;
 
-#ifndef USE_TREMOR
-static double rint(double v) {
-	return floor(v + 0.5);
-}
-#endif
+	const mkvparser::BlockEntry *entry;
 
-bool MKVDecoder::VorbisAudioTrack::decodeSamples(byte *frame, long size) {
-#ifdef USE_TREMOR
-	ogg_int32_t **pcm;
-#else
-	float **pcm;
-#endif
+	while ((entry = nextBlockEntry())) {
+		const mkvparser::Block *block = entry->GetBlock();
 
-	int32 numSamples = vorbis_synthesis_pcmout(&_vorbisDSP, &pcm);
+		if (block->GetTrackNumber() != trackNumber || entry->GetKind() != mkvparser::BlockEntry::kBlockGroup ||
+		    block->GetFrameCount() < 1)
+			continue;
 
-	if (numSamples > 0) {
-		int32 channels = _vorbisInfo.channels;
-		long bytespersample = _vorbisInfo.channels * 2;
+		const mkvparser::Block::Frame &frame = block->GetFrame(0);
+		Common::Array<byte> data(frame.len);
 
-		char *buffer = (char*)malloc(bytespersample * numSamples * sizeof(char));
-		if (!buffer)
-			error("MKVDecoder::readNextPacket(): buffer allocation failed");
+		if (frame.len <= 0 || frame.Read(_reader, data.begin()) < 0)
+			continue;
 
-		for (int32 i = 0; i < channels; i++) { /* It's faster in this order */
-#ifdef USE_TREMOR
-			ogg_int32_t *src = pcm[i];
-#else
-			float *src = pcm[i];
-#endif
-			short *dest = ((short *)buffer) + i;
-			for (int32 j = 0; j < numSamples; j++) {
-#ifdef USE_TREMOR
-				int val = (int)(src[j] >> 9);
-#else
-				int val = rint(src[j] * 32768.f);
-#endif
-				val = CLIP(val, -32768, 32767);
-				*dest = (short)val;
-				dest += channels;
-			}
-		}
+		const long long duration = static_cast<const mkvparser::BlockGroup *>(entry)->GetDurationTimeCode();
+		Subtitle subtitle;
 
-		byte flags = Audio::FLAG_16BITS;
-
-		if (_audStream->isStereo())
-			flags |= Audio::FLAG_STEREO;
-
-#ifdef SCUMM_LITTLE_ENDIAN
-		flags |= Audio::FLAG_LITTLE_ENDIAN;
-#endif
-		int64 audioBufferLen = bytespersample * numSamples;
-		_audStream->queueBuffer((byte *)buffer, audioBufferLen, DisposeAfterUse::YES, flags);
-		vorbis_synthesis_read(&_vorbisDSP, numSamples);
-		return true;
+		subtitle.start = (uint32)(block->GetTime(_cluster) / 1000000);
+		subtitle.end = subtitle.start + (uint32)(MAX<long long>(0, duration) * scale / 1000000);
+		subtitle.text = Common::String((const char *)data.begin(), data.size());
+		_subtitles.push_back(subtitle);
 	}
-	return false;
 }
 
-bool MKVDecoder::VorbisAudioTrack::hasAudio() const {
-	return _audStream->numQueuedStreams() > 0;
-}
-
-bool MKVDecoder::VorbisAudioTrack::needsAudio() const {
-	// TODO: 10 is very arbitrary. We probably should do something like QuickTime does.
-	return _audStream->numQueuedStreams() < 10;
-}
-
-bool MKVDecoder::VorbisAudioTrack::synthesizePacket(byte *frame, long size) {
-	bool res = true;
-	oggPacket.packet = frame;
-	oggPacket.bytes = size;
-	oggPacket.b_o_s = false;
-	oggPacket.packetno++;
-	oggPacket.granulepos = -1;
-	if (vorbis_synthesis(&_vorbisBlock, &oggPacket) == 0) { // test for success
-		if(vorbis_synthesis_blockin(&_vorbisDSP, &_vorbisBlock)) {
-			res = false;
-			warning("vorbis_synthesis_blockin failed");
-		}
-	}
-	else {
-		res = false;
-		warning("Vorbis synthesis failed");
-	}
-	return res;
-}
-
-bool MKVDecoder::queueAudio(long size) {
-	bool queuedAudio = false;
-
-	if (_audioTrack->synthesizePacket(_frame, size) && _audioTrack->decodeSamples(_frame, size))
-		queuedAudio = true;
-
-	return queuedAudio;
-}
 } // End of namespace Video
