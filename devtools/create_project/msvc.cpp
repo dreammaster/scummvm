@@ -68,6 +68,7 @@ std::string MSVCProvider::getLibraryFromFeature(const char *feature, const Build
 		{     "mpeg2", "mpeg2.lib",                 nullptr,           kSDLVersionAny, nullptr                                           },
 		{ "theoradec", "theora.lib",                nullptr,           kSDLVersionAny, nullptr                                           },
 		{       "vpx", "vpx.lib",                   nullptr,           kSDLVersionAny, nullptr                                           },
+		{      "webp", "libwebp.lib",               nullptr,           kSDLVersionAny, nullptr                                           },
 		{ "freetype2", "freetype.lib",              "freetyped.lib",   kSDLVersionAny, nullptr                                           },
 		{      "jpeg", "jpeg.lib",                  nullptr,           kSDLVersionAny, nullptr                                           },
 		{"fluidsynth", "fluidsynth.lib",            nullptr,           kSDLVersionAny, nullptr                                           },

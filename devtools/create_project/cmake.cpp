@@ -57,6 +57,7 @@ const CMakeProvider::Library *CMakeProvider::getLibraryFromFeature(const char *f
 		LibraryProps("tremor", "vorbisidec").Libraries("vorbisidec"),
 		LibraryProps("theoradec", "theoradec").Libraries("theoradec"),
 		LibraryProps("vpx", "vpx").Libraries("vpx"),
+		LibraryProps("webp", "libwebp").Libraries("webp"),
 		LibraryProps("fluidsynth", "fluidsynth").Libraries("fluidsynth"),
 		LibraryProps("faad", "faad2").Libraries("faad"),
 		LibraryProps("fribidi", "fribidi").Libraries("fribidi"),

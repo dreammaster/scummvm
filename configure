@@ -176,6 +176,7 @@ _gif=auto
 _sjis=auto
 _theoradec=auto
 _vpx=auto
+_webp=auto
 _faad=auto
 _fluidsynth=auto
 _fluidlite=auto
@@ -363,6 +364,7 @@ add_component lua "Lua" "_lua" "USE_LUA"
 add_component mactoolbox "Mac Toolbox" "_mactoolbox" "USE_MACTOOLBOX"
 add_component mfc "MFC" "_mfc" "USE_MFC"
 add_component vpx "libvpx" "_vpx" "USE_VPX"
+add_component webp "libwebp" "_webp" "USE_WEBP"
 add_component theoradec "libtheoradec" "_theoradec" "USE_THEORADEC"
 add_component midi "MIDI synthesis" "_midi" "USE_MIDI"
 add_component mpc "MPC" "_libmpcdec" "USE_MPCDEC"
@@ -1174,6 +1176,8 @@ Optional Libraries:
 
   --with-vpx-prefix=DIR    prefix where libtvpx is installed (optional)
   --disable-vpx            disable VP8/VP9 decoder [autodetect]
+  --with-webp-prefix=DIR   prefix where libwebp is installed (optional)
+  --disable-webp           disable WebP image support [autodetect]
 
   --with-faad-prefix=DIR   prefix where libfaad is installed (optional)
   --disable-faad           disable AAC decoder [autodetect]
@@ -1379,6 +1383,8 @@ for ac_option in $@; do
 	--disable-theoradec)          _theoradec=no          ;;
 	--enable-theoradec)           _theoradec=yes         ;;
 	--disable-vpx)                _vpx=no                ;;
+	--disable-webp)               _webp=no               ;;
+	--enable-webp)                _webp=yes              ;;
 	--enable-vpx)                 _vpx=yes               ;;
 	--disable-faad)               _faad=no               ;;
 	--enable-faad)                _faad=yes              ;;
@@ -1573,6 +1579,11 @@ for ac_option in $@; do
 		THEORADEC_CFLAGS="-I$arg/include"
 		THEORADEC_LIBS="-L$arg/lib -ltheoradec"
 		THEORADEC_PREFIX="$arg"
+		;;
+	--with-webp-prefix=*)
+		arg=`echo $ac_option | cut -d '=' -f 2`
+		WEBP_CFLAGS="-I$arg/include"
+		WEBP_LIBS="-L$arg/lib -lwebp"
 		;;
 	--with-vpx-prefix=*)
 		arg=`echo $ac_option | cut -d '=' -f 2`
@@ -5897,6 +5908,31 @@ fi
 
 #
 # Check for VP8/VP9 Decoder
+#
+# Check for libwebp
+#
+echocheck "libwebp"
+if test "$_webp" = auto ; then
+	_webp=no
+	if test "$_pkg_config" = "yes" && $_pkgconfig --exists libwebp; then
+		append_var WEBP_LIBS "`$_pkgconfig --libs libwebp`"
+		append_var WEBP_CFLAGS "`$_pkgconfig --cflags libwebp`"
+	else
+		append_var WEBP_LIBS "-lwebp"
+	fi
+	cat > $TMPC << EOF
+#include <webp/decode.h>
+#include <webp/encode.h>
+int main(void) { return WebPGetDecoderVersion() + WebPGetEncoderVersion() == 0; }
+EOF
+	cc_check $WEBP_CFLAGS $WEBP_LIBS && _webp=yes
+fi
+if test "$_webp" = yes ; then
+	append_var LIBS "$WEBP_LIBS"
+	append_var INCLUDES "$WEBP_CFLAGS"
+fi
+echo "$_webp"
+
 #
 echocheck "libvpx >= 1.6"
 if test "$_vorbis" = no && test "$_tremor" = no ; then

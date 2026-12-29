@@ -544,6 +544,10 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		DEF_LOCALLIB_STATIC("libvpx");
 		DEF_LOCALXCFRAMEWORK("vpx", projectOutputDirectory);
 	}
+	if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
+		DEF_LOCALLIB_STATIC("libwebp");
+		DEF_LOCALXCFRAMEWORK("webp", projectOutputDirectory);
+	}
 	if (CONTAINS_DEFINE(setup.defines, "USE_ZLIB")) {
 		DEF_SYSTBD("libz");
 	}
@@ -677,6 +681,9 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		if (CONTAINS_DEFINE(setup.defines, "USE_VPX")) {
 			frameworks_osx.push_back(getLibString("vpx", setup.useXCFramework));
 		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
+			frameworks_osx.push_back(getLibString("webp", setup.useXCFramework));
+		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_ZLIB")) {
 			frameworks_osx.push_back("libz.tbd");
 		}
@@ -772,6 +779,9 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_VPX")) {
 			frameworks_iOS.push_back(getLibString("vpx", setup.useXCFramework));
+		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
+			frameworks_iOS.push_back(getLibString("webp", setup.useXCFramework));
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_MAD")) {
 			frameworks_iOS.push_back(getLibString("mad", setup.useXCFramework));
@@ -895,6 +905,9 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_VPX")) {
 			frameworks_tvOS.push_back(getLibString("vpx", setup.useXCFramework));
+		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
+			frameworks_tvOS.push_back(getLibString("webp", setup.useXCFramework));
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_MAD")) {
 			frameworks_tvOS.push_back(getLibString("mad", setup.useXCFramework));
