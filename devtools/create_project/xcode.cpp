@@ -548,6 +548,12 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		DEF_LOCALLIB_STATIC("libwebp");
 		DEF_LOCALXCFRAMEWORK("webp", projectOutputDirectory);
 	}
+	if (CONTAINS_DEFINE(setup.defines, "USE_OPUS")) {
+		DEF_LOCALLIB_STATIC("libopus");
+		DEF_LOCALLIB_STATIC("libopusfile");
+		DEF_LOCALXCFRAMEWORK("opus", projectOutputDirectory);
+		DEF_LOCALXCFRAMEWORK("opusfile", projectOutputDirectory);
+	}
 	if (CONTAINS_DEFINE(setup.defines, "USE_ZLIB")) {
 		DEF_SYSTBD("libz");
 	}
@@ -684,6 +690,10 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
 			frameworks_osx.push_back(getLibString("webp", setup.useXCFramework));
 		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_OPUS")) {
+			frameworks_osx.push_back(getLibString("opus", setup.useXCFramework));
+			frameworks_osx.push_back(getLibString("opusfile", setup.useXCFramework));
+		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_ZLIB")) {
 			frameworks_osx.push_back("libz.tbd");
 		}
@@ -782,6 +792,10 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
 			frameworks_iOS.push_back(getLibString("webp", setup.useXCFramework));
+		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_OPUS")) {
+			frameworks_iOS.push_back(getLibString("opus", setup.useXCFramework));
+			frameworks_iOS.push_back(getLibString("opusfile", setup.useXCFramework));
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_MAD")) {
 			frameworks_iOS.push_back(getLibString("mad", setup.useXCFramework));
@@ -908,6 +922,10 @@ void XcodeProvider::setupFrameworksBuildPhase(const BuildSetup &setup) {
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_WEBP")) {
 			frameworks_tvOS.push_back(getLibString("webp", setup.useXCFramework));
+		}
+		if (CONTAINS_DEFINE(setup.defines, "USE_OPUS")) {
+			frameworks_tvOS.push_back(getLibString("opus", setup.useXCFramework));
+			frameworks_tvOS.push_back(getLibString("opusfile", setup.useXCFramework));
 		}
 		if (CONTAINS_DEFINE(setup.defines, "USE_MAD")) {
 			frameworks_tvOS.push_back(getLibString("mad", setup.useXCFramework));

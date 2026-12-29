@@ -177,6 +177,7 @@ _sjis=auto
 _theoradec=auto
 _vpx=auto
 _webp=auto
+_opus=auto
 _faad=auto
 _fluidsynth=auto
 _fluidlite=auto
@@ -368,6 +369,7 @@ add_component webp "libwebp" "_webp" "USE_WEBP"
 add_component theoradec "libtheoradec" "_theoradec" "USE_THEORADEC"
 add_component midi "MIDI synthesis" "_midi" "USE_MIDI"
 add_component mpc "MPC" "_libmpcdec" "USE_MPCDEC"
+add_component opus "Opus" "_opus" "USE_OPUS"
 add_component mpeg2 "mpeg2" "_mpeg2" "USE_MPEG2"
 add_component mpeg4 "MPEG-4 Part 2 Simple Profile" "_mpeg4" "USE_MPEG4"
 add_component msmpeg4 "Microsoft MPEG-4 v3" "_msmpeg4" "USE_MSMPEG4"
@@ -1178,6 +1180,8 @@ Optional Libraries:
   --disable-vpx            disable VP8/VP9 decoder [autodetect]
   --with-webp-prefix=DIR   prefix where libwebp is installed (optional)
   --disable-webp           disable WebP image support [autodetect]
+  --with-opus-prefix=DIR   prefix where opusfile is installed (optional)
+  --disable-opus           disable Opus support [autodetect]
 
   --with-faad-prefix=DIR   prefix where libfaad is installed (optional)
   --disable-faad           disable AAC decoder [autodetect]
@@ -1385,6 +1389,8 @@ for ac_option in $@; do
 	--disable-vpx)                _vpx=no                ;;
 	--disable-webp)               _webp=no               ;;
 	--enable-webp)                _webp=yes              ;;
+	--disable-opus)               _opus=no               ;;
+	--enable-opus)                _opus=yes              ;;
 	--enable-vpx)                 _vpx=yes               ;;
 	--disable-faad)               _faad=no               ;;
 	--enable-faad)                _faad=yes              ;;
@@ -1579,6 +1585,11 @@ for ac_option in $@; do
 		THEORADEC_CFLAGS="-I$arg/include"
 		THEORADEC_LIBS="-L$arg/lib -ltheoradec"
 		THEORADEC_PREFIX="$arg"
+		;;
+	--with-opus-prefix=*)
+		arg=`echo $ac_option | cut -d '=' -f 2`
+		OPUS_CFLAGS="-I$arg/include -I$arg/include/opus"
+		OPUS_LIBS="-L$arg/lib -lopusfile -lopus -logg"
 		;;
 	--with-webp-prefix=*)
 		arg=`echo $ac_option | cut -d '=' -f 2`
@@ -5908,6 +5919,30 @@ fi
 
 #
 # Check for VP8/VP9 Decoder
+#
+# Check for Opus
+#
+echocheck "Opus (opusfile)"
+if test "$_opus" = auto ; then
+	_opus=no
+	if test "$_pkg_config" = "yes" && $_pkgconfig --exists opusfile; then
+		append_var OPUS_LIBS "`$_pkgconfig --libs opusfile`"
+		append_var OPUS_CFLAGS "`$_pkgconfig --cflags opusfile`"
+	else
+		append_var OPUS_LIBS "-lopusfile -lopus -logg"
+	fi
+	cat > $TMPC << EOF
+#include <opusfile.h>
+int main(void) { op_free(0); return 0; }
+EOF
+	cc_check $OPUS_CFLAGS $OPUS_LIBS && _opus=yes
+fi
+if test "$_opus" = yes ; then
+	append_var LIBS "$OPUS_LIBS"
+	append_var INCLUDES "$OPUS_CFLAGS"
+fi
+echo "$_opus"
+
 #
 # Check for libwebp
 #

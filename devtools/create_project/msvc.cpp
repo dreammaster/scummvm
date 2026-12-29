@@ -69,6 +69,7 @@ std::string MSVCProvider::getLibraryFromFeature(const char *feature, const Build
 		{ "theoradec", "theora.lib",                nullptr,           kSDLVersionAny, nullptr                                           },
 		{       "vpx", "vpx.lib",                   nullptr,           kSDLVersionAny, nullptr                                           },
 		{      "webp", "libwebp.lib",               nullptr,           kSDLVersionAny, nullptr                                           },
+		{      "opus", "opusfile.lib opus.lib",     nullptr,           kSDLVersionAny, nullptr                                           },
 		{ "freetype2", "freetype.lib",              "freetyped.lib",   kSDLVersionAny, nullptr                                           },
 		{      "jpeg", "jpeg.lib",                  nullptr,           kSDLVersionAny, nullptr                                           },
 		{"fluidsynth", "fluidsynth.lib",            nullptr,           kSDLVersionAny, nullptr                                           },

@@ -1196,6 +1196,7 @@ const Feature s_features[] = {
 	{ "theoradec",   "USE_THEORADEC", true, true,  "Theora decoding support" },
 	{       "vpx",         "USE_VPX", true, false, "VP8/VP9 decoding support" },
 	{      "webp",        "USE_WEBP", true, true,  "WebP image support" },
+	{      "opus",        "USE_OPUS", true, true,  "Opus support" },
 	{ "freetype2",   "USE_FREETYPE2", true, true,  "FreeType support" },
 	{      "jpeg",        "USE_JPEG", true, true,  "libjpeg support" },
 	{"fluidsynth",  "USE_FLUIDSYNTH", true, true,  "FluidSynth support" },
