@@ -75,6 +75,9 @@ private:
 	/** Plays or stops a sound of the list, or shows the sounds that play. */
 	bool Cmd_sound(int argc, const char **argv);
 
+	/** Plays a movie file. */
+	bool Cmd_movie(int argc, const char **argv);
+
 	/** Finds the sounds that the project names. */
 	void findSounds();
 	/** Loads the script in a field of the object; false (and the error is shown) when it is not right. */

@@ -33,6 +33,7 @@ namespace Visionnaire {
 class TPictureIO;
 class TFontManager;
 class TSoundManager;
+union SDL_Event;
 
 /** What a player is told about the movie (the original keeps this in globals of its ffplay: g_subtitleLanguage ...). */
 struct TMovieSettings {
@@ -57,13 +58,16 @@ public:
 
 	/** Starts the movie in `path` (a file the player can read). False when it cannot. */
 	virtual bool Open(const wxString &path, const TMovieSettings &settings) = 0;
-	/** One turn of the loop of the movie: reads the input, decodes and shows what is due. The mouse, touch and controller
-	 *  events are given to `eventFunction` (null: nobody wants them). False when the movie is over. */
-	virtual bool Frame(EventFunction *eventFunction) = 0;
+	/** One turn of the loop of the movie: decodes and shows what is due. False when the movie is over. */
+	virtual bool Frame() = 0;
+	/** A key or a click: ends the movie, if it can be skipped. */
+	virtual void Skip() = 0;
 	/** Closes the movie (the player can be thrown away then). */
 	virtual void Close() = 0;
 	virtual void Pause() = 0;
 	virtual void Resume() = 0;
+	/** ScummVM pauses or goes on (this nests with Pause() and Resume()). */
+	virtual void EnginePause(bool pause) = 0;
 	/** Goes to the time `seconds`. */
 	virtual void Seek(float seconds) = 0;
 	virtual float GetTime() = 0;
@@ -101,9 +105,12 @@ public:
 	bool PlayCutScene(const wxFileName &file, const TMovieSettings &settings, bool encrypted, bool showBlackScreenAfter);
 	/** One frame of the movie: true while it goes on (false: it is over, and Finish() has been called). */
 	bool OneFrame();
+	/** An input event while the movie plays: a key or a click skips it, and it is given to _eventFunction. */
+	void HandleEvent(SDL_Event &event);
 	void Finish();
 	void Pause();
 	void Resume();
+	void EnginePause(bool pause);
 	void Seek(float seconds);
 	float GetTime();
 	float GetDuration();

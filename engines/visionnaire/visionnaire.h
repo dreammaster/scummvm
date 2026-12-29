@@ -53,6 +53,7 @@ private:
 protected:
 	// Engine APIs
 	Common::Error run() override;
+	void pauseEngineIntern(bool pause) override;
 	void initializePath(const Common::FSNode &gamePath) override;
 public:
 	Graphics::Screen *_screen = nullptr;

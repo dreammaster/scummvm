@@ -82,6 +82,7 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("animation", WRAP_METHOD(Console, Cmd_animation));
 	registerCmd("sounds", WRAP_METHOD(Console, Cmd_sounds));
 	registerCmd("sound", WRAP_METHOD(Console, Cmd_sound));
+	registerCmd("movie", WRAP_METHOD(Console, Cmd_movie));
 }
 
 Console::~Console() {
@@ -770,6 +771,23 @@ bool Console::Cmd_lua(int argc, const char **argv) {
 
 	lua_settop(L, top);
 	return true;
+}
+
+bool Console::Cmd_movie(int argc, const char **argv) {
+	if (argc != 2) {
+		debugPrintf("Usage: %s <file, such as videos/video.vv000>\n", argv[0]);
+		return true;
+	}
+
+	const wxString path(argv[1]);
+
+	if (!wxFile::Exists(path)) {
+		debugPrintf("There is no file '%s'\n", argv[1]);
+		return true;
+	}
+
+	static_cast<TGameControl *>(g_pGameControl)->PlayAVI(wxFileName(path.ToU32String()), true, HandleSoundsEnum::kPause);
+	return false;
 }
 
 } // End of namespace Visionnaire

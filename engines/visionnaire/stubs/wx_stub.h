@@ -384,6 +384,8 @@ public:
 	~wxFile();
 
 	static bool Exists(const wxString &path);
+	/** The stream of a file for reading, which the caller deletes; null if there is none. */
+	static Common::SeekableReadStream *CreateReadStream(const wxString &path);
 	long Length() const;
 	/** Mode 2 is for reading and writing, any other for reading. */
 	bool Open(const wxString &path, int mode);

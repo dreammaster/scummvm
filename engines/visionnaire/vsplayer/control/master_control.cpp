@@ -501,6 +501,16 @@ void TMasterControl::SkipMovie() {
 		_movie.Finish();
 }
 
+void TMasterControl::MovieInput(SDL_Event &event) {
+	if (_videoPlaying)
+		_movie.HandleEvent(event);
+}
+
+void TMasterControl::MovieEnginePause(bool pause) {
+	if (_videoPlaying)
+		_movie.EnginePause(pause);
+}
+
 // An event of the mouse, a touch screen or a controller while a movie plays is given to the script.
 void TMasterControl::MovieEvent(void *sdlEvent) {
 	SDL_Event *event = static_cast<SDL_Event *>(sdlEvent);

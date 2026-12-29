@@ -32,6 +32,8 @@ bool Init(const char *archive);
 void CleanUp();
 /** Gives an event to the game. */
 void HandleEvent(const Common::Event &event);
+/** ScummVM pauses or goes on. */
+void EnginePause(bool pause);
 /** One turn of the main loop; a movie that plays is stepped. */
 void ShowFrame();
 

@@ -140,6 +140,11 @@ bool VisionnaireEngine::handleEvents() {
 	return !shouldQuit() && !g_pGameControl->GetQuitGame();
 }
 
+void VisionnaireEngine::pauseEngineIntern(bool pause) {
+	Engine::pauseEngineIntern(pause);
+	EnginePause(pause);
+}
+
 Common::Error VisionnaireEngine::run() {
 	initScreen(640, 480);
 	syncSoundSettings();

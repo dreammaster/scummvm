@@ -26,16 +26,12 @@
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/mmedialib/t_movie.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
+#include "visionnaire/stubs/sdl_stub.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 
 namespace Visionnaire {
 
 Std::vector<TMovie *> TMovie::s_openMovies;
-
-// TODO: the player of the movies. Without one they end at once.
-TMoviePlayer *CreateMoviePlayer() {
-	return nullptr;
-}
 
 TMovie::TMovie() {
 	s_openMovies.push_back(this);
@@ -60,7 +56,7 @@ bool TMovie::Initialize(bool preview) {
 	return true;
 }
 
-// TODO: the headers of the movies in containers are encrypted (`encrypted`), and are to be decrypted in memory
+// TODO: the headers of the Matroska movies in containers are encrypted (`encrypted`), and are to be decrypted in memory
 bool TMovie::PlayCutScene(const wxFileName &file, const TMovieSettings &settings, bool /*encrypted*/, bool showBlackScreenAfter) {
 	if (!_player)
 		return false;
@@ -85,11 +81,22 @@ bool TMovie::OneFrame() {
 	if (!_player)
 		return false;
 
-	if (_player->Frame(_eventFunction.get()))
+	if (_player->Frame())
 		return true;
 
 	Finish();
 	return false;
+}
+
+void TMovie::HandleEvent(SDL_Event &event) {
+	if (!_player)
+		return;
+
+	if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONUP)
+		_player->Skip();
+
+	if (_eventFunction)
+		(*_eventFunction)(&event);
 }
 
 void TMovie::Finish() {
@@ -121,6 +128,11 @@ void TMovie::Pause() {
 void TMovie::Resume() {
 	if (_player)
 		_player->Resume();
+}
+
+void TMovie::EnginePause(bool pause) {
+	if (_player)
+		_player->EnginePause(pause);
 }
 
 void TMovie::Seek(float seconds) {

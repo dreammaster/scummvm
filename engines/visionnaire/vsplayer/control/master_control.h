@@ -152,6 +152,10 @@ public:
 	void MovieResume();
 	void SkipMovie();
 	void MovieEvent(void *sdlEvent);
+	/** Gives an input event to the movie that plays. */
+	void MovieInput(SDL_Event &event);
+	/** ScummVM pauses or goes on while a movie may play. */
+	void MovieEnginePause(bool pause);
 
 	bool UnregisterEngineEventHandler(const wxString &name);
 	bool UnregisterKeyboardEventHandler(const wxString &name);

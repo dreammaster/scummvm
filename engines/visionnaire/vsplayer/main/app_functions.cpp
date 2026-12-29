@@ -332,10 +332,64 @@ static void handleWheel(int direction) {
 	handleSDLEvent(event);
 }
 
-void HandleEvent(const Common::Event &event) {
-	// Nothing is done while a movie plays, and nothing before the game runs
-	if (!g_pGameControl || g_pGameControl->IsVideoPlaying())
+/** While a movie plays, only the movie (and its script) is given keys and clicks. */
+static void handleMovieEvent(const Common::Event &source) {
+	SDL_Event event;
+	int button = 0;
+	bool down = false;
+
+	memset(&event, 0, sizeof(event));
+
+	switch (source.type) {
+	case Common::EVENT_KEYDOWN:
+		event.type = SDL_KEYDOWN;
+		break;
+	case Common::EVENT_LBUTTONDOWN:
+		down = true;
+		// fall through
+	case Common::EVENT_LBUTTONUP:
+		button = 1;
+		break;
+	case Common::EVENT_MBUTTONDOWN:
+		down = true;
+		// fall through
+	case Common::EVENT_MBUTTONUP:
+		button = 2;
+		break;
+	case Common::EVENT_RBUTTONDOWN:
+		down = true;
+		// fall through
+	case Common::EVENT_RBUTTONUP:
+		button = 3;
+		break;
+	default:
 		return;
+	}
+
+	if (button) {
+		event.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+		event.button.button = static_cast<Uint8>(button);
+		event.button.x = source.mouse.x;
+		event.button.y = source.mouse.y;
+	}
+
+	g_pGameControl->MovieInput(event);
+}
+
+void EnginePause(bool pause) {
+	if (g_pGameControl)
+		g_pGameControl->MovieEnginePause(pause);
+}
+
+void HandleEvent(const Common::Event &event) {
+	// Nothing is done before the game runs
+	if (!g_pGameControl)
+		return;
+
+	if (g_pGameControl->IsVideoPlaying()) {
+		handleMovieEvent(event);
+		return;
+	}
 
 	switch (event.type) {
 	case Common::EVENT_KEYDOWN:

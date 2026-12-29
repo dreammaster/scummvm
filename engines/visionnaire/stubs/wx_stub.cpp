@@ -389,6 +389,12 @@ static Common::SeekableReadStream *openForReading(const Common::String &path) {
 	return SearchMan.createReadStreamForMember(Common::Path(path));
 }
 
+Common::SeekableReadStream *wxFile::CreateReadStream(const wxString &path) {
+	const Common::String name = cleanPath(path);
+
+	return name.empty() ? nullptr : openForReading(name);
+}
+
 wxFile::wxFile(const wxString &path) {
 	Open(path, 1);
 }
