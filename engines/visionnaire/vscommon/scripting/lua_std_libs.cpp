@@ -21,7 +21,6 @@
 
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
 
-#include <time.h>
 
 #include "common/system.h"
 #include "engines/engine.h"
@@ -714,8 +713,70 @@ static int getField(lua_State *state, const char *key, int fallback) {
 	return result;
 }
 
+// ScummVM only knows the local time, so times here are seconds since 1970 of the local clock
+
+/** Days from 1970-01-01 to a date of the Gregorian calendar; `month` is 1 to 12. */
+static int64 daysFromCivil(int64 year, int month, int64 day) {
+	year -= month <= 2;
+
+	const int64 era = (year >= 0 ? year : year - 399) / 400;
+	const int64 yearOfEra = year - era * 400;
+	const int64 dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+	const int64 dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+
+	return era * 146097 + dayOfEra - 719468;
+}
+
+/** The seconds of a date and time; fields out of their range carry over, as with mktime(). */
+static int64 secondsFromFields(int64 year, int64 month, int64 day, int64 hour, int64 minute, int64 second) {
+	int64 month0 = month - 1;
+	const int64 carry = (month0 >= 0 ? month0 : month0 - 11) / 12;
+
+	month0 -= carry * 12;
+
+	const int64 days = daysFromCivil(year + carry, static_cast<int>(month0) + 1, 1) + day - 1;
+
+	return days * 86400 + hour * 3600 + minute * 60 + second;
+}
+
+/** The date and time of `seconds`, and the day of the year counted from 0. */
+static void fieldsFromSeconds(int64 seconds, TimeDate &date, int &yearDay) {
+	int64 days = seconds / 86400;
+	int rest = static_cast<int>(seconds % 86400);
+
+	if (rest < 0) {
+		rest += 86400;
+		days--;
+	}
+
+	const int64 shifted = days + 719468;
+	const int64 era = (shifted >= 0 ? shifted : shifted - 146096) / 146097;
+	const int64 dayOfEra = shifted - era * 146097;
+	const int64 yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+	const int64 dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+	const int64 shiftedMonth = (5 * dayOfYear + 2) / 153;
+	const int month = static_cast<int>(shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9);
+	const int64 year = yearOfEra + era * 400 + (month <= 2);
+
+	date.tm_year = static_cast<int>(year - 1900);
+	date.tm_mon = month - 1;
+	date.tm_mday = static_cast<int>(dayOfYear - (153 * shiftedMonth + 2) / 5 + 1);
+	date.tm_hour = rest / 3600;
+	date.tm_min = rest / 60 % 60;
+	date.tm_sec = rest % 60;
+	date.tm_wday = static_cast<int>((days % 7 + 11) % 7); // 1970-01-01 was a Thursday
+	yearDay = static_cast<int>(days - daysFromCivil(year, 1, 1));
+}
+
+static int64 currentSeconds() {
+	TimeDate now;
+	g_system->getTimeAndDate(now);
+
+	return secondsFromFields(now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec);
+}
+
 /** Adds what strftime() makes of one conversion in the C locale. False if there is no such conversion. */
-static bool formatDate(Common::String &result, char conversion, const struct tm &date) {
+static bool formatDate(Common::String &result, char conversion, const TimeDate &date, int yearDay) {
 	static const char *const days[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
 	static const char *const months[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September",
 	                                     "October", "November", "December"
@@ -763,7 +824,7 @@ static bool formatDate(Common::String &result, char conversion, const struct tm 
 		result += Common::String::format("%02d", hour12);
 		break;
 	case 'j':
-		result += Common::String::format("%03d", date.tm_yday + 1);
+		result += Common::String::format("%03d", yearDay + 1);
 		break;
 	case 'm':
 		result += Common::String::format("%02d", date.tm_mon + 1);
@@ -791,13 +852,13 @@ static bool formatDate(Common::String &result, char conversion, const struct tm 
 		result += Common::String::format("%02d:%02d:%02d", date.tm_hour, date.tm_min, date.tm_sec);
 		break;
 	case 'U':
-		result += Common::String::format("%02d", (date.tm_yday + 7 - date.tm_wday) / 7);
+		result += Common::String::format("%02d", (yearDay + 7 - date.tm_wday) / 7);
 		break;
 	case 'w':
 		result += Common::String::format("%d", date.tm_wday);
 		break;
 	case 'W':
-		result += Common::String::format("%02d", (date.tm_yday + 7 - (date.tm_wday + 6) % 7) / 7);
+		result += Common::String::format("%02d", (yearDay + 7 - (date.tm_wday + 6) % 7) / 7);
 		break;
 	case 'y':
 		result += Common::String::format("%02d", year % 100);
@@ -819,17 +880,21 @@ static bool formatDate(Common::String &result, char conversion, const struct tm 
 
 static int os_date(lua_State *state) {
 	const char *format = luaL_optstring(state, 1, "%c");
-	const time_t when = lua_isnoneornil(state, 2) ? time(nullptr) : static_cast<time_t>(luaL_checknumber(state, 2));
-	const struct tm *found = *format == '!' ? gmtime(&when) : localtime(&when);
+	const double when = lua_isnoneornil(state, 2) ? static_cast<double>(currentSeconds()) : luaL_checknumber(state, 2);
 
+	// (the UTC that '!' asks for is not known)
 	if (*format == '!')
 		format++;
-	if (!found) {
+
+	// (some thirty million years each way)
+	if (!(when > -1e15 && when < 1e15)) {
 		lua_pushnil(state);
 		return 1;
 	}
 
-	const struct tm date = *found;
+	TimeDate date;
+	int yearDay;
+	fieldsFromSeconds(static_cast<int64>(when), date, yearDay);
 
 	if (!strncmp(format, "*t", 2)) {
 		lua_createtable(state, 0, 9);
@@ -840,11 +905,7 @@ static int os_date(lua_State *state) {
 		setField(state, "month", date.tm_mon + 1);
 		setField(state, "year", date.tm_year + 1900);
 		setField(state, "wday", date.tm_wday + 1);
-		setField(state, "yday", date.tm_yday + 1);
-		if (date.tm_isdst >= 0) {
-			lua_pushboolean(state, date.tm_isdst > 0);
-			lua_setfield(state, -2, "isdst");
-		}
+		setField(state, "yday", yearDay + 1);
 		return 1;
 	}
 
@@ -858,7 +919,7 @@ static int os_date(lua_State *state) {
 				result += *format;
 			else if (!*++format)
 				break;
-			else if (!formatDate(result, *format, date))
+			else if (!formatDate(result, *format, date, yearDay))
 				wrong = *format;
 		}
 		lua_pushlstring(state, result.c_str(), result.size());
@@ -868,31 +929,24 @@ static int os_date(lua_State *state) {
 }
 
 static int os_time(lua_State *state) {
-	time_t result;
+	int64 result;
 
 	if (lua_isnoneornil(state, 1)) {
-		result = time(nullptr);
+		result = currentSeconds();
 	} else {
-		struct tm date;
-
 		luaL_checktype(state, 1, LUA_TTABLE);
-		memset(&date, 0, sizeof(date));
-		date.tm_year = getField(state, "year", -1) - 1900;
-		date.tm_mon = getField(state, "month", -1) - 1;
-		date.tm_mday = getField(state, "day", -1);
-		date.tm_hour = getField(state, "hour", 12);
-		date.tm_min = getField(state, "min", 0);
-		date.tm_sec = getField(state, "sec", 0);
-		lua_getfield(state, 1, "isdst");
-		date.tm_isdst = lua_isnil(state, -1) ? -1 : lua_toboolean(state, -1);
-		lua_pop(state, 1);
-		result = mktime(&date);
+
+		const int year = getField(state, "year", -1);
+		const int month = getField(state, "month", -1);
+		const int day = getField(state, "day", -1);
+		const int hour = getField(state, "hour", 12);
+		const int minute = getField(state, "min", 0);
+		const int second = getField(state, "sec", 0);
+
+		result = secondsFromFields(year, month, day, hour, minute, second);
 	}
 
-	if (result == static_cast<time_t>(-1))
-		lua_pushnil(state);
-	else
-		lua_pushinteger(state, result);
+	lua_pushinteger(state, static_cast<lua_Integer>(result));
 	return 1;
 }
 
@@ -1435,7 +1489,7 @@ static int socket_gettime(lua_State *state) {
 
 static int openSocket(lua_State *state) {
 	lua_newtable(state);
-	lua_pushnumber(state, static_cast<lua_Number>(time(nullptr)) - g_system->getMillis() / 1000.0);
+	lua_pushnumber(state, static_cast<lua_Number>(currentSeconds()) - g_system->getMillis() / 1000.0);
 	lua_pushcclosure(state, socket_gettime, 1);
 	lua_setfield(state, -2, "gettime");
 	return 1;
