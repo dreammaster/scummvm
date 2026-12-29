@@ -33,6 +33,11 @@ MODULE_OBJS += \
 	gif.o
 endif
 
+ifdef USE_WEBP
+MODULE_OBJS += \
+	webp.o
+endif
+
 ifdef USE_JPEG
 MODULE_OBJS += \
 	codecs/mjpeg.o
