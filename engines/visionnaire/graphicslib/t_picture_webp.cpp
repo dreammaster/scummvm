@@ -21,10 +21,9 @@
 
 #include "visionnaire/graphicslib/t_picture_format.h"
 
-#include <cstring>
-
-#include <webp/decode.h>
-#include <webp/encode.h>
+#include "common/memstream.h"
+#include "graphics/surface.h"
+#include "image/webp.h"
 
 #include "visionnaire/baselib/t_memory_buffer.h"
 #include "visionnaire/baselib/file.h"
@@ -84,13 +83,13 @@ bool TPictureWebP::ReadHeader(TFile &file, int *outWidth, int *outHeight) {
 	unsigned char head[32];
 
 	file.Seek(0, 0);
-	std::memset(head, 0, sizeof(head));
+	memset(head, 0, sizeof(head));
 	file.ReadMem(head, 30);
 
 	if (file.IsPNGHeaderEncrypted())
 		decryptPictureHeader(file, head + 0x10);
 
-	if (std::memcmp(head + 12, "VP8X", 4) == 0) {
+	if (memcmp(head + 12, "VP8X", 4) == 0) {
 		*outWidth = (head[0x18] | (head[0x19] << 8) | (head[0x1A] << 16)) + 1;
 		*outHeight = (head[0x1B] | (head[0x1C] << 8) | (head[0x1D] << 16)) + 1;
 		_width = *outWidth;
@@ -98,16 +97,16 @@ bool TPictureWebP::ReadHeader(TFile &file, int *outWidth, int *outHeight) {
 
 		if (*outWidth < 1 || *outWidth > kMaxSize || *outHeight < 1 || *outHeight > kMaxSize) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"error invalid size %d %d", *outWidth, *outHeight);
+				wxLog::logexpanded("error invalid size %d %d", *outWidth, *outHeight);
 			return false;
 		}
 		return true;
 	}
 
-	if (std::memcmp(head + 12, "VP8 ", 4) == 0) {
+	if (memcmp(head + 12, "VP8 ", 4) == 0) {
 		if (head[0x17] != 0x9D || head[0x18] != 1 || head[0x19] != 0x2A) {
 			if (wxLog::loglevel >= 0)
-				wxLog::logexpanded(L"error VP8 detected but no chunk signature");
+				wxLog::logexpanded("error VP8 detected but no chunk signature");
 			return false;
 		}
 		*outWidth = (head[0x1A] | (head[0x1B] << 8)) & 0x3FFF;
@@ -124,18 +123,13 @@ bool TPictureWebP::ReadHeader(TFile &file, int *outWidth, int *outHeight) {
 	if (file.IsPNGHeaderEncrypted())
 		decryptPictureHeader(file, _data + 0x10);
 
-	WebPBitstreamFeatures features;
-	VP8StatusCode status = WebPGetFeatures(_data, _size, &features);
-
-	if (status != VP8_STATUS_OK) {
+	if (!Image::WebPDecoder::getSize(_data, _size, _width, _height)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"File %ls %ls has wrong format, error %d", file.GetOriginalPath().GetName().wc_str(),
-			                   file.GetOriginalPath().GetFullName().wc_str(), (int)status);
+			wxLog::logexpanded("File %s %s has wrong format", file.GetOriginalPath().GetName().mb_str().c_str(),
+			                   file.GetOriginalPath().GetFullName().mb_str().c_str());
 		return false;
 	}
 
-	_width = features.width;
-	_height = features.height;
 	*outWidth = _width;
 	*outHeight = _height;
 	return true;
@@ -144,17 +138,12 @@ bool TPictureWebP::ReadHeader(TFile &file, int *outWidth, int *outHeight) {
 // The data and its size are the format's own (the lua function loadMemoryWEBP does not set them: the original
 // asks libwebp about no data and fails here, as the arguments are not used).
 bool TPictureWebP::ReadHeader(char * /*data*/, unsigned long /*size*/, int *outWidth, int *outHeight) {
-	WebPBitstreamFeatures features;
-	VP8StatusCode status = WebPGetFeatures(_data, _size, &features);
-
-	if (status != VP8_STATUS_OK) {
+	if (!Image::WebPDecoder::getSize(_data, _size, _width, _height)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Load from memory failed, error %d", (int)status);
+			wxLog::logexpanded("Load from memory failed");
 		return false;
 	}
 
-	_width = features.width;
-	_height = features.height;
 	*outWidth = _width;
 	*outHeight = _height;
 	return true;
@@ -167,8 +156,19 @@ static bool decodeInto(const unsigned char *data, int size, int width, int heigh
 	if (!pixels || (size_t)picture.GetMemorySize() < needed)
 		return false;
 
-	if (!WebPDecodeRGBAInto(data, size, pixels, needed, width * 4))
+	Common::MemoryReadStream stream(data, size);
+	Image::WebPDecoder decoder;
+
+	if (!decoder.loadStream(stream))
 		return false;
+
+	const Graphics::Surface &surface = *decoder.getSurface();
+
+	if (surface.w != width || surface.h != height)
+		return false;
+
+	for (int y = 0; y < height; y++)
+		memcpy(pixels + (size_t)y * width * 4, surface.getBasePtr(0, y), (size_t)width * 4);
 
 	if (picture.IsField70()) {
 		for (size_t i = 0; i < (size_t)width * height; i++) {
@@ -193,18 +193,12 @@ bool TPictureWebP::ReadData(TFile &file, TPictureMEM &picture) {
 	if (file.IsPNGHeaderEncrypted())
 		decryptPictureHeader(file, _data + 0x10);
 
-	WebPBitstreamFeatures features;
-	VP8StatusCode status = WebPGetFeatures(_data, _size, &features);
-
-	if (status != VP8_STATUS_OK) {
+	if (!Image::WebPDecoder::getSize(_data, _size, _width, _height)) {
 		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"File %ls %ls has wrong format, error %d", file.GetOriginalPath().GetName().wc_str(),
-			                   file.GetOriginalPath().GetFullName().wc_str(), (int)status);
+			wxLog::logexpanded("File %s %s has wrong format", file.GetOriginalPath().GetName().mb_str().c_str(),
+			                   file.GetOriginalPath().GetFullName().mb_str().c_str());
 		return false;
 	}
-
-	_width = features.width;
-	_height = features.height;
 
 	bool result = decodeInto(_data, _size, _width, _height, picture);
 
@@ -223,80 +217,50 @@ bool TPictureWebP::ReadData(TPictureMEM &picture) {
 	return result;
 }
 
-// The writer of libwebp puts the bytes into the file.
-static int writeToFile(const uint8_t *data, size_t size, const WebPPicture *picture) {
-	wxFile *file = static_cast<wxFile *>(picture->custom_ptr);
-
-	file->Write(data, size);
-	return (int)size;
-}
-
-// The picture is encoded lossy (quality 85) from its BGRA pixels: a picture with 3 bytes to a pixel gets an
-// opaque alpha, a flipped one (lines from the bottom) is turned, one in RGB order gets its red and blue changed.
+// The picture is encoded lossy. 3 bytes to a pixel are never turned; 4 are, when the lines are from the bottom.
 bool TPictureWebP::Write(const wxFileName &path, TPictureMEM &picture, int width, int height, int bytesPerPixel, bool /*flag*/) {
-	wxFile file;
+	const bool packed = picture.GetBytesPerPixel() == 3 || bytesPerPixel == 3;
+	const int size = packed ? 3 : 4;
+	Graphics::PixelFormat format;
 
-	if (!file.Open(path.GetFullPath(), wxString(L"w"))) {
-		if (wxLog::loglevel >= 0)
-			wxLog::logexpanded(L"Can not open %ls for writing", path.GetFullPath().wc_str());
-		return false;
-	}
-
-	WebPPicture webp;
-	WebPConfig config;
-
-	if (!WebPPictureInit(&webp) || !WebPConfigInit(&config))
-		return false;
-
-	config.quality = 85.0f;
-	webp.writer = writeToFile;
-	webp.custom_ptr = &file;
-	webp.width = width;
-	webp.height = height;
+	if (packed)
+		format = picture.IsRgbOrder() ? Graphics::PixelFormat::createFormatRGB24() : Graphics::PixelFormat::createFormatBGR24();
+	else
+		format = picture.IsRgbOrder() ? Graphics::PixelFormat::createFormatRGBA32() : Graphics::PixelFormat::createFormatBGRA32();
 
 	const unsigned char *source = reinterpret_cast<const unsigned char *>(picture.GetMemoryData());
-	unsigned char *expanded = nullptr;
-	unsigned char *turned = nullptr;
-	int pixels = width * height;
 
-	if (picture.GetBytesPerPixel() == 3 || bytesPerPixel == 3) {
-		// (3 bytes to a pixel: alpha 255)
-		expanded = new unsigned char[(size_t)pixels * 4];
-		for (int i = 0; i < pixels; i++) {
-			expanded[i * 4] = source[i * 3];
-			expanded[i * 4 + 1] = source[i * 3 + 1];
-			expanded[i * 4 + 2] = source[i * 3 + 2];
-			expanded[i * 4 + 3] = 0xFF;
-		}
-		source = expanded;
-	} else if (picture.IsFlipped()) {
-		turned = new unsigned char[(size_t)pixels * 4];
-		for (int y = 0; y < height; y++)
-			std::memcpy(turned + (size_t)y * width * 4, source + (size_t)(height - 1 - y) * width * 4, (size_t)width * 4);
-		source = turned;
+	if (!source)
+		return false;
+
+	Graphics::Surface surface;
+	surface.create(width, height, format);
+
+	for (int y = 0; y < height; y++) {
+		const int line = (!packed && picture.IsFlipped()) ? height - 1 - y : y;
+
+		memcpy(surface.getBasePtr(0, y), source + (size_t)line * width * size, (size_t)width * size);
 	}
 
-	unsigned char *copy = new unsigned char[(size_t)pixels * 4];
+	Common::MemoryWriteStreamDynamic data(DisposeAfterUse::YES);
+	const bool encoded = Image::writeWebP(data, surface);
 
-	std::memcpy(copy, source, (size_t)pixels * 4);
-	if (picture.IsRgbOrder()) {
-		for (int i = 0; i < pixels; i++)
-			std::swap(copy[i * 4], copy[i * 4 + 2]);
+	surface.free();
+
+	if (!encoded)
+		return false;
+
+	wxFile file;
+
+	if (!file.Open(path.GetFullPath(), wxString("w"))) {
+		if (wxLog::loglevel >= 0)
+			wxLog::logexpanded("Can not open %s for writing", path.GetFullPath().mb_str().c_str());
+		return false;
 	}
 
-	webp.use_argb = 1;
-	webp.argb = reinterpret_cast<uint32_t *>(copy);
-	webp.argb_stride = width;
+	const bool ok = file.Write(data.getData(), data.size()) == (unsigned long)data.size();
 
-	bool ok = WebPEncode(&config, &webp) != 0;
-
-	// (the pixels belong to this function)
-	webp.argb = nullptr;
-	WebPPictureFree(&webp);
 	file.Close();
-	delete[] copy;
-	delete[] expanded;
-	delete[] turned;
 	return ok;
 }
 

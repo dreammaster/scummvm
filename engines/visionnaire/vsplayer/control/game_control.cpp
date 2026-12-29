@@ -40,6 +40,7 @@
 #include "visionnaire/baselib/t_temp_file.h"
 #include "visionnaire/baselib/composed_file.h"
 #include "visionnaire/baselib/file.h"
+#include "visionnaire/datastruct/table.h"
 #include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/picture.h"
@@ -48,6 +49,7 @@
 #include "visionnaire/vscommon/scripting/id.h"
 #include "visionnaire/vscommon/scripting/lua.h"
 #include "visionnaire/vstables/field_ids.h"
+#include "visionnaire/vstables/visionaire_game.h"
 #include "visionnaire/stubs/wx_file_config.h"
 #include "visionnaire/baselib/mem_file.h"
 #include "visionnaire/vscommon/scripting/vis_lua.h"
@@ -1701,8 +1703,31 @@ bool TGameControl::writeSavegame(TMSavegame *savegame, const wxString &name) {
 	return written;
 }
 
+static const int kSceneTableId = 4;
+
+// The size of a slot on the game's save screen, which its screenshots are made for
+static wxSize savegameSlotSize(TVisionaireGame *game) {
+	TTable *scenes = nullptr;
+
+	if (game->GetTable(kSceneTableId, &scenes) && scenes) {
+		for (TVisionaireObject *scene : scenes->GetObjects()) {
+			Std::vector<wxRect> rects;
+			TVisObjRef(scene).GetRects(kSceneSavegameAreas, rects);
+
+			if (!rects.empty())
+				return wxSize(rects.front().GetWidth(), rects.front().GetHeight());
+		}
+	}
+
+	return wxSize(renderSize.width / 5, renderSize.height / 5);
+}
+
 bool TGameControl::SaveSlot(int slot, const wxString &name) {
-	TMSavegame savegame(false, slot, renderSize.width / 5, renderSize.height / 5, _visionaireGame);
+	const wxSize size = savegameSlotSize(_visionaireGame);
+	TMSavegame savegame(false, slot, size.width, size.height, _visionaireGame);
+
+	// The kept picture dates from when a menu was last entered; CanSaveSlot() means the game is on screen
+	graphics->MakeSnapshotForSavegame(false);
 
 	return writeSavegame(&savegame, name);
 }

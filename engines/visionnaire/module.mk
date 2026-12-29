@@ -163,6 +163,11 @@ MODULE_OBJS = \
 	vstables/visionaire_game.o \
 	vstables/visionaire_game_upgrade.o
 
+ifdef USE_WEBP
+MODULE_OBJS += \
+	graphicslib/t_picture_webp.o
+endif
+
 # This module can be built as a plugin
 ifeq ($(ENABLE_VISIONNAIRE), DYNAMIC_PLUGIN)
 PLUGIN := 1

@@ -210,9 +210,12 @@ TPictureFormat *CreatePictureFormat(TPictureKind kind) {
 	case TPictureKind::kPNG:
 		return new TPicturePNG();
 	case TPictureKind::kWebP:
-		// TODO: WebP needs a decoder in ScummVM
-		warning("WebP pictures are not supported yet");
+#ifdef USE_WEBP
+		return new TPictureWebP();
+#else
+		warning("This build of ScummVM cannot show WebP pictures");
 		return new TPictureFormatStub();
+#endif
 	case TPictureKind::kJPG:
 		return new TPictureJPG();
 	case TPictureKind::kGIF:
