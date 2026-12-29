@@ -19,11 +19,19 @@
  *
  */
 
+#include "common/savefile.h"
+#include "common/system.h"
 #include "common/translation.h"
 
 #include "visionnaire/metaengine.h"
 #include "visionnaire/detection.h"
+#include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vsplayer/control/game_control.h"
+#include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vsplayer/tg_scene.h"
+#include "visionnaire/vstables/field_ids.h"
 
 namespace Visionnaire {
 
@@ -60,6 +68,65 @@ Common::Error VisionnaireMetaEngine::createInstance(OSystem *syst, Engine **engi
 bool VisionnaireMetaEngine::hasFeature(MetaEngineFeature f) const {
 	return checkExtendedSaves(f) ||
 		(f == kSupportsLoadingDuringStartup);
+}
+
+Common::String VisionnaireMetaEngine::getSavegameFile(int saveGameIdx, const char *target) const {
+	if (!target)
+		target = getName();
+
+	if (saveGameIdx == kSavegameFilePattern)
+		return Common::String::format("%s-savegame##.dat", target);
+
+	return Common::String::format("%s-savegame%02d.dat", target, saveGameIdx);
+}
+
+SaveStateList VisionnaireMetaEngine::listSaves(const char *target) const {
+	const Common::StringArray files = g_system->getSavefileManager()->listSavefiles(getSavegameFilePattern(target));
+	SaveStateList saves;
+
+	for (const Common::String &file : files) {
+		// the number is before ".dat"
+		const int slot = atoi(file.c_str() + file.size() - 6);
+		const SaveStateDescriptor desc = querySaveMetaInfos(target, slot);
+
+		if (desc.getSaveSlot() != -1)
+			saves.push_back(desc);
+	}
+
+	Common::sort(saves.begin(), saves.end(), SaveStateDescriptorSlotComparator());
+	return saves;
+}
+
+// The game's own menu is on the screen when it saves: the picture taken on entering it is shown instead
+void VisionnaireMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
+	using namespace Visionnaire;
+
+	TPictureMEM *snapshot = nullptr;
+
+	if (g_pGameControl && graphics &&
+	        static_cast<TGameControl *>(g_pGameControl)->GetScene()->GetRef().GetBool(kSceneIsMenu))
+		snapshot = graphics->GetSnapshotForSavegame();
+
+	if (!snapshot || snapshot->GetMemWidth() <= 0 || snapshot->GetMemHeight() <= 0) {
+		MetaEngine::getSavegameThumbnail(thumb);
+		return;
+	}
+
+	const int width = 160;
+	const int height = width * snapshot->GetMemHeight() / snapshot->GetMemWidth();
+
+	thumb.create(width, height, Graphics::PixelFormat::createFormatRGBA32());
+
+	for (int y = 0; y < height; y++) {
+		const char *line = snapshot->GetLine(y * snapshot->GetMemHeight() / height);
+
+		for (int x = 0; x < width; x++) {
+			byte r, g, b, a = 255;
+
+			snapshot->GetPixel(line + 3 * (x * snapshot->GetMemWidth() / width), r, g, b, a);
+			thumb.setPixel(x, y, thumb.format.RGBToColor(r, g, b));
+		}
+	}
 }
 
 #if PLUGIN_ENABLED_DYNAMIC(VISIONNAIRE)

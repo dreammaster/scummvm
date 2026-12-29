@@ -39,6 +39,13 @@ public:
 	bool hasFeature(MetaEngineFeature f) const override;
 
 	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override;
+
+	// The saves are named "<target>-savegameNN.dat", as the games name them
+	Common::String getSavegameFile(int saveGameIdx, const char *target = nullptr) const override;
+	SaveStateList listSaves(const char *target) const override;
+	int getMaximumSaveSlot() const override { return 99; }
+	int getAutosaveSlot() const override { return -1; }
+	void getSavegameThumbnail(Graphics::Surface &thumb) override;
 };
 
 #endif // VISIONNAIRE_METAENGINE_H

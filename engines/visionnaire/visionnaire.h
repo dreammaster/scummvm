@@ -107,9 +107,17 @@ public:
 	}
 
 	bool hasFeature(EngineFeature f) const override {
-		// TODO: savegames
-		return f == kSupportsReturnToLauncher;
+		return f == kSupportsReturnToLauncher || f == kSupportsLoadingDuringRuntime ||
+		       f == kSupportsSavingDuringRuntime;
 	}
+
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error loadGameState(int slot) override;
+	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
+
+	// The games save by themselves, to files of their own
+	int getAutosaveSlot() const override { return -1; }
 };
 
 extern VisionnaireEngine *g_engine;

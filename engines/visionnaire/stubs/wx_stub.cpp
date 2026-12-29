@@ -395,6 +395,10 @@ Common::SeekableReadStream *wxFile::CreateReadStream(const wxString &path) {
 	return name.empty() ? nullptr : openForReading(name);
 }
 
+Common::String wxFile::GetSaveFileName(const wxString &path) {
+	return saveName(cleanPath(path));
+}
+
 wxFile::wxFile(const wxString &path) {
 	Open(path, 1);
 }

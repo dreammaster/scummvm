@@ -20,6 +20,9 @@
  */
 
 #include "common/algorithm.h"
+#include "common/savefile.h"
+#include "engines/metaengine.h"
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vsplayer/managed/tm_savegame.h"
 
 #include "visionnaire/vsplayer/main/app_globals.h"
@@ -96,6 +99,7 @@ wxString TMSavegame::GetFileName() const {
 
 // Draws the slot's screenshot.
 void TMSavegame::Draw() {
+	// only tried once: a save may have no screenshot
 	if (!_picture.RefreshSprite(false) && !_screenshotUnavailable) {
 		wxString pictureName = wxString("vtp_savepic") + slotText(_slot) + wxString(".webp#g#-01#00001#");
 		wxFileName pictureFile(pictureName.ToU32String());
@@ -114,6 +118,9 @@ void TMSavegame::Draw() {
 			else
 				_screenshotUnavailable = true;
 		}
+
+		if (!_picture.RefreshSprite(false))
+			_screenshotUnavailable = true;
 	}
 	_picture.Draw(1.0f, 0xFFFFFFFF);
 }
@@ -130,6 +137,7 @@ void TMSavegame::SetActive(bool active) {
 		_picture.RemoveSprite();
 		graphics->RemoveFromCache(_picture.GetSpriteName());
 		_picture.SetPath(TCharHolder(""));
+		_screenshotUnavailable = false;
 		_active = active;
 		return;
 	}
@@ -256,17 +264,44 @@ bool TMSavegame::SavegameExists() {
 	return dir.GetFirst(&name, wxString("savegame*.*"), 0);
 }
 
-// A real savegame first saves its screenshot to a temp file (failing the whole save if that fails).
+// Adds what ScummVM keeps about a save after the archive, which the archive's readers do not look at
+static void appendTrailer(const wxString &path, const wxString &description) {
+	Common::SaveFileManager *saves = g_system->getSavefileManager();
+	const Common::String name = wxFile::GetSaveFileName(path);
+	Common::ScopedPtr<Common::InSaveFile> in(saves->openForLoading(name));
+
+	if (!in)
+		return;
+
+	Common::Array<byte> data(in->size());
+	in->read(data.data(), data.size());
+	in.reset();
+
+	Common::ScopedPtr<Common::OutSaveFile> out(saves->openForSaving(name, false));
+
+	if (!out)
+		return;
+
+	out->write(data.data(), data.size());
+	g_engine->getMetaEngine()->appendExtendedSave(out.get(), g_engine->getTotalPlayTime(),
+	        wxString::encodeUtf8(description.ToU32String()), false);
+}
+
+void TMSavegame::AppendTrailer(const wxString &description) const {
+	appendTrailer(GetFileName(), description);
+}
+
+// A real savegame first saves its screenshot to a temp file; without one (there is no WebP encoder yet) the
+// save has only the game data.
 bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 	wxFileName snapshotFile;
+	bool hasSnapshot = false;
 	if (!_isBookmark) {
 		wxString name = wxString("vtp_savepic") + slotText(_slot);
 		snapshotFile = TTempFile::AddTempFile(name, wxString("webp"));
-		if (!SaveSnapShot(snapshotFile)) {
-			if (wxLog::loglevel > 0)
-				wxLog::logexpanded("SaveGame: Saving snapshot failed");
-			return false;
-		}
+		hasSnapshot = SaveSnapShot(snapshotFile);
+		if (!hasSnapshot && wxLog::loglevel > 0)
+			wxLog::logexpanded("SaveGame: Saving snapshot failed");
 	}
 
 	TComposedFile composed;
@@ -277,7 +312,7 @@ bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 	dataName.NormalizePath();
 	composed.AddData(writer.GetBuffer(), dataName, emptyName, 0);
 
-	if (!_isBookmark) {
+	if (hasSnapshot) {
 		wxFileName snapshot = snapshotFile;
 		snapshot.NormalizePath();
 		StringHashMap names;
@@ -295,6 +330,9 @@ bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 		wxLog::logexpanded("SaveGame: Write to disk failed");
 
 	TTempFile::DeleteTempFiles();
+
+	if (written && !_isBookmark)
+		AppendTrailer(_game->GetGame().GetStr(kGameSaveGameName));
 
 	if (written) {
 		graphics->RemoveFromCache(_picture.GetSpriteName());

@@ -26,8 +26,8 @@
 
 namespace Visionnaire {
 
-/** Loads the game in the archive and starts it; false when it cannot be read. */
-bool Init(const char *archive);
+/** Loads the game in the archive and starts it, with or without its intro; false when it cannot be read. */
+bool Init(const char *archive, bool playIntro);
 /** Ends the game, and sets everything back so that another one can start. */
 void CleanUp();
 /** Gives an event to the game. */

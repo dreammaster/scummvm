@@ -133,6 +133,12 @@ public:
 	bool DeleteSavegame(int slot);
 	void Save();
 	void SaveGame(int slot);
+	/** Saves to, and loads from, a savegame slot for ScummVM's menu and launcher. */
+	bool SaveSlot(int slot, const wxString &name);
+	bool LoadSlot(int slot);
+	/** Whether the game is in a state that can be saved or replaced. */
+	bool CanSaveSlot();
+	bool CanLoadSlot();
 	bool UnregisterEventHandlerMainLoop(const wxString &name);
 	void UpdateRandomTimers();
 	void UpdateWalkingSounds();
@@ -214,6 +220,8 @@ protected:
 	Std::list<TGText *> _activeTexts;
 	Std::list<TGText *> _sceneTexts;
 	wxPoint _savegameClickPos;
+	/** Saves the game to the savegame; a name replaces the one the game makes. */
+	bool writeSavegame(TMSavegame *savegame, const wxString &name);
 	TVList _hoveredInterfaceObjects;
 	// Purpose beyond that isn't resolved.
 	wxPoint _lastHookMousePos{-1, -1};

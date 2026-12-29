@@ -91,7 +91,7 @@ static void windowResized() {
 	gameControl()->UpdateAspectRatio();
 }
 
-bool Init(const char *archive) {
+bool Init(const char *archive, bool playIntro) {
 	TComposedFile::onRetryLoad = [] { TPictureIO::RetryFailedPicturesLoad(); };
 
 	THGameControl *control = new THGameControl();
@@ -151,7 +151,8 @@ bool Init(const char *archive) {
 
 	graphics->GetPreloadedPicManager()->Continue();
 	control->RegisterEventHandler();
-	control->PlayAVI(game.GetPath(kGameIntro), game.GetBool(kGameFullScreenIntro), HandleSoundsEnum::kStop);
+	if (playIntro)
+		control->PlayAVI(game.GetPath(kGameIntro), game.GetBool(kGameFullScreenIntro), HandleSoundsEnum::kStop);
 	control->InitAfterLoadingScreen();
 	control->ExecuteStartingAction();
 	return true;

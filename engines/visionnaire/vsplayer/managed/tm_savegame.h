@@ -58,6 +58,10 @@ public:
 	void SetSaveDataOnline(bool /*online*/) {
 	}
 	int GetSavegameNr() const;
+	/** The title of the save, as CheckVisPaths() read it. */
+	const wxString &GetName() const {
+		return _displayName;
+	}
 	// "<savegame dir>/savegame" or "/bookmark", then the slot number (zero
 	// padded to two digits) and ".dat".
 	wxString GetFileName() const;
@@ -75,6 +79,8 @@ public:
 	bool Exists() const;
 	// True if the savegame directory holds at least one "savegame*.*" file.
 	static bool SavegameExists();
+	/** Writes ScummVM's description and thumbnail after the archive. */
+	void AppendTrailer(const wxString &description) const;
 	// Writes this slot out: the writer's data (plus, for a real savegame, its
 	// screenshot) into a composed file under the savegame directory.
 	bool SaveGame(const TBufferedProjectFileWriter &writer);

@@ -32,6 +32,7 @@
 #include "visionnaire/graphicslib/t_picture_mem.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/control/master_control.h"
 #include "visionnaire/vsplayer/main/app_functions.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
@@ -145,6 +146,27 @@ void VisionnaireEngine::pauseEngineIntern(bool pause) {
 	EnginePause(pause);
 }
 
+bool VisionnaireEngine::canLoadGameStateCurrently(Common::U32String *) {
+	return g_pGameControl && static_cast<TGameControl *>(g_pGameControl)->CanLoadSlot();
+}
+
+bool VisionnaireEngine::canSaveGameStateCurrently(Common::U32String *) {
+	return g_pGameControl && static_cast<TGameControl *>(g_pGameControl)->CanSaveSlot();
+}
+
+Common::Error VisionnaireEngine::loadGameState(int slot) {
+	const bool loaded = g_pGameControl && static_cast<TGameControl *>(g_pGameControl)->LoadSlot(slot);
+
+	return loaded ? Common::kNoError : Common::kReadingFailed;
+}
+
+Common::Error VisionnaireEngine::saveGameState(int slot, const Common::String &desc, bool) {
+	const wxString name(desc.decode(Common::kUtf8));
+	const bool saved = g_pGameControl && static_cast<TGameControl *>(g_pGameControl)->SaveSlot(slot, name);
+
+	return saved ? Common::kNoError : Common::kWritingFailed;
+}
+
 Common::Error VisionnaireEngine::run() {
 	initScreen(640, 480);
 	syncSoundSettings();
@@ -156,7 +178,12 @@ Common::Error VisionnaireEngine::run() {
 	// 1 warnings, 2 information, 3 everything
 	wxLog::SetLogLevel(CLIP(gDebugLevel + 1, 1, 3));
 
-	const bool started = Init(getMainArchive());
+	// (a save chosen in the launcher is loaded in place of the intro)
+	const int saveSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+	const bool started = Init(getMainArchive(), saveSlot < 0);
+
+	if (started && saveSlot >= 0 && loadGameState(saveSlot).getCode() != Common::kNoError)
+		warning("Could not load the save in slot %d", saveSlot);
 
 	if (started) {
 		// (without vsync: it does not wait for a frame in which nothing changes)

@@ -19,6 +19,9 @@
  *
  */
 
+#include "common/savefile.h"
+#include "engines/metaengine.h"
+#include "visionnaire/visionnaire.h"
 #include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/control/th_game_control.h"
 
@@ -1665,11 +1668,23 @@ void TGameControl::SaveGame(int slot) {
 			return;
 	}
 
+	writeSavegame(savegame, wxString());
+
+	if (slot != -1)
+		delete savegame;
+}
+
+bool TGameControl::writeSavegame(TMSavegame *savegame, const wxString &name) {
 	TTimer timer1;
 	TTimer timer2;
 	timer1.SetTime();
 	timer2.SetTime();
 	Save();
+
+	if (!name.IsEmpty()) {
+		TVisObjRef game = _visionaire->GetGame();
+		game.SetValue(kGameSaveGameName, name, TSendEventEnum::kSendEvent);
+	}
 
 	wxFileName fileName;
 	int nr = savegame->GetSavegameNr();
@@ -1677,15 +1692,42 @@ void TGameControl::SaveGame(int slot) {
 
 	TXMLStringWriter xmlWriter;
 	_visionaire->SaveSaveGame(xmlWriter);
-	savegame->SaveGame(xmlWriter);
+	const bool written = savegame->SaveGame(xmlWriter);
 	TTempFile::DeleteTempFiles();
 	_visionaire->ResetActiveData(eVisionaireTable::kValue34);
 
-	if (slot != -1)
-		delete savegame;
-
 	TVisObjRef gameRef = _visionaire->GetGame();
 	gameRef.SetLink(kGameCurrentScene, _ownedSceneControl.GetScene()->GetRef(), false);
+	return written;
+}
+
+bool TGameControl::SaveSlot(int slot, const wxString &name) {
+	TMSavegame savegame(false, slot, renderSize.width / 5, renderSize.height / 5, _visionaireGame);
+
+	return writeSavegame(&savegame, name);
+}
+
+bool TGameControl::LoadSlot(int slot) {
+	TMSavegame savegame(false, slot, 0, 0, _visionaireGame);
+
+	if (!savegame.Exists())
+		return false;
+
+	savegame.CheckVisPaths();
+	_isClearingAnimations = true;
+	const bool result = LoadGame(&savegame);
+	_isClearingAnimations = false;
+	return result;
+}
+
+bool TGameControl::CanSaveSlot() {
+	// In the menus the game's own save screen is there, and the title screen is one of them
+	return CanLoadSlot() && _currentCharacter && !_ownedSceneControl.GetScene()->IsMenu() &&
+	       _visionaire->GetGame().GetLink(kGameCutsceneAction).IsEmpty();
+}
+
+bool TGameControl::CanLoadSlot() {
+	return !IsVideoPlaying() && !_ownedSceneControl.FadingToNewScene();
 }
 
 bool TGameControl::UnregisterEventHandlerMainLoop(const wxString &name) {
@@ -2849,6 +2891,14 @@ bool TGameControl::LoadGame(TMSavegame *savegame) {
 	}
 
 	Load();
+
+	// the time played goes on from that of the save
+	Common::ScopedPtr<Common::InSaveFile> in(g_system->getSavefileManager()->openForLoading(
+	            wxFile::GetSaveFileName(savegame->GetFileName())));
+	ExtendedSavegameHeader header;
+
+	if (in && MetaEngine::readSavegameHeader(in.get(), &header))
+		g_engine->setTotalPlayTime(header.playtime);
 
 	HandleEngineEvent("LoadingSavegameSuccess",
 	                  Common::String(static_cast<const char *>(savegame->GetFileName().mb_str())));

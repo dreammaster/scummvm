@@ -75,6 +75,11 @@ private:
 	/** Plays or stops a sound of the list, or shows the sounds that play. */
 	bool Cmd_sound(int argc, const char **argv);
 
+	/** Copies a save of the original engine into a slot. */
+	bool Cmd_importsave(int argc, const char **argv);
+	/** Writes the save of a slot as a file of the original engine. */
+	bool Cmd_exportsave(int argc, const char **argv);
+
 	/** Plays a movie file. */
 	bool Cmd_movie(int argc, const char **argv);
 

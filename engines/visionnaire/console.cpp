@@ -21,9 +21,12 @@
 
 #include "common/algorithm.h"
 #include "common/file.h"
+#include "common/fs.h"
 #include "common/ptr.h"
+#include "common/savefile.h"
 #include "common/str-array.h"
 #include "common/util.h"
+#include "engines/metaengine.h"
 
 #include "visionnaire/baselib/composed_file.h"
 #include "visionnaire/baselib/file.h"
@@ -34,8 +37,8 @@
 #include "visionnaire/datastruct/data_grp.h"
 #include "visionnaire/datastruct/table.h"
 #include "visionnaire/datastruct/type_grp.h"
-#include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/datastruct/v_list.h"
+#include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/t_picture_format.h"
@@ -49,6 +52,7 @@
 #include "visionnaire/vscommon/scripting/vis_lua.h"
 #include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vsplayer/managed/tm_savegame.h"
 #include "visionnaire/vstables/e_command.h"
 #include "visionnaire/vstables/field_ids.h"
 #include "visionnaire/vstables/visionaire_game.h"
@@ -83,6 +87,8 @@ Console::Console() : GUI::Debugger() {
 	registerCmd("sounds", WRAP_METHOD(Console, Cmd_sounds));
 	registerCmd("sound", WRAP_METHOD(Console, Cmd_sound));
 	registerCmd("movie", WRAP_METHOD(Console, Cmd_movie));
+	registerCmd("importsave", WRAP_METHOD(Console, Cmd_importsave));
+	registerCmd("exportsave", WRAP_METHOD(Console, Cmd_exportsave));
 }
 
 Console::~Console() {
@@ -788,6 +794,93 @@ bool Console::Cmd_movie(int argc, const char **argv) {
 
 	static_cast<TGameControl *>(g_pGameControl)->PlayAVI(wxFileName(path.ToU32String()), true, HandleSoundsEnum::kPause);
 	return false;
+}
+
+// The debugger splits a path with spaces
+static Common::String joinArguments(int argc, const char **argv, int first) {
+	Common::String text = argv[first];
+
+	for (int i = first + 1; i < argc; i++)
+		text += Common::String(" ") + argv[i];
+
+	return text;
+}
+
+bool Console::Cmd_importsave(int argc, const char **argv) {
+	if (argc < 3 || !Common::isDigit(argv[1][0]) || atoi(argv[1]) > 99) {
+		debugPrintf("Usage: %s <slot 0 to 99> <path of a savegameNN.dat file>\n", argv[0]);
+		return true;
+	}
+
+	const Common::String path = joinArguments(argc, argv, 2);
+	Common::ScopedPtr<Common::SeekableReadStream> in(Common::FSNode(Common::Path(path, '/')).createReadStream());
+
+	if (!in) {
+		debugPrintf("Cannot read '%s'\n", path.c_str());
+		return true;
+	}
+
+	Common::Array<byte> data(in->size());
+
+	if (in->read(data.data(), data.size()) != data.size() || data.size() < 8 || memcmp(data.data(), "VIS3", 4)) {
+		debugPrintf("'%s' is not a save of the original engine\n", path.c_str());
+		return true;
+	}
+
+	TMSavegame savegame(false, atoi(argv[1]), 0, 0, static_cast<TGameControl *>(g_pGameControl)->GetVisionaire());
+	const Common::String name = wxFile::GetSaveFileName(savegame.GetFileName());
+	Common::ScopedPtr<Common::OutSaveFile> out(g_system->getSavefileManager()->openForSaving(name, false));
+
+	if (!out || out->write(data.data(), data.size()) != data.size()) {
+		debugPrintf("Could not write the save\n");
+		return true;
+	}
+
+	out->finalize();
+	out.reset();
+	savegame.CheckVisPaths();
+	savegame.AppendTrailer(savegame.GetName());
+	debugPrintf("Imported as '%s'\n", savegame.GetName().mb_str().c_str());
+	return true;
+}
+
+bool Console::Cmd_exportsave(int argc, const char **argv) {
+	if (argc < 3 || !Common::isDigit(argv[1][0])) {
+		debugPrintf("Usage: %s <slot> <path of the file to write>\n", argv[0]);
+		return true;
+	}
+
+	TMSavegame savegame(false, atoi(argv[1]), 0, 0, static_cast<TGameControl *>(g_pGameControl)->GetVisionaire());
+	Common::ScopedPtr<Common::InSaveFile> in(g_system->getSavefileManager()->openForLoading(
+	            wxFile::GetSaveFileName(savegame.GetFileName())));
+
+	if (!in) {
+		debugPrintf("Slot %s has no save\n", argv[1]);
+		return true;
+	}
+
+	// ScummVM's description and thumbnail are left off
+	int64 size = in->size();
+	ExtendedSavegameHeader header;
+
+	if (MetaEngine::readSavegameHeader(in.get(), &header)) {
+		in->seek(-4, SEEK_END);
+		size = in->readUint32LE();
+	}
+
+	Common::Array<byte> data(size);
+	in->seek(0);
+	in->read(data.data(), data.size());
+
+	const Common::String path = joinArguments(argc, argv, 2);
+	Common::DumpFile out;
+
+	if (!out.open(Common::Path(path, '/')) || out.write(data.data(), data.size()) != data.size())
+		debugPrintf("Could not write '%s'\n", path.c_str());
+	else
+		debugPrintf("Written to '%s'\n", path.c_str());
+
+	return true;
 }
 
 } // End of namespace Visionnaire
