@@ -29,6 +29,7 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include FT_ADVANCES_H
 #include FT_GLYPH_H
 #include FT_MODULE_H
 #include FT_STROKER_H
@@ -155,6 +156,27 @@ FT_UInt Get_Char_Index(FT_Face face, FT_ULong charcode) {
 FT_Error Get_Kerning(FT_Face face, FT_UInt left_glyph,
 	FT_UInt right_glyph, FT_UInt kern_mode, FT_Vector *akerning) {
 	return FT_Get_Kerning(face, left_glyph, right_glyph, kern_mode, akerning);
+}
+
+FT_Error Load_Char(FT_Face face, FT_ULong char_code, FT_Int32 load_flags) {
+	return FT_Load_Char(face, char_code, load_flags);
+}
+
+FT_Error Render_Glyph(FT_GlyphSlot slot, FT_Render_Mode render_mode) {
+	return FT_Render_Glyph(slot, render_mode);
+}
+
+FT_Error Get_Advance(FT_Face face, FT_UInt glyph_index, FT_Int32 load_flags, FT_Fixed *padvance) {
+	return FT_Get_Advance(face, glyph_index, load_flags, padvance);
+}
+
+FT_Error Glyph_Stroke(FT_Glyph *pglyph, FT_Stroker stroker, FT_Bool destroy) {
+	return FT_Glyph_Stroke(pglyph, stroker, destroy);
+}
+
+FT_Error Set_Char_Size(FT_Face face, FT_F26Dot6 char_width, FT_F26Dot6 char_height,
+		FT_UInt horz_resolution, FT_UInt vert_resolution) {
+	return FT_Set_Char_Size(face, char_width, char_height, horz_resolution, vert_resolution);
 }
 
 } // End of namespace FreeType
