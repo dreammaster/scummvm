@@ -20,13 +20,18 @@
  */
 
 #include "common/stream.h"
+#include "common/ptr.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "video/mkv_decoder.h"
 #include "video/theora_decoder.h"
 
+#include "visionnaire/datastruct/visionaire_object.h"
 #include "visionnaire/graphicslib/graphics.h"
 #include "visionnaire/graphicslib/t_sprite_handle.h"
 #include "visionnaire/mmedialib/t_movie.h"
+#include "visionnaire/vscommon/c_font.h"
+#include "visionnaire/vscommon/font_manager.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
 
 namespace Visionnaire {
@@ -101,10 +106,86 @@ Common::SeekableReadStream *openOggMovie(const wxString &path) {
 	return nullptr;
 }
 
-/** Plays the Theora movies. */
-class TTheoraMoviePlayer : public TMoviePlayer {
+/** The English names that ISO 639-2 gives the languages the game has (the game names the language of the subtitles and the audio
+ *  of a movie by the name, "German", "Greek, Modern (1453-)", "Mongo" ...; the tracks of the file have the three letter code). The
+ *  ones after "Esperanto" are those of the language of the Droggelbecher joke (the fictional languages, taken from the real ones). */
+const struct {
+	const char *code;
+	const char *name;
+} kLanguageNames[] = {
+	{"ara", "Arabic"}, {"bos", "Bosnian"}, {"bul", "Bulgarian"}, {"chi", "Chinese"}, {"ady", "Adyghe; Adygei"}, {"dan", "Danish"},
+	{"ger", "German"}, {"eng", "English"}, {"est", "Estonian"}, {"fin", "Finnish"}, {"fre", "French"}, {"geo", "Georgian"},
+	{"gre", "Greek, Modern (1453-)"}, {"heb", "Hebrew"}, {"ind", "Indonesian"}, {"ice", "Icelandic"}, {"ita", "Italian"},
+	{"gle", "Irish"}, {"jpn", "Japanese"}, {"hrv", "Croatian"}, {"kor", "Korean"}, {"lav", "Latvian"}, {"lit", "Lithuanian"},
+	{"mlt", "Maltese"}, {"may", "Malay"}, {"dut", "Dutch"}, {"nor", "Norwegian"}, {"pol", "Polish"}, {"por", "Portuguese"},
+	{"rum", "Romanian"}, {"rus", "Russian"}, {"gla", "Gaelic"}, {"swe", "Swedish"}, {"srp", "Serbian"}, {"slo", "Slovak"},
+	{"slv", "Slovenian"}, {"spa", "Spanish"}, {"tha", "Thai"}, {"ukr", "Ukrainian"}, {"cze", "Czech"}, {"tur", "Turkish"},
+	{"hun", "Hungarian"}, {"epo", "Esperanto"}, {"art", "Artificial languages"}, {"lol", "Mongo"}, {"gon", "Gondi"},
+	{"afh", "Afrihili"}, {"ach", "Acoli"}, {"mus", "Creek"}, {"ain", "Ainu"}, {"bre", "Breton"}, {"bik", "Bikol"},
+	{"ale", "Aleut"}, {"arw", "Arawak"}, {"asm", "Assamese"}, {"ave", "Avestan"}, {"bam", "Bambara"}, {"bas", "Basa"},
+	{"cha", "Chamorro"}, {"cad", "Caddo"}, {"che", "Chechen"}
+};
+
+#ifdef USE_VPX
+/** The codes of the tracks in the language the game asks for by name (or by code). */
+Common::StringArray languageCodes(const wxString &language) {
+	Common::StringArray codes;
+	const Common::String wanted(language.mb_str().c_str());
+
+	if (wanted.empty())
+		return codes;
+
+	codes.push_back(wanted);
+
+	for (const auto &entry : kLanguageNames) {
+		if (wanted.equalsIgnoreCase(entry.name))
+			codes.push_back(entry.code);
+	}
+
+	return codes;
+}
+
+bool isMatroska(const wxString &path) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(wxFile::CreateReadStream(path));
+
+	return stream && stream->readUint32BE() == 0x1A45DFA3;
+}
+
+/** The text of a line of an ASS track: the ninth field, without the override codes in braces; "\N" starts a new line. */
+Common::String subtitleText(const Common::String &block) {
+	const char *at = block.c_str();
+
+	for (int field = 0; field < 8 && at; field++) {
+		at = strchr(at, ',');
+
+		if (at)
+			at++;
+	}
+
+	Common::String text;
+
+	for (; at && *at; at++) {
+		if (*at == '{' && strchr(at, '}')) {
+			at = strchr(at, '}');
+		} else if (*at == '\\' && (at[1] == 'N' || at[1] == 'n')) {
+			text += '\n';
+			at++;
+		} else if (*at == '\\' && at[1] == 'h') {
+			text += ' ';
+			at++;
+		} else {
+			text += *at;
+		}
+	}
+
+	return text;
+}
+#endif // USE_VPX
+
+/** Plays the Theora (Ogg) and the Matroska movies. */
+class TVideoMoviePlayer : public TMoviePlayer {
 public:
-	~TTheoraMoviePlayer() override {
+	~TVideoMoviePlayer() override {
 		Close();
 	}
 
@@ -136,9 +217,11 @@ public:
 			_video->pauseVideo(pause);
 	}
 
-	// The decoder cannot seek: only going back to the start works
+	// The Theora decoder cannot seek: only going back to the start works
 	void Seek(float seconds) override {
-		if (seconds > 0.0f)
+		if (_video && _video->isSeekable())
+			_video->seek(Audio::Timestamp(static_cast<uint32>(MAX(seconds, 0.0f) * 1000.0f), 1000));
+		else if (seconds > 0.0f)
 			warning("Seeking in a Theora movie is not supported");
 		else if (_video)
 			startVideo();
@@ -149,8 +232,15 @@ public:
 	}
 
 	// The length of a Theora movie is not known before its end
-	float GetDuration() override { return 0.0f; }
-	float GetCompletition() override { return 0.0f; }
+	float GetDuration() override {
+		return _video ? _video->getDuration().msecs() / 1000.0f : 0.0f;
+	}
+
+	float GetCompletition() override {
+		const float duration = GetDuration();
+
+		return duration > 0.0f ? MIN(GetTime() / duration, 1.0f) * 1000.0f : 0.0f;
+	}
 
 	int GetWidth() override { return _width; }
 	int GetHeight() override { return _height; }
@@ -175,10 +265,11 @@ private:
 	void setPicture(const Graphics::Surface &surface);
 	void releasePicture();
 	void drawPicture(float x, float y, float width, float height);
+	void drawSubtitles();
 
 	wxString _path;
 	TMovieSettings _settings;
-	Video::TheoraDecoder *_video = nullptr;
+	Video::VideoDecoder *_video = nullptr;
 	TSpriteHandle *_picture = nullptr;     ///< the picture that is shown now
 	wxColour _colour = wxColour(255, 255, 255, 255);
 	int _width = 0;
@@ -188,7 +279,7 @@ private:
 	bool _over = false;
 };
 
-bool TTheoraMoviePlayer::Open(const wxString &path, const TMovieSettings &settings) {
+bool TVideoMoviePlayer::Open(const wxString &path, const TMovieSettings &settings) {
 	Close();
 	_path = path;
 	_settings = settings;
@@ -197,16 +288,31 @@ bool TTheoraMoviePlayer::Open(const wxString &path, const TMovieSettings &settin
 	return startVideo();
 }
 
-bool TTheoraMoviePlayer::startVideo() {
+bool TVideoMoviePlayer::startVideo() {
 	delete _video;
 	_video = nullptr;
 
 	Common::SeekableReadStream *stream = openOggMovie(_path);
 
-	if (!stream)
-		return false;
+	if (stream) {
+		_video = new Video::TheoraDecoder();
+#ifdef USE_VPX
+	} else if (isMatroska(_path)) {
+		Video::MKVDecoder *matroska = new Video::MKVDecoder();
 
-	_video = new Video::TheoraDecoder();
+		matroska->setAudioLanguages(languageCodes(_settings.audioLanguage));
+		matroska->setSubtitleLanguages(languageCodes(_settings.subtitleLanguage));
+		_video = matroska;
+		stream = wxFile::CreateReadStream(_path);
+#endif
+	}
+
+	if (!stream) {
+		delete _video;
+		_video = nullptr;
+		return false;
+	}
+
 	_video->setSoundType(Audio::Mixer::kSFXSoundType);
 
 	if (!_video->loadStream(stream)) {
@@ -227,13 +333,13 @@ bool TTheoraMoviePlayer::startVideo() {
 	return true;
 }
 
-void TTheoraMoviePlayer::Close() {
+void TVideoMoviePlayer::Close() {
 	delete _video;
 	_video = nullptr;
 	releasePicture();
 }
 
-void TTheoraMoviePlayer::releasePicture() {
+void TVideoMoviePlayer::releasePicture() {
 	if (_picture) {
 		_picture->Release();
 
@@ -244,7 +350,7 @@ void TTheoraMoviePlayer::releasePicture() {
 	}
 }
 
-void TTheoraMoviePlayer::setPicture(const Graphics::Surface &surface) {
+void TVideoMoviePlayer::setPicture(const Graphics::Surface &surface) {
 	TSpriteHandle *sprite = nullptr;
 
 	if (graphics->CreateSprite(&sprite, static_cast<const char *>(surface.getPixels()), surface.w, surface.h,
@@ -254,7 +360,7 @@ void TTheoraMoviePlayer::setPicture(const Graphics::Surface &surface) {
 	}
 }
 
-bool TTheoraMoviePlayer::advance(bool &changed) {
+bool TVideoMoviePlayer::advance(bool &changed) {
 	changed = false;
 
 	if (_video->endOfVideo()) {
@@ -276,7 +382,7 @@ bool TTheoraMoviePlayer::advance(bool &changed) {
 	return true;
 }
 
-bool TTheoraMoviePlayer::Frame() {
+bool TVideoMoviePlayer::Frame() {
 	bool changed = false;
 
 	if (!_video || _over || !advance(changed)) {
@@ -311,12 +417,13 @@ bool TTheoraMoviePlayer::Frame() {
 		drawPicture((windowWidth - width) / 2.0f, (windowHeight - height) / 2.0f, width, height);
 	}
 
+	drawSubtitles();
 	graphics->AfterDrawScene(true, true);
 	graphics->Swap();
 	return true;
 }
 
-void TTheoraMoviePlayer::drawPicture(float x, float y, float width, float height) {
+void TVideoMoviePlayer::drawPicture(float x, float y, float width, float height) {
 	if (!_picture)
 		return;
 
@@ -341,7 +448,53 @@ void TTheoraMoviePlayer::drawPicture(float x, float y, float width, float height
 	graphics->Draw(_picture, source, destination, 1.0f, false, colour, -1, 0.0f, center, 1.0f, 1.0f, 0);
 }
 
-bool TTheoraMoviePlayer::Draw(float x, float y, float width, float height) {
+/** The lines that are due, in the font of the subtitles at the position the game gives. */
+void TVideoMoviePlayer::drawSubtitles() {
+#ifdef USE_VPX
+	const Video::MKVDecoder *matroska = dynamic_cast<Video::MKVDecoder *>(_video);
+
+	if (!matroska || matroska->getSubtitles().empty() || !_settings.fontManager)
+		return;
+
+	TCFont *font = nullptr;
+
+	for (TCFont *candidate : _settings.fontManager->GetFonts()) {
+		if (PackVisId(candidate->GetFontObject().GetId()) == _settings.fontId) {
+			font = candidate;
+			break;
+		}
+	}
+
+	if (!font)
+		return;
+
+	const uint32 time = _video->getTime();
+
+	for (const Video::MKVDecoder::Subtitle &subtitle : matroska->getSubtitles()) {
+		if (time < subtitle.start || time >= subtitle.end)
+			continue;
+
+		const Common::String line = subtitleText(subtitle.text);
+		int lines = 1;
+
+		for (const char c : line)
+			lines += c == '\n' ? 1 : 0;
+
+		wxString text;
+		wxPoint size;
+		wxPoint where = _settings.subtitlePosition;
+
+		toUTF(&text, line.c_str());
+		font->GetTextDimension(text, size);
+
+		// (a text of several lines ends at the position, so that it does not leave the window)
+		where.y -= size.y * (lines - 1) / lines;
+		font->PrintText(text, TextAlignmentEnum::kCenter, where, 1.0f, -1, nullptr);
+	}
+#endif
+}
+
+bool TVideoMoviePlayer::Draw(float x, float y, float width, float height) {
 	bool changed = false;
 
 	if (!_video || _over || !advance(changed)) {
@@ -361,7 +514,7 @@ bool TTheoraMoviePlayer::Draw(float x, float y, float width, float height) {
 } // End of anonymous namespace
 
 TMoviePlayer *CreateMoviePlayer() {
-	return new TTheoraMoviePlayer();
+	return new TVideoMoviePlayer();
 }
 
 } // End of namespace Visionnaire

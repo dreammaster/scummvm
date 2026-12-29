@@ -53,7 +53,7 @@ MODULE_OBJS = \
 	graphicslib/t_sprite_handle.o \
 	graphicslib/vector3d.o \
 	mmedialib/t_movie.o \
-	mmedialib/t_movie_player_theora.o \
+	mmedialib/t_movie_player.o \
 	p2t/p2t.o \
 	soundengine/t_sound_streams.o \
 	stubs/sdl_stub.o \
