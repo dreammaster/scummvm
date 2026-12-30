@@ -71,6 +71,9 @@ public:
 	TGCharacter *GetSpeaker() const;
 	/** The text tells `owner` when it is over (instead of the owner it has). */
 	void SetOwner(TManagedObject *owner);
+	TManagedObject *GetOwner() const {
+		return _owner;
+	}
 	void DetachOwner(TManagedObject *owner);
 
 	/** The pan (-100...100, scaled by the game's setting) of the sound of a speaker, from where

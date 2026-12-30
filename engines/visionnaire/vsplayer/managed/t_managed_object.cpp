@@ -88,10 +88,22 @@ void TManagedObject::ClickedWithoutReach(TGCharacter *character, TMouseEventEnum
 	static_cast<TGameControl *>(g_pGameControl)->GetObjectManager()->SaveEventInfo(event);
 }
 
+// WORKAROUND: the original leaves the previous object holding a text that moves to another one (loading a
+// save into the scene that is shown does that), and it then keeps a pointer to the deleted text.
 void TManagedObject::SetText(TGText *text) {
+	if (_text && _text != text)
+		_text->DetachOwner(this);
+
 	_text = text;
-	if (text)
+
+	if (text) {
+		TManagedObject *previous = text->GetOwner();
+
+		if (previous && previous != this)
+			previous->TextFinished(text);
+
 		text->SetOwner(this);
+	}
 }
 
 void TManagedObject::RemoveSprites() {
