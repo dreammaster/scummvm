@@ -26,6 +26,7 @@
 #include "graphics/opengl/shader.h"
 #include "math/vector4d.h"
 #include "visionnaire/graphicslib/opengl_graphics.h"
+#include "visionnaire/graphicslib/opengl_shader.h"
 
 namespace Visionnaire {
 
@@ -86,21 +87,125 @@ TOpenGLGraphics::TOpenGLGraphics(int width, int height, bool nearestNeighbor) : 
 	_white = createTexture(1, 1, white);
 
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_screenFramebuffer);
-	glGenFramebuffers(2, _framebuffers);
+	for (Target &frame : _frames)
+		createTarget(frame);
+}
 
-	for (int i = 0; i < 2; i++) {
-		_textures[i] = createTexture(width, height, nullptr);
-		glBindFramebuffer(GL_FRAMEBUFFER, _framebuffers[i]);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, _textures[i], 0);
+// The pictures are smoothed when a shader reads between their pixels. Starts black.
+void TOpenGLGraphics::createTarget(Target &target) {
+	target.texture = createTexture(GetWidth(), GetHeight(), nullptr);
+	glBindTexture(GL_TEXTURE_2D, target.texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glBindTexture(GL_TEXTURE_2D, 0);
 
-		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-			warning("Could not make a framebuffer of %d x %d", width, height);
+	GLint previous = 0;
 
-		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT);
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+	glGenFramebuffers(1, &target.framebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.texture, 0);
+
+	if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+		warning("Could not make a framebuffer of %d x %d", GetWidth(), GetHeight());
+
+	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glBindFramebuffer(GL_FRAMEBUFFER, previous);
+}
+
+// The blend factors of the engine's numbers 1 to 11
+static GLenum blendFactor(int mode) {
+	static const GLenum kFactors[] = {
+		GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
+		GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE
+	};
+
+	return (mode >= 1 && mode <= ARRAYSIZE(kFactors)) ? kFactors[mode - 1] : GL_ZERO;
+}
+
+// Each pass draws the buffer `source` over the buffer `target`: 0 is the frame as source and the result as target.
+void TOpenGLGraphics::runPasses() {
+	if (!g_subSys || shader_renderpasses.empty() || shader_renderpasses[0].empty())
+		return;
+
+	TOpenGLSubSys &subSys = *static_cast<TOpenGLSubSys *>(g_subSys);
+	const Std::vector<TRenderPass> &passes = shader_renderpasses[0];
+
+	if (!_output.texture)
+		createTarget(_output);
+
+	GLint screen = 0;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &screen);
+	glBindFramebuffer(GL_FRAMEBUFFER, _output.framebuffer);
+	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_SCISSOR_TEST);
+
+	for (uint number = 0; number < passes.size(); number++) {
+		const TRenderPass &pass = passes[number];
+		const uint source = MAX(0, pass.source);
+		const uint target = MAX(0, pass.target);
+
+		// (a number from a script)
+		if (source > 16 || target > 16)
+			continue;
+
+		while (_buffers.size() < MAX(source, target)) {
+			Target buffer;
+
+			createTarget(buffer);
+			_buffers.push_back(buffer);
+		}
+
+		TOpenGLShader *shader = nullptr;
+		int index = 1;
+
+		for (TShader *candidate : shader_list) {
+			if (index++ == pass.shader)
+				shader = static_cast<TOpenGLShader *>(candidate);
+		}
+
+		if (!shader || !shader->IsReady())
+			shader = &subSys.GetCopyShader();
+
+		const Target &from = source ? _buffers[source - 1] : _frames[_current];
+		const float scale = source ? from.scale : 1.0f;
+		float downsize = 1.0f;
+
+		if (target) {
+			Target &into = _buffers[target - 1];
+
+			downsize = MAX(1.0f, pass.downsize);
+			into.scale = 1.0f / downsize;
+			glBindFramebuffer(GL_FRAMEBUFFER, into.framebuffer);
+		} else {
+			glBindFramebuffer(GL_FRAMEBUFFER, _output.framebuffer);
+		}
+
+		glViewport(0, 0, static_cast<int>(GetWidth() / downsize), static_cast<int>(GetHeight() / downsize));
+
+		if (pass.clear) {
+			glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			glClear(GL_COLOR_BUFFER_BIT);
+		}
+
+		glEnable(GL_BLEND);
+		glBlendFunc(blendFactor(pass.compSrc), blendFactor(pass.compDst));
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, from.texture);
+		subSys.SetQuadScale(scale);
+		shader->DrawPass(number);
 	}
 
-	glBindFramebuffer(GL_FRAMEBUFFER, _screenFramebuffer);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, screen);
+
+	// the result is the frame now
+	SWAP(_frames[_current], _output);
 }
 
 TOpenGLGraphics::~TOpenGLGraphics() {
@@ -112,8 +217,14 @@ TOpenGLGraphics::~TOpenGLGraphics() {
 			glDeleteTextures(1, &tile.texture);
 	}
 
-	glDeleteFramebuffers(2, _framebuffers);
-	glDeleteTextures(2, _textures);
+	_buffers.push_back(_frames[0]);
+	_buffers.push_back(_frames[1]);
+	_buffers.push_back(_output);
+
+	for (const Target &target : _buffers) {
+		glDeleteFramebuffers(1, &target.framebuffer);
+		glDeleteTextures(1, &target.texture);
+	}
 	glDeleteTextures(1, &_white);
 	OpenGL::Shader::freeBuffer(_vertices);
 	delete _shader;
@@ -224,7 +335,7 @@ TOpenGLGraphics::Vertex TOpenGLGraphics::vertex(float x, float y, float w, float
 
 void TOpenGLGraphics::beginFrame(int frame) {
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_screenFramebuffer);
-	glBindFramebuffer(GL_FRAMEBUFFER, _framebuffers[frame]);
+	glBindFramebuffer(GL_FRAMEBUFFER, _frames[frame].framebuffer);
 	glViewport(0, 0, GetWidth(), GetHeight());
 }
 
@@ -427,8 +538,14 @@ void TOpenGLGraphics::present(GLuint texture, const Common::Rect &area, bool fli
 	g_system->updateScreen();
 }
 
-// A transition shows its frames with AfterDrawScene(true, true), the frame of the game calls Swap() after it.
+// `b` says that what was drawn so far is for the shaders. A transition shows its frames with
+// AfterDrawScene(true, true), the frame of the game calls Swap() after it.
 void TOpenGLGraphics::AfterDrawScene(bool a, bool b) {
+	if (b && _dirty && !_passesRun) {
+		runPasses();
+		_passesRun = true;
+	}
+
 	if (a && b)
 		Swap();
 }
@@ -437,12 +554,13 @@ void TOpenGLGraphics::Swap() {
 	_offsetX = 0.0f;
 	_offsetY = 0.0f;
 	SetFadeDrawn(false);
+	_passesRun = false;
 
 	if (!_dirty)
 		return;
 
 	_dirty = false;
-	present(_textures[_current], Common::Rect(g_system->getWidth(), g_system->getHeight()), true);
+	present(_frames[_current].texture, Common::Rect(g_system->getWidth(), g_system->getHeight()), true);
 	_current ^= 1;
 
 	beginFrame(_current);

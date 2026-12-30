@@ -32,6 +32,7 @@
 #include "visionnaire/graphicslib/preloaded_pic_manager.h"
 #include "visionnaire/graphicslib/shader.h"
 #include "visionnaire/graphicslib/sub_sys.h"
+#include "visionnaire/graphicslib/sub_sys.h"
 #include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/utils/diagnostics.h"
 #include "visionnaire/vscommon/c_font.h"
@@ -175,6 +176,13 @@ void CleanUp() {
 	TGScene::ClearActionAreas();
 	delete visionaire;
 
+	// (the shaders are OpenGL's: before the screen goes)
+	for (TShader *shader : shader_list)
+		delete shader;
+	shader_list.clear();
+	delete g_subSys;
+	g_subSys = nullptr;
+
 	if (graphics) {
 		graphics->ClearCache();
 		delete graphics;
@@ -200,7 +208,6 @@ void CleanUp() {
 	TMSavegame::ClearSaveGamePath();
 	TStandardPaths::InitGameAndCompanyName(wxString(), wxString(), wxString());
 	TPictureIO::s_pPaintControl = nullptr;
-	shader_list.clear();
 	shader_renderpasses.clear();
 	shader_buffers = 0;
 	shader_transition = -1;

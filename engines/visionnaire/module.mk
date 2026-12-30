@@ -165,7 +165,9 @@ MODULE_OBJS = \
 
 ifdef USE_OPENGL_SHADERS
 MODULE_OBJS += \
-	graphicslib/opengl_graphics.o
+	graphicslib/opengl_effects.o \
+	graphicslib/opengl_graphics.o \
+	graphicslib/opengl_shader.o
 endif
 
 ifdef USE_WEBP

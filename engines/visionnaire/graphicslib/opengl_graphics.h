@@ -81,7 +81,17 @@ private:
 		float u, v;
 	};
 
+	/** A texture with a framebuffer to draw into it, of the size of the game. */
+	struct Target {
+		GLuint texture = 0;
+		GLuint framebuffer = 0;
+		float scale = 1.0f;   // the part that was drawn, when a pass draws smaller
+	};
+
 	static GLuint createTexture(int width, int height, const void *rgba);
+	void createTarget(Target &target);
+	/** The passes that shaderSetOptions() set up, over the frame as it is. */
+	void runPasses();
 	/** Draws four corners (top left, top right, bottom left, bottom right) into the framebuffer that is bound. */
 	void drawQuad(GLuint texture, const Vertex (&corners)[4], const float (&tint)[4], const float (&bounds)[4], bool blend);
 	/** `position` of a picture of `width` x `height` pixels, its first line at the start of the texture that is drawn into. */
@@ -95,8 +105,10 @@ private:
 	OpenGL::Shader *_shader;
 	GLuint _vertices = 0;
 	GLuint _white = 0;
-	GLuint _textures[2];       // the frame that is drawn, and the last one that was shown
-	GLuint _framebuffers[2];
+	Target _frames[2];         // the frame that is drawn, and the last one that was shown
+	Target _output;            // of the passes
+	Std::vector<Target> _buffers;   // of the passes, from number 1
+	bool _passesRun = false;
 	GLint _screenFramebuffer = 0;
 	int _current = 0;
 	int _maxTileSize = 0;

@@ -23,13 +23,14 @@
 #include "visionnaire/graphicslib/graphics.h"
 #ifdef USE_OPENGL_SHADERS
 #include "visionnaire/graphicslib/opengl_graphics.h"
+#include "visionnaire/graphicslib/opengl_shader.h"
 #endif
 #include "visionnaire/graphicslib/software_graphics.h"
 #include "visionnaire/visionnaire.h"
 
 namespace Visionnaire {
 
-// TODO: the shaders of the scripts (g_subSys)
+// The shaders of the scripts need OpenGL: the software renderer has none.
 bool CreateGraphicsBackend(const TGraphicsStartup &startup) {
 	const wxSize &size = startup.gameResolution;
 
@@ -41,9 +42,10 @@ bool CreateGraphicsBackend(const TGraphicsStartup &startup) {
 	g_engine->initScreen(size.width, size.height);
 	delete graphics;
 #ifdef USE_OPENGL_SHADERS
-	if (g_engine->isOpenGL())
+	if (g_engine->isOpenGL()) {
 		graphics = new TOpenGLGraphics(size.width, size.height, startup.nearestNeighbor);
-	else
+		g_subSys = new TOpenGLSubSys();
+	} else
 #endif
 		graphics = new TSoftwareGraphics(size.width, size.height, startup.nearestNeighbor);
 	return true;
