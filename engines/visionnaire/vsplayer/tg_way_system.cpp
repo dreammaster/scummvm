@@ -837,6 +837,8 @@ void argsort(const Std::vector<int> &values, Std::vector<size_t> &indices) {
 void TGWaySystem::SetPath(const Std::vector<wxPoint> &path) {
 	_path = path;
 	_pathIndex = path.empty() ? -1 : 0;
+	if (!path.empty())
+		_destination = path.back();
 }
 
 } // End of namespace Visionnaire

@@ -1533,6 +1533,10 @@ void TGCharacter::SetFreeDestination(wxPoint destination, bool keepDestinationOb
 		LuaDebugName("CharacterCalculateWay");
 
 		if (LuaExecuteFunction(Common::String(HookCalculateWay.mb_str()), arguments, results)) {
+			// (an empty list: the script does not let the character walk)
+			if (answer.GetPointList().empty())
+				return;
+
 			_waySystem.SetPath(answer.GetPointList());
 			_objRef.SetValue(kCharacterDestination, _waySystem.GetDestination(), TSendEventEnum::kSendEvent);
 

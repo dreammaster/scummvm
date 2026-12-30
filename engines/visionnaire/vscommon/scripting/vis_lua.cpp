@@ -441,6 +441,16 @@ static bool executeFunction(const Common::String &name, int reference, Std::vect
 			}
 
 			break;
+		case TArgType::kPointList: {
+			Std::vector<wxPoint> points;
+
+			if (lua_type(L, -1) == LUA_TTABLE && ConvertFromLua(points, lua_gettop(L)))
+				result->Set(points);
+			else
+				ok = false; // (a hook that answers with no list: the engine does the work itself)
+
+			break;
+		}
 		case TArgType::kObject: {
 			// (the original looks at the first stack slot here, not the top: a result that is an
 			// object is not found unless the stack is just that)
