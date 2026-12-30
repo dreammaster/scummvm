@@ -66,7 +66,12 @@ public:
 	GroupMarkerType _groupMarker = grpNone;
 
 	/** The result of the last command that was called. */
-	static TArgument Result;
+	static TArgument *Result;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 /** The commands that can be undone and redone (for the editor). */
@@ -134,7 +139,7 @@ int RunCommand(lua_State *state, const char *name) {
 		return 0;
 	}
 
-	TCommand::Result.Clear();
+	TCommand::Result->Clear();
 
 	if (!command->_parser.ParseArguments(*syntax)) {
 		delete command;
@@ -146,7 +151,7 @@ int RunCommand(lua_State *state, const char *name) {
 		return luaL_error(state, "Failed to execute command %s", name);
 	}
 
-	int results = TCommand::Result.GetType() != TArgType::kNone ? 1 : 0;
+	int results = TCommand::Result->GetType() != TArgType::kNone ? 1 : 0;
 
 	if (CommandQueue && command->CanUndo())
 		CommandQueue->AddCommand(command);

@@ -90,9 +90,9 @@ static int system_newindex(lua_State *state) {
 		const char *value = lua_tolstring(state, 3, nullptr);
 
 		if (strcmp(name, "protectedEngineEventHandler") == 0)
-			protectedEngineEventHandler = value;
+			*protectedEngineEventHandler = value;
 		else if (strcmp(name, "subtitleHook") == 0)
-			subtitleHook = value;
+			*subtitleHook = value;
 		else if (strcmp(name, "waysystemHook") == 0)
 			TGCharacter::RegisterHookFunctionCalcWay(wxString(value));
 		return 0;
@@ -166,9 +166,9 @@ static int system_registerActionPartHook(lua_State *state) {
 	const char *name = luaL_checklstring(state, 2, nullptr);
 
 	if (*name == '\0')
-		TGAction::actionPartHook.erase(command);
+		TGAction::actionPartHook->erase(command);
 	else
-		TGAction::actionPartHook[command] = name;
+		(*TGAction::actionPartHook)[command] = name;
 	return 0;
 }
 

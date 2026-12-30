@@ -46,9 +46,9 @@ public:
 	TVisObjRef GetFixture() const;
 
 	// The names a new action gets by where it hangs.
-	static wxString strAction;
-	static wxString strRightClickAction;
-	static wxString strStartAction;
+	static wxString *strAction;
+	static wxString *strRightClickAction;
+	static wxString *strStartAction;
 
 	// True for exactly the 16 literal values this enumerates; false for everything else.
 	static bool IsImmediateExecutionType(TypeActionExecution type) {
@@ -74,6 +74,11 @@ public:
 			return false;
 		}
 	}
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

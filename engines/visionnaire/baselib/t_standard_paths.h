@@ -66,9 +66,14 @@ private:
 
 	static bool s_isEditorApp;
 	static bool s_useLocalDir;
-	static wxString s_companyName;
-	static wxString s_gameName;
-	static wxString s_projectName;
+	static wxString *s_companyName;
+	static wxString *s_gameName;
+	static wxString *s_projectName;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

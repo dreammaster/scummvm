@@ -75,9 +75,9 @@ public:
 };
 
 /** The shaders that the scripts made (`shader_list`); the number a script knows is the position in it, from 1. */
-extern Std::list<TShader *> shader_list;
+extern Std::list<TShader *> *shader_list;
 /** The render configurations of shaderSetOptions (`shader_renderpasses`). */
-extern Std::vector<Std::vector<TRenderPass> > shader_renderpasses;
+extern Std::vector<Std::vector<TRenderPass> > *shader_renderpasses;
 /** `shader_buffers`: the number of the buffers of the render configurations ("renderbuffers" of shaderSetOptions). */
 extern int shader_buffers;
 /** `shader_transition`: the "transition" option of shaderSetOptions (-1 without one). */

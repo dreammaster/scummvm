@@ -52,7 +52,7 @@ int GetAngle(float dx, float dy);
 class TManagedObject : public TAnimationOwner {
 public:
 	/** The Lua function that draws the objects (registered by the script command registerHookFunction("renderObject", ...)). */
-	static Common::String HookFunctionRender;
+	static Common::String *HookFunctionRender;
 	TManagedObject() = default;
 	explicit TManagedObject(const TVisObjRef &objRef) : _objRef(objRef) {
 	}
@@ -320,6 +320,11 @@ protected:
 	int _alphaDurationMs = 0;
 	TTimer _timer;
 	TPolygonList _polygons;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

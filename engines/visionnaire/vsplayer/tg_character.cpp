@@ -62,8 +62,8 @@ static const int kExecuteLeaveArea = 0x1E;
 
 wxPoint failedPoint;
 
-wxString TGCharacter::HookFunctionGetCharacterAnimationIndex;
-wxString TGCharacter::HookCalculateWay;
+wxString *TGCharacter::HookFunctionGetCharacterAnimationIndex = nullptr;
+wxString *TGCharacter::HookCalculateWay = nullptr;
 
 // The smallest of the three ways round the circle.
 int diff(int first, int second) {
@@ -84,11 +84,11 @@ int mirror(int direction) {
 }
 
 void TGCharacter::RegisterHookFunctionGetCharacterAnimationIndex(const wxString &name) {
-	HookFunctionGetCharacterAnimationIndex = name;
+	*HookFunctionGetCharacterAnimationIndex = name;
 }
 
 void TGCharacter::RegisterHookFunctionCalcWay(const wxString &name) {
-	HookCalculateWay = name;
+	*HookCalculateWay = name;
 }
 
 TGCharacter::TGCharacter(const TVisObjRef &ref, const TVisObjRef &scene) : TMCharacter(ref) {
@@ -809,7 +809,7 @@ int TGCharacter::GetDirectionIndex(int direction, TCharacterAnimEnum kind) {
 	if (kind == TCharacterAnimEnum::kNone)
 		kind = (TCharacterAnimEnum)_objRef.GetInt(kCharacterAnimState);
 
-	if (!HookFunctionGetCharacterAnimationIndex.IsEmpty()) {
+	if (!HookFunctionGetCharacterAnimationIndex->IsEmpty()) {
 		TArgument character;
 		TArgument kindArgument;
 		TArgument directionArgument;
@@ -827,7 +827,7 @@ int TGCharacter::GetDirectionIndex(int direction, TCharacterAnimEnum kind) {
 
 		int index = -1;
 
-		if (LuaExecuteFunction(Common::String(HookFunctionGetCharacterAnimationIndex.mb_str()), arguments, results))
+		if (LuaExecuteFunction(Common::String(HookFunctionGetCharacterAnimationIndex->mb_str()), arguments, results))
 			index = result.GetInt();
 
 		if (index != -1)
@@ -1516,7 +1516,7 @@ void TGCharacter::SetFreeDestination(wxPoint destination, bool keepDestinationOb
 	// as always.
 	bool hooked = false;
 
-	if (!HookCalculateWay.IsEmpty()) {
+	if (!HookCalculateWay->IsEmpty()) {
 		TArgument characterArgument;
 		TArgument destinationArgument;
 		TArgument trianglesArgument;
@@ -1532,7 +1532,7 @@ void TGCharacter::SetFreeDestination(wxPoint destination, bool keepDestinationOb
 
 		LuaDebugName("CharacterCalculateWay");
 
-		if (LuaExecuteFunction(Common::String(HookCalculateWay.mb_str()), arguments, results)) {
+		if (LuaExecuteFunction(Common::String(HookCalculateWay->mb_str()), arguments, results)) {
 			// (an empty list: the script does not let the character walk)
 			if (answer.GetPointList().empty())
 				return;
@@ -1766,6 +1766,18 @@ void TGCharacter::Load() {
 	UpdateActionAreas();
 
 	SetRandomTime();
+}
+
+void TGCharacter::initStatics() {
+	TGCharacter::HookCalculateWay = new wxString();
+	TGCharacter::HookFunctionGetCharacterAnimationIndex = new wxString();
+}
+
+void TGCharacter::deinitStatics() {
+	delete TGCharacter::HookFunctionGetCharacterAnimationIndex;
+	TGCharacter::HookFunctionGetCharacterAnimationIndex = nullptr;
+	delete TGCharacter::HookCalculateWay;
+	TGCharacter::HookCalculateWay = nullptr;
 }
 
 } // End of namespace Visionnaire

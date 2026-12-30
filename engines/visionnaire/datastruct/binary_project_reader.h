@@ -33,7 +33,7 @@ class TLink;
 class TSprite;
 struct TTextLanguage;
 
-extern TMemoryBuffer membuf;
+extern TMemoryBuffer *membuf;
 /** Set when a read ran past the end of the buffer (the original has no check
  *  and would read garbage); the loaders report failure if it is set. */
 extern bool g_binaryReadOverrun;

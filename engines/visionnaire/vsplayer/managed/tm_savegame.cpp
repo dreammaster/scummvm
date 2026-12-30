@@ -51,7 +51,7 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-wxString TMSavegame::s_strSaveGamePath;
+wxString *TMSavegame::s_strSaveGamePath = nullptr;
 
 // The screenshot is addressed by a sprite path that names a file inside the slot's composed savegame file
 // ("vtp_savepic<slot>.webp"; the "#g#-01#00001#" suffix is the sprite path's own embedded settings, parsed by
@@ -73,10 +73,10 @@ TMSavegame::~TMSavegame() {
 
 void TMSavegame::InitSaveGamePath() {
 	TStandardPaths paths;
-	s_strSaveGamePath = wxString(paths.GetSavegamePath());
+	*s_strSaveGamePath = wxString(paths.GetSavegamePath());
 
-	if (!wxDir::Exists(s_strSaveGamePath))
-		wxFileName::Mkdir(s_strSaveGamePath, 0777, 1);
+	if (!wxDir::Exists(*s_strSaveGamePath))
+		wxFileName::Mkdir(*s_strSaveGamePath, 0777, 1);
 }
 
 wxString TMSavegame::GetSavegameComposedFile() const {
@@ -88,7 +88,7 @@ int TMSavegame::GetSavegameNr() const {
 }
 
 wxString TMSavegame::GetFileName() const {
-	wxString name = s_strSaveGamePath;
+	wxString name = *s_strSaveGamePath;
 	name += _isBookmark ? wxString("/bookmark") : wxString("/savegame");
 	if (_slot <= 9)
 		name += wxString("0");
@@ -144,7 +144,7 @@ void TMSavegame::SetActive(bool active) {
 
 	wxFileName saveFile(GetFileName().ToU32String());
 	saveFile.NormalizePath();
-	if (TComposedFileManager::SetSavegameFile(saveFile, passwd)) {
+	if (TComposedFileManager::SetSavegameFile(saveFile, *passwd)) {
 		TVisObjRef font = gameControl()->GetScene()->GetRef().GetLink(kSceneSavegameFont);
 		if (!font.IsEmpty()) {
 			TVisionaireGame game;
@@ -153,7 +153,7 @@ void TMSavegame::SetActive(bool active) {
 			dataPath.SetFullName(dataName);
 			wxFileName dataFile(dataPath.GetFullPath().ToU32String());
 			dataFile.NormalizePath();
-			game.LoadSaveGame(dataFile, passwd);
+			game.LoadSaveGame(dataFile, *passwd);
 
 			_displayName = game.GetGame().GetStr(kGameSaveGameName);
 			_composedFile = wxFileName(game.GetGame().GetPath(kGameComposedFile)).GetFullName();
@@ -207,7 +207,7 @@ bool TMSavegame::SaveSnapShot(const wxFileName &file) {
 void TMSavegame::CheckVisPaths() {
 	wxFileName saveFile(GetFileName().ToU32String());
 	saveFile.NormalizePath();
-	if (!TComposedFileManager::SetSavegameFile(saveFile, passwd))
+	if (!TComposedFileManager::SetSavegameFile(saveFile, *passwd))
 		return;
 
 	wxString dataName = wxString("vtp_savedata") + slotText(_slot) + wxString(".xml#g#-01#00000#");
@@ -216,7 +216,7 @@ void TMSavegame::CheckVisPaths() {
 	TVisionaireGame game;
 	wxFileName dataFile(dataPath.GetFullPath().ToU32String());
 	dataFile.NormalizePath();
-	game.LoadSaveGame(dataFile, passwd);
+	game.LoadSaveGame(dataFile, *passwd);
 
 	_displayName = game.GetGame().GetStr(kGameSaveGameName);
 	_composedFile = wxFileName(game.GetGame().GetPath(kGameComposedFile)).GetFullName();
@@ -257,7 +257,7 @@ bool TMSavegame::Exists() const {
 
 bool TMSavegame::SavegameExists() {
 	wxDir dir;
-	if (!dir.Open(s_strSaveGamePath))
+	if (!dir.Open(*s_strSaveGamePath))
 		return false;
 
 	wxString name;
@@ -320,8 +320,8 @@ bool TMSavegame::SaveGame(const TBufferedProjectFileWriter &writer) {
 	}
 
 	wxString password = "SAVEGAMEPWD30";
-	if (!wxDir::Exists(s_strSaveGamePath))
-		wxFileName::Mkdir(s_strSaveGamePath, 0x1FF, 0);
+	if (!wxDir::Exists(*s_strSaveGamePath))
+		wxFileName::Mkdir(*s_strSaveGamePath, 0x1FF, 0);
 
 	wxFileName outFile(GetFileName().ToU32String());
 	outFile.NormalizePath();
@@ -348,7 +348,7 @@ bool TMSavegame::GetExistingSaveGames(Std::vector<int> &outSlots) {
 	outSlots.clear();
 
 	wxDir dir;
-	if (wxDir::Exists(s_strSaveGamePath) && dir.Open(s_strSaveGamePath)) {
+	if (wxDir::Exists(*s_strSaveGamePath) && dir.Open(*s_strSaveGamePath)) {
 		wxString name;
 		bool more = dir.GetFirst(&name, wxString("savegame*.*"), 0);
 		while (more) {
@@ -365,6 +365,15 @@ bool TMSavegame::GetExistingSaveGames(Std::vector<int> &outSlots) {
 
 	Common::sort(outSlots.begin(), outSlots.end());
 	return !outSlots.empty();
+}
+
+void TMSavegame::initStatics() {
+	TMSavegame::s_strSaveGamePath = new wxString();
+}
+
+void TMSavegame::deinitStatics() {
+	delete TMSavegame::s_strSaveGamePath;
+	TMSavegame::s_strSaveGamePath = nullptr;
 }
 
 } // End of namespace Visionnaire

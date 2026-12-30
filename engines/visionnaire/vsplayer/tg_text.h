@@ -119,13 +119,18 @@ private:
 	 *  inside the part of the scene that is shown. */
 	void CalculateTextPos();
 
-	static Std::vector<TGText *> s_runningTexts;
-	static TTimer s_stopTime;
-	static wxString HookFunctionText;
-	static wxString HookFunctionRender;
-	static wxString HookFunctionSetTextPosition;
-	static wxString EventHandlerTextStopped;
-	static wxString EventHandlerTextStarted;
+	static Std::vector<TGText *> *s_runningTexts;
+	static TTimer *s_stopTime;
+	static wxString *HookFunctionText;
+	static wxString *HookFunctionRender;
+	static wxString *HookFunctionSetTextPosition;
+	static wxString *EventHandlerTextStopped;
+	static wxString *EventHandlerTextStarted;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

@@ -31,10 +31,10 @@
 
 namespace Visionnaire {
 
-Std::vector<TMovie *> TMovie::s_openMovies;
+Std::vector<TMovie *> *TMovie::s_openMovies = nullptr;
 
 TMovie::TMovie() {
-	s_openMovies.push_back(this);
+	s_openMovies->push_back(this);
 }
 
 // The strings and the functions go; the player is not looked at (Finish() has let it go).
@@ -100,10 +100,10 @@ void TMovie::HandleEvent(SDL_Event &event) {
 }
 
 void TMovie::Finish() {
-	auto it = Common::find(s_openMovies.begin(), s_openMovies.end(), this);
+	auto it = Common::find(s_openMovies->begin(), s_openMovies->end(), this);
 
-	if (it != s_openMovies.end())
-		s_openMovies.erase(it);
+	if (it != s_openMovies->end())
+		s_openMovies->erase(it);
 
 	if (_player) {
 		_player->Close();
@@ -179,6 +179,15 @@ void TMovie::SetLoop(bool loop) {
 
 bool TMovie::NowaitDraw(float x, float y, float width, float height) {
 	return _player ? _player->Draw(x, y, width, height) : false;
+}
+
+void TMovie::initStatics() {
+	TMovie::s_openMovies = new Std::vector<TMovie *>();
+}
+
+void TMovie::deinitStatics() {
+	delete TMovie::s_openMovies;
+	TMovie::s_openMovies = nullptr;
 }
 
 } // End of namespace Visionnaire

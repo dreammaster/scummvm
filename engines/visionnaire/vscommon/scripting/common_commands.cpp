@@ -63,8 +63,8 @@ bool CmdGetObject::Redo() {
 	TVisObjRef object;
 
 	FindObjectByNameOrId(_path, object, _warn);
-	Result.Set(object);
-	Result.ToLua();
+	Result->Set(object);
+	Result->ToLua();
 	return true;
 }
 
@@ -100,8 +100,8 @@ bool CmdGetTime::Redo() {
 	if (_reset)
 		timer.SetTime();
 
-	Result.Set(static_cast<int>(time));
-	Result.ToLua();
+	Result->Set(static_cast<int>(time));
+	Result->ToLua();
 	return true;
 }
 

@@ -26,8 +26,8 @@ namespace Visionnaire {
 
 TSubSys *g_subSys = nullptr;
 
-Std::list<TShader *> shader_list;
-Std::vector<Std::vector<TRenderPass> > shader_renderpasses;
+Std::list<TShader *> *shader_list = nullptr;
+Std::vector<Std::vector<TRenderPass> > *shader_renderpasses = nullptr;
 int shader_buffers = 0;
 int shader_transition = -1;
 
@@ -39,6 +39,18 @@ int CompositeEnums(int value) {
 		return 2;
 
 	return kModes[value];
+}
+
+void initShaderStatics() {
+	shader_list = new Std::list<TShader *>();
+	shader_renderpasses = new Std::vector<Std::vector<TRenderPass> >();
+}
+
+void deinitShaderStatics() {
+	delete shader_renderpasses;
+	shader_renderpasses = nullptr;
+	delete shader_list;
+	shader_list = nullptr;
 }
 
 } // End of namespace Visionnaire

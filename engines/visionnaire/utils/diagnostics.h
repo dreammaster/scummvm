@@ -52,7 +52,7 @@ public:
 
 extern TCPDebuggerClient debugger;
 
-extern Common::String debugger_addr;
+extern Common::String *debugger_addr;
 extern int debugger_port;
 extern bool profile;
 extern bool profileAreas;

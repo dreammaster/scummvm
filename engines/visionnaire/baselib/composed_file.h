@@ -128,8 +128,8 @@ private:
 	// The entry `index` of this container: its own, or (VIS5, none of its own) the one of the shared table; null when there is none.
 	const SEntryInfo *entryFor(long index) const;
 
-	static Std::vector<unsigned int> s_sharedHashes;
-	static Std::vector<SEntryInfo> s_sharedEntries;
+	static Std::vector<unsigned int> *s_sharedHashes;
+	static Std::vector<SEntryInfo> *s_sharedEntries;
 
 	Std::vector<SEntryInfo> _entries;
 	Std::vector<unsigned int> _hashes;  // VIS5: the hash of each entry's name
@@ -143,6 +143,11 @@ private:
 	bool _needsInit = false;
 	bool _hadOpenError = false;
 	wxCriticalSection _criticalSection;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

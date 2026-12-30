@@ -78,7 +78,7 @@ public:
 	unsigned int GetTint(const TVisObjRef &object, const wxPoint &pos) const;
 
 	/** The name of the Lua function that may change the colour of a lightmap pixel (empty: none). */
-	static Common::String LuaLightmapCallback;
+	static Common::String *LuaLightmapCallback;
 
 	// Looks the object up by id in the draw-order index.
 	TManagedObject *GetObject(const TVisObjRef &object) const;
@@ -140,7 +140,7 @@ private:
 	void appendToDrawList(TManagedObject *object);
 	void setSavegamesActive();
 
-	static Std::unordered_map<int, Std::list<TSceneActionArea *> *> s_sceneActionAreas;
+	static Std::unordered_map<int, Std::list<TSceneActionArea *> *> *s_sceneActionAreas;
 
 	TPictureIO _background;
 	TPictureIO _lightmap;
@@ -171,6 +171,11 @@ private:
 	float _snoopAlpha = 0.0f;
 	float _snoopFromAlpha = 0.0f;
 	float _snoopToAlpha = 0.0f;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

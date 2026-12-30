@@ -27,7 +27,7 @@
 
 namespace Visionnaire {
 
-RandomGenerator generator;
+RandomGenerator *generator = nullptr;
 
 /** The part of the time that the generator and the emitters compute with: what is not 0 before a division. */
 static const float kOne = 1.0f;
@@ -78,7 +78,7 @@ uint64 RandomGenerator::next() {
 
 /** The next random number of the global generator, from 0 up to 1 (as the emitters have it inline). */
 static double nextDouble() {
-	return static_cast<double>(generator.next()) * 5.421010862427522e-20;  // 2^-64
+	return static_cast<double>(generator->next()) * 5.421010862427522e-20;  // 2^-64
 }
 
 /** The same as a float. */
@@ -728,6 +728,15 @@ void ParticleContainer::Update(bool usePhase, const vec2 &pos, float phase, bool
 
 // TODO: the drawing needs the vertex buffers of the GL backend.
 void ParticleContainer::Draw() {
+}
+
+void initParticleHadukenStatics() {
+	generator = new RandomGenerator();
+}
+
+void deinitParticleHadukenStatics() {
+	delete generator;
+	generator = nullptr;
 }
 
 } // End of namespace Visionnaire

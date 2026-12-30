@@ -160,7 +160,7 @@ private:
 	/** Notes the picture for RetryFailedPicturesLoad() (once). */
 	void noteFailedLoad();
 
-	static Std::vector<TPictureIO *> _loadFailedPics;
+	static Std::vector<TPictureIO *> *_loadFailedPics;
 	static wxCriticalSection RetryFailedPicturesSection;
 	static wxCriticalSection _mutexStatus;
 	static bool s_bTestCacheFileTime;
@@ -184,6 +184,11 @@ private:
 	float _scaleX = 1.0f;
 	float _scaleY = 1.0f;
 	bool _flagE0 = false;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

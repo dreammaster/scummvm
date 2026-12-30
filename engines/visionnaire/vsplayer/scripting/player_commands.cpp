@@ -88,8 +88,8 @@ bool CmdStartAction::Do() {
 bool CmdStartAction::Redo() {
 	TGAction *action = TGAction::AddRunningAction(_action);
 
-	Result.Set(action ? action->GetActive() : TVisObjRef());
-	Result.ToLua();
+	Result->Set(action ? action->GetActive() : TVisObjRef());
+	Result->ToLua();
 	return true;
 }
 
@@ -153,8 +153,8 @@ bool CmdStartAnimation::Do() {
 bool CmdStartAnimation::Redo() {
 	TGAnimation *animation = TGAction::ShowAnimation(_animation, _reverse);
 
-	Result.Set(animation ? animation->GetState() : TVisObjRef());
-	Result.ToLua();
+	Result->Set(animation ? animation->GetState() : TVisObjRef());
+	Result->ToLua();
 	return true;
 }
 
@@ -250,8 +250,8 @@ bool CmdGetVolume::Redo() {
 		break;
 	}
 
-	Result.Set(volume);
-	Result.ToLua();
+	Result->Set(volume);
+	Result->ToLua();
 	return true;
 }
 
@@ -340,8 +340,8 @@ bool CmdGetCursorPos::Do() {
 }
 
 bool CmdGetCursorPos::Redo() {
-	Result.Set(gameControl()->GetScriptMousePosition());
-	Result.ToLua();
+	Result->Set(gameControl()->GetScriptMousePosition());
+	Result->ToLua();
 	return true;
 }
 
@@ -385,7 +385,7 @@ bool CmdSetCursorPos::Redo() {
 	event.type = SDL_MOUSEMOTION;
 	event.motion.x = x;
 	event.motion.y = y;
-	pushedEvents.push(event);
+	pushedEvents->push(event);
 	return true;
 }
 
@@ -670,7 +670,7 @@ bool CmdRegisterHookFunction::Redo() {
 		TGText::RegisterHookFunctionText(_function);
 		break;
 	case kHookRenderObject:
-		TManagedObject::HookFunctionRender = Common::String(_function.mb_str());
+		*TManagedObject::HookFunctionRender = Common::String(_function.mb_str());
 		break;
 	default:
 		break;
@@ -862,7 +862,7 @@ bool CmdCreateEvent::Redo() {
 	SDL_Event sdlEvent;
 
 	memset(&sdlEvent, 0, sizeof(sdlEvent));
-	Result.Set(true);
+	Result->Set(true);
 
 	switch (_event) {
 	case kCreateMouseLeftButtonDown:
@@ -887,11 +887,11 @@ bool CmdCreateEvent::Redo() {
 		break;
 	case kCreateControllerAxisMouseMove:
 		TGameController::ControllerAxisMouseMove(_position, _param1, _param2);
-		Result.ToLua();
+		Result->ToLua();
 		return true;
 	case kCreateControllerAxisCharacterMove:
 		TGameController::ControllerAxisCharacterMove(_position, _param1);
-		Result.ToLua();
+		Result->ToLua();
 		return true;
 	case kCreateKeyDown:
 	case kCreateKeyUp:
@@ -915,8 +915,8 @@ bool CmdCreateEvent::Redo() {
 		return false;
 	}
 
-	pushedEvents.push(sdlEvent);
-	Result.ToLua();
+	pushedEvents->push(sdlEvent);
+	Result->ToLua();
 	return true;
 }
 
@@ -987,11 +987,11 @@ bool CmdStartSound::Redo() {
 	if (g_engineVersion >= EngineVersion::k503) {
 		const int decibels = (_volume > 0) ? static_cast<int>(log10(_volume / 100.0) * 20.0) : -100;
 
-		Result.Set(sound->Play(_sound, TVisObjRef(), decibels, _balance, _loop, TSoundTypeEnum::kSound, 0, _offset));
+		Result->Set(sound->Play(_sound, TVisObjRef(), decibels, _balance, _loop, TSoundTypeEnum::kSound, 0, _offset));
 	} else {
-		Result.Set(sound->Play(_sound, _volume, _balance, _loop, TSoundTypeEnum::kSound, false, _offset));
+		Result->Set(sound->Play(_sound, _volume, _balance, _loop, TSoundTypeEnum::kSound, false, _offset));
 	}
-	Result.ToLua();
+	Result->ToLua();
 	return true;
 }
 
@@ -1026,8 +1026,8 @@ bool CmdStopSound::Redo() {
 	if (_id != -1)
 		stopped = gameControl()->GetSoundManager()->Stop(_id);
 
-	Result.Set(stopped);
-	Result.ToLua();
+	Result->Set(stopped);
+	Result->ToLua();
 	return true;
 }
 
@@ -1060,8 +1060,8 @@ bool CmdGetSoundId::Do() {
 }
 
 bool CmdGetSoundId::Redo() {
-	Result.Set(gameControl()->GetSoundManager()->GetExistingSoundID(_sound));
-	Result.ToLua();
+	Result->Set(gameControl()->GetSoundManager()->GetExistingSoundID(_sound));
+	Result->ToLua();
 	return true;
 }
 
@@ -1097,8 +1097,8 @@ bool CmdToggleSoundPause::Redo() {
 	if (_id != -1)
 		done = gameControl()->GetSoundManager()->TogglePause(_id);
 
-	Result.Set(done);
-	Result.ToLua();
+	Result->Set(done);
+	Result->ToLua();
 	return true;
 }
 
@@ -1173,8 +1173,8 @@ bool CmdGetSoundProperty::Do() {
 
 bool CmdGetSoundProperty::Redo() {
 	if (_id == -1) {
-		Result.Set(-1);
-		Result.ToLua();
+		Result->Set(-1);
+		Result->ToLua();
 		return true;
 	}
 
@@ -1182,32 +1182,32 @@ bool CmdGetSoundProperty::Redo() {
 
 	switch (_property) {
 	case kSoundPropertyVolume:
-		Result.Set(sound->GetVolume(_id));
+		Result->Set(sound->GetVolume(_id));
 		break;
 	case kSoundPropertyBalance:
-		Result.Set(sound->GetBalance(_id));
+		Result->Set(sound->GetBalance(_id));
 		break;
 	case kSoundPropertyOffset:
-		Result.Set(sound->GetOffset(_id));
+		Result->Set(sound->GetOffset(_id));
 		break;
 	case kSoundPropertyDuration:
-		Result.Set(sound->GetDuration(_id));
+		Result->Set(sound->GetDuration(_id));
 		break;
 	case kSoundPropertyLoop:
-		Result.Set(sound->IsLoop(_id));
+		Result->Set(sound->IsLoop(_id));
 		break;
 	case kSoundPropertyPlaying:
-		Result.Set(sound->IsPlaying(_id));
+		Result->Set(sound->IsPlaying(_id));
 		break;
 	case kSoundPropertyPaused:
-		Result.Set(sound->IsPaused(_id));
+		Result->Set(sound->IsPaused(_id));
 		break;
 	default:
-		Result.Set(-1);
+		Result->Set(-1);
 		break;
 	}
 
-	Result.ToLua();
+	Result->ToLua();
 	return true;
 }
 
@@ -1267,8 +1267,8 @@ bool CmdSetSoundProperty::Redo() {
 	if (_id != -1)
 		done = gameControl()->GetSoundManager()->SetStats(_id, _volume, _balance, TSoundTypeEnum::kSound, _loop, _offset);
 
-	Result.Set(done);
-	Result.ToLua();
+	Result->Set(done);
+	Result->ToLua();
 	return true;
 }
 
@@ -1306,8 +1306,8 @@ bool CmdInitGameClient::Do() {
 bool CmdInitGameClient::Redo() {
 	TGalaxySDK *galaxy = g_pGameControl->GetGameClientSDK()->GetGalaxy();
 
-	Result.Set(galaxy->IsActive() && galaxy->InitSDK(_clientId, _clientSecret));
-	Result.ToLua();
+	Result->Set(galaxy->IsActive() && galaxy->InitSDK(_clientId, _clientSecret));
+	Result->ToLua();
 	return true;
 }
 
@@ -1335,8 +1335,8 @@ bool CmdGetGameClientStat::Do() {
 }
 
 bool CmdGetGameClientStat::Redo() {
-	Result.Set(g_pGameControl->GetGameClientSDK()->GetStat(_name));
-	Result.ToLua();
+	Result->Set(g_pGameControl->GetGameClientSDK()->GetStat(_name));
+	Result->ToLua();
 	return true;
 }
 
@@ -1369,8 +1369,8 @@ bool CmdSetGameClientStat::Do() {
 }
 
 bool CmdSetGameClientStat::Redo() {
-	Result.Set(g_pGameControl->GetGameClientSDK()->SetStat(_name, _value));
-	Result.ToLua();
+	Result->Set(g_pGameControl->GetGameClientSDK()->SetStat(_name, _value));
+	Result->ToLua();
 	return true;
 }
 
@@ -1401,8 +1401,8 @@ bool CmdResetGameClientStats::Do() {
 }
 
 bool CmdResetGameClientStats::Redo() {
-	Result.Set(g_pGameControl->GetGameClientSDK()->ResetStats(_resetAchievements));
-	Result.ToLua();
+	Result->Set(g_pGameControl->GetGameClientSDK()->ResetStats(_resetAchievements));
+	Result->ToLua();
 	return true;
 }
 
@@ -1430,8 +1430,8 @@ bool CmdGetGameClientAchievement::Do() {
 }
 
 bool CmdGetGameClientAchievement::Redo() {
-	Result.Set(g_pGameControl->GetGameClientSDK()->GetAchievement(_name));
-	Result.ToLua();
+	Result->Set(g_pGameControl->GetGameClientSDK()->GetAchievement(_name));
+	Result->ToLua();
 	return true;
 }
 
@@ -1469,8 +1469,8 @@ bool CmdSetGameClientAchievement::Do() {
 bool CmdSetGameClientAchievement::Redo() {
 	TGameClientSDK *client = g_pGameControl->GetGameClientSDK();
 
-	Result.Set(_clear ? client->ClearAchievement(_name) : client->SetAchievement(_name));
-	Result.ToLua();
+	Result->Set(_clear ? client->ClearAchievement(_name) : client->SetAchievement(_name));
+	Result->ToLua();
 	return true;
 }
 
@@ -1546,20 +1546,20 @@ bool CmdGetProperty::Do() {
 bool CmdGetProperty::Redo() {
 	switch (_property) {
 	case kPropertyPlatform:
-		Result.Set(wxString("linux"));
+		Result->Set(wxString("linux"));
 		break;
 	case kPropertySteamInitialized:
-		Result.Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientSteamInitialized));
+		Result->Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientSteamInitialized));
 		break;
 	case kPropertyGalaxyInitialized:
-		Result.Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientGalaxyInitialized));
+		Result->Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientGalaxyInitialized));
 		break;
 	case kPropertyGalaxyReady:
-		Result.Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientGalaxyReady));
+		Result->Set(g_pGameControl->GetGameClientSDK()->GetStatus(kGameClientGalaxyReady));
 		break;
 	case kPropertyEpicInitialized:
 	case kPropertyEpicReady:
-		Result.Set(false);
+		Result->Set(false);
 		break;
 	case kPropertySystemLanguage:
 	case kPropertySystemLanguageCode: {
@@ -1571,17 +1571,17 @@ bool CmdGetProperty::Redo() {
 			           : wxLocale::GetLanguageCode(system);
 		}
 
-		Result.Set(language);
+		Result->Set(language);
 		break;
 	}
 	case kPropertyDisplayResolution:
-		Result.Set(g_displayedArea);
+		Result->Set(g_displayedArea);
 		break;
 	default:
 		return true;
 	}
 
-	Result.ToLua();
+	Result->ToLua();
 	return true;
 }
 
@@ -1615,8 +1615,8 @@ bool CmdStartDefaultBrowser::Redo() {
 	if (!g_pGameControl->GetGameClientSDK()->ActivateGameOverlayToWebPage(_url))
 		done = wxLaunchDefaultBrowser(_url);
 
-	Result.Set(done);
-	Result.ToLua();
+	Result->Set(done);
+	Result->ToLua();
 	return true;
 }
 
@@ -1669,8 +1669,8 @@ bool CmdGetWindowBrightness::Do() {
 
 bool CmdGetWindowBrightness::Redo() {
 	_brightness = static_cast<int>(windowBrightness * 100.0f);
-	Result.Set(_brightness);
-	Result.ToLua();
+	Result->Set(_brightness);
+	Result->ToLua();
 	return true;
 }
 
@@ -2082,8 +2082,8 @@ bool CmdGetWindowMode::Do() {
 }
 
 bool CmdGetWindowMode::Redo() {
-	Result.Set(graphics->IsFullscreen());
-	Result.ToLua();
+	Result->Set(graphics->IsFullscreen());
+	Result->ToLua();
 	return true;
 }
 
@@ -2145,8 +2145,8 @@ bool CmdIsPointInsidePolygon::Do() {
 }
 
 bool CmdIsPointInsidePolygon::Redo() {
-	Result.Set(IsPointInsidePolygon(_point, _polygon));
-	Result.ToLua();
+	Result->Set(IsPointInsidePolygon(_point, _polygon));
+	Result->ToLua();
 	return true;
 }
 
@@ -2182,7 +2182,7 @@ bool CmdShaderCompile::Do() {
 
 	TShader *shader = g_subSys ? g_subSys->CreateShader() : nullptr;
 
-	shader_list.push_back(shader);
+	shader_list->push_back(shader);
 
 	if (!_fragmentShader.empty()) {
 		if (shader)
@@ -2223,8 +2223,8 @@ bool CmdShaderCompile::Do() {
 
 // The number of the shaders, that is the number of the new one.
 bool CmdShaderCompile::Redo() {
-	Result.Set(static_cast<int>(shader_list.size()));
-	Result.ToLua();
+	Result->Set(static_cast<int>(shader_list->size()));
+	Result->ToLua();
 	return true;
 }
 
@@ -2262,7 +2262,7 @@ bool CmdShaderUniform::Do() {
 
 	_parser.GetArgument(2, &argument);
 
-	if (index < 0 || index >= static_cast<int>(shader_list.size()))
+	if (index < 0 || index >= static_cast<int>(shader_list->size()))
 		return Redo();
 
 	TShader *shader = shaderByNumber(index + 1);
@@ -2356,17 +2356,17 @@ bool CmdShaderSetOptions::Do() {
 		config = pass;
 	}
 
-	if (shader_renderpasses.size() == config)
-		shader_renderpasses.push_back(Std::vector<TRenderPass>());
+	if (shader_renderpasses->size() == config)
+		shader_renderpasses->push_back(Std::vector<TRenderPass>());
 
-	if (pass >= static_cast<int>(shader_renderpasses.size())) {
+	if (pass >= static_cast<int>(shader_renderpasses->size())) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("invalid pass number %d", pass);
 
 		return false;
 	}
 
-	Std::vector<TRenderPass> &passes = shader_renderpasses[config];
+	Std::vector<TRenderPass> &passes = (*shader_renderpasses)[config];
 
 	passes.clear();
 	lua_pushnil(L);
@@ -2443,8 +2443,8 @@ public:
 };
 
 bool CmdHaptic::Redo() {
-	Result.Set(false);
-	Result.ToLua();
+	Result->Set(false);
+	Result->ToLua();
 	return true;
 }
 
@@ -2527,8 +2527,8 @@ bool CmdCreateHapticEffect::Do() {
 }
 
 bool CmdCreateHapticEffect::Redo() {
-	Result.Set(-1);
-	Result.ToLua();
+	Result->Set(-1);
+	Result->ToLua();
 	return true;
 }
 

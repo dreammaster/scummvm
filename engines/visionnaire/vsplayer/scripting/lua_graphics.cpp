@@ -530,7 +530,7 @@ static int graphics_openedVideos(lua_State *state) {
 
 	lua_Integer number = 1;
 
-	for (TMovie *movie : TMovie::s_openMovies) {
+	for (TMovie *movie : *TMovie::s_openMovies) {
 		lua_pushinteger(state, number++);
 		lua_createtable(state, 0, 0);
 		lua_pushstring(state, "video");
@@ -684,10 +684,10 @@ static int graphics_movie_newindex(lua_State *state) {
 }
 
 TShader *shaderByNumber(lua_Integer number) {
-	if (number < 1 || static_cast<size_t>(number) > shader_list.size())
+	if (number < 1 || static_cast<size_t>(number) > shader_list->size())
 		return nullptr;
 
-	Std::list<TShader *>::iterator it = shader_list.begin();
+	Std::list<TShader *>::iterator it = shader_list->begin();
 
 	while (--number)
 		++it;
@@ -712,20 +712,20 @@ static int graphics_newindex(lua_State *state) {
 
 	case LUA_TTABLE:
 		if (!strcmp(name, "matrix1")) {
-			matrix1.clear();
-			ConvertFromLua(matrix1, 3);
+			matrix1->clear();
+			ConvertFromLua(*matrix1, 3);
 		} else if (!strcmp(name, "matrix2")) {
-			matrix2.clear();
-			ConvertFromLua(matrix2, 3);
+			matrix2->clear();
+			ConvertFromLua(*matrix2, 3);
 		} else if (!strcmp(name, "textMatrix")) {
-			textMatrix.clear();
-			ConvertFromLua(textMatrix, 3);
+			textMatrix->clear();
+			ConvertFromLua(*textMatrix, 3);
 		} else if (!strcmp(name, "invMatrix1")) {
-			invMatrix1.clear();
-			ConvertFromLua(invMatrix1, 3);
+			invMatrix1->clear();
+			ConvertFromLua(*invMatrix1, 3);
 		} else if (!strcmp(name, "fontShaderIndizes")) {
-			fontShaderIndizes.clear();
-			ConvertFromLua(fontShaderIndizes, 3);
+			fontShaderIndizes->clear();
+			ConvertFromLua(*fontShaderIndizes, 3);
 		}
 
 		break;
@@ -758,7 +758,7 @@ static int graphics_newindex(lua_State *state) {
 
 // The scale and the position of matrix1, as x scale, y scale, x, y (without a matrix: 1, 1, 0, 0).
 static int graphics_getMatrix1Properties(lua_State *state) {
-	if (matrix1.size() != 9) {
+	if (matrix1->size() != 9) {
 		lua_pushnumber(state, 1.0);
 		lua_pushnumber(state, 1.0);
 		lua_pushnumber(state, 0.0);
@@ -766,10 +766,10 @@ static int graphics_getMatrix1Properties(lua_State *state) {
 		return 4;
 	}
 
-	lua_pushnumber(state, matrix1[0]);
-	lua_pushnumber(state, matrix1[4]);
-	lua_pushnumber(state, matrix1[6]);
-	lua_pushnumber(state, matrix1[7]);
+	lua_pushnumber(state, (*matrix1)[0]);
+	lua_pushnumber(state, (*matrix1)[4]);
+	lua_pushnumber(state, (*matrix1)[6]);
+	lua_pushnumber(state, (*matrix1)[7]);
 	return 4;
 }
 
@@ -997,7 +997,7 @@ static void pushAspectEvent() {
 	memset(&event, 0, sizeof(event));
 	event.type = SDL_WINDOWEVENT;
 	event.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
-	pushedEvents.push(event);
+	pushedEvents->push(event);
 }
 
 static int graphics_lockAspectRatio(lua_State *) {
@@ -1033,7 +1033,7 @@ static int graphics_shaderDrawCallback(lua_State *state) {
 
 // The Lua function that may change the colour of a lightmap pixel.
 static int graphics_lightmapCallback(lua_State *state) {
-	TGScene::LuaLightmapCallback = luaL_checklstring(state, 1, nullptr);
+	*TGScene::LuaLightmapCallback = luaL_checklstring(state, 1, nullptr);
 	return 0;
 }
 
@@ -1219,11 +1219,11 @@ static int graphics_addDrawFunc(lua_State *state) {
 	Std::vector<Common::String> *list = nullptr;
 
 	if (where == 0)
-		list = &luaDrawAfterScene;
+		list = luaDrawAfterScene;
 	else if (where == 1)
-		list = &luaDrawAfterInterfaces;
+		list = luaDrawAfterInterfaces;
 	else if (where == -1)
-		list = &luaDrawBeforeScene;
+		list = luaDrawBeforeScene;
 
 	if (list && Common::find(list->begin(), list->end(), name) == list->end())
 		list->push_back(name);
@@ -1233,7 +1233,7 @@ static int graphics_addDrawFunc(lua_State *state) {
 
 // Engine 4.2.5 only: the one piece of Lua code that TMasterControl::Draw() runs after each scene ("" for none).
 static int graphics_setDrawFunc(lua_State *state) {
-	drawLua = luaL_checklstring(state, 1, nullptr);
+	*drawLua = luaL_checklstring(state, 1, nullptr);
 	return 0;
 }
 
@@ -1241,7 +1241,7 @@ static int graphics_setDrawFunc(lua_State *state) {
 static int graphics_removeDrawFunc(lua_State *state) {
 	Common::String name = luaL_checklstring(state, 1, nullptr);
 
-	Std::vector<Common::String> *const lists[] = {&luaDrawAfterInterfaces, &luaDrawAfterScene, &luaDrawBeforeScene};
+	Std::vector<Common::String> *const lists[] = {luaDrawAfterInterfaces, luaDrawAfterScene, luaDrawBeforeScene};
 
 	for (Std::vector<Common::String> *list : lists) {
 		Std::vector<Common::String>::iterator it = Common::find(list->begin(), list->end(), name);

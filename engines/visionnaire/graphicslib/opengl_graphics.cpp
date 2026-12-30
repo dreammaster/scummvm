@@ -126,11 +126,11 @@ static GLenum blendFactor(int mode) {
 
 // Each pass draws the buffer `source` over the buffer `target`: 0 is the frame as source and the result as target.
 void TOpenGLGraphics::runPasses() {
-	if (!g_subSys || shader_renderpasses.empty() || shader_renderpasses[0].empty())
+	if (!g_subSys || shader_renderpasses->empty() || (*shader_renderpasses)[0].empty())
 		return;
 
 	TOpenGLSubSys &subSys = *static_cast<TOpenGLSubSys *>(g_subSys);
-	const Std::vector<TRenderPass> &passes = shader_renderpasses[0];
+	const Std::vector<TRenderPass> &passes = (*shader_renderpasses)[0];
 
 	if (!_output.texture)
 		createTarget(_output);
@@ -164,7 +164,7 @@ void TOpenGLGraphics::runPasses() {
 		TOpenGLShader *shader = nullptr;
 		int index = 1;
 
-		for (TShader *candidate : shader_list) {
+		for (TShader *candidate : *shader_list) {
 			if (index++ == pass.shader)
 				shader = static_cast<TOpenGLShader *>(candidate);
 		}

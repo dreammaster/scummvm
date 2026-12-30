@@ -89,11 +89,11 @@ public:
 	static bool GetExistingSaveGames(Std::vector<int> &outSlots);
 
 	static void ClearSaveGamePath() {
-		s_strSaveGamePath = wxString();
+		*s_strSaveGamePath = wxString();
 	}
 
 private:
-	static wxString s_strSaveGamePath;
+	static wxString *s_strSaveGamePath;
 
 	TPictureIO _picture;
 	bool _screenshotUnavailable = false;
@@ -107,6 +107,11 @@ private:
 	int _height;
 	TVisionaireGame *_game;
 	bool _isBookmark;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

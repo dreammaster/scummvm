@@ -45,8 +45,8 @@ namespace Visionnaire {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/datastruct/xmlProjectReader.cpp";
 
 // The document and its text stay between the passes of a load (loading type 0 keeps them for type 1).
-static XmlDocument g_xmlDocument;
-static TMemoryBuffer g_xmlBuffer;
+static XmlDocument *g_xmlDocument = nullptr;
+static TMemoryBuffer *g_xmlBuffer = nullptr;
 
 // The tags of the savegame's own tables and objects are not in the table of the names: they are recognized by their
 // text. (The numbers are the names of the active texts, actions and animations; the tables 0x18, 0x19 and 0x1A.)
@@ -1055,8 +1055,8 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 		}
 	};
 	auto release = [&]() {
-		g_xmlDocument.Clear();
-		g_xmlBuffer.ReleaseMemory();
+		g_xmlDocument->Clear();
+		g_xmlBuffer->ReleaseMemory();
 	};
 
 	if (loadType == 1) {
@@ -1064,7 +1064,7 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 
 		signalProgress(ud);
 		ud.slot = nullptr;
-		parseNodes(g_xmlDocument.GetFirstNode(), &ud);
+		parseNodes(g_xmlDocument->GetFirstNode(), &ud);
 		release();
 		return !ud.error;
 	}
@@ -1113,37 +1113,37 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 					wxLog::logexpanded("Could not uncompress chunk");
 				return false;
 			}
-			g_xmlBuffer.AppendData(block.GetData(), block.GetLen());
+			g_xmlBuffer->AppendData(block.GetData(), block.GetLen());
 		}
-		g_xmlBuffer.AppendByte(0);
+		g_xmlBuffer->AppendByte(0);
 	} else {
-		file.ReadToBuf(g_xmlBuffer, 0);
-		if (file.IsContentEncrypted() && !g_xmlBuffer.Decrypt(password, nullptr, 0)) {
+		file.ReadToBuf(*g_xmlBuffer, 0);
+		if (file.IsContentEncrypted() && !g_xmlBuffer->Decrypt(password, nullptr, 0)) {
 			if (wxLog::loglevel >= 0)
 				wxLog::logexpanded("Could not decrypt file");
 			return false;
 		}
 		// (a whole entry that is zlib compressed: the project of the build of 2009, flags 3, is that)
-		if (file.IsContentCompressed() && !g_xmlBuffer.Uncompress(file.GetUncompressedLength())) {
+		if (file.IsContentCompressed() && !g_xmlBuffer->Uncompress(file.GetUncompressedLength())) {
 			if (wxLog::loglevel >= 0)
 				wxLog::logexpanded("Could not uncompress file");
 			return false;
 		}
-		g_xmlBuffer.AppendByte(0);
+		g_xmlBuffer->AppendByte(0);
 	}
 
-	const char *text = reinterpret_cast<const char *>(g_xmlBuffer.GetData());
+	const char *text = reinterpret_cast<const char *>(g_xmlBuffer->GetData());
 
 	XmlParseError error;
 
-	if (!g_xmlDocument.Parse(text, error)) {
+	if (!g_xmlDocument->Parse(text, error)) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("XML parse error: %s at %ld", error.what, (long)error.position);
 		release();
 		return false;
 	}
 
-	if (!g_xmlDocument.GetFirstNode()) {
+	if (!g_xmlDocument->GetFirstNode()) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("Empty XML document");
 		release();
@@ -1155,8 +1155,8 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 	signalProgress(ud);
 	ud.slot = nullptr;
 	ud.text = text;
-	ud.textLength = g_xmlBuffer.GetLen();
-	parseNodes(g_xmlDocument.GetFirstNode(), &ud);
+	ud.textLength = g_xmlBuffer->GetLen();
+	parseNodes(g_xmlDocument->GetFirstNode(), &ud);
 
 	if (loadType == 0) {
 		TVisionaireObject *mainObject = _visionaire->GetMainObject();
@@ -1169,6 +1169,18 @@ bool TXMLProjectReader::ReadXMLDoc(TVedFile &file, const wxString &password, int
 		release();
 	}
 	return !ud.error;
+}
+
+void initXmlProjectReaderStatics() {
+	g_xmlBuffer = new TMemoryBuffer();
+	g_xmlDocument = new XmlDocument();
+}
+
+void deinitXmlProjectReaderStatics() {
+	delete g_xmlDocument;
+	g_xmlDocument = nullptr;
+	delete g_xmlBuffer;
+	g_xmlBuffer = nullptr;
 }
 
 } // End of namespace Visionnaire

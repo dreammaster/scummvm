@@ -48,9 +48,9 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 // game data.
 static const int kAnimationStateTable = 0x1A;
 
-Std::list<TGAnimation *> TGAnimation::RunningAnimations;
-wxString TGAnimation::EventHandlerAnimStarted;
-wxString TGAnimation::EventHandlerAnimStopped;
+Std::list<TGAnimation *> *TGAnimation::RunningAnimations = nullptr;
+wxString *TGAnimation::EventHandlerAnimStarted = nullptr;
+wxString *TGAnimation::EventHandlerAnimStopped = nullptr;
 
 static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
@@ -122,8 +122,8 @@ TGAnimation::~TGAnimation() {
 void TGAnimation::Start(bool reverse, float scale) {
 	TCAnimation::Start(reverse, scale);
 
-	if (!EventHandlerAnimStarted.IsEmpty())
-		callEventHandler("AnimationStartedHook", EventHandlerAnimStarted, _state);
+	if (!EventHandlerAnimStarted->IsEmpty())
+		callEventHandler("AnimationStartedHook", *EventHandlerAnimStarted, _state);
 }
 
 bool TGAnimation::CanRemoveCurrentSprite() const {
@@ -364,13 +364,13 @@ void TGAnimation::Save() {
 }
 
 void TGAnimation::ClearAnimations() {
-	for (TGAnimation *animation : RunningAnimations)
+	for (TGAnimation *animation : *RunningAnimations)
 		delete animation;
-	RunningAnimations.clear();
+	RunningAnimations->clear();
 }
 
 void TGAnimation::SaveAnimations() {
-	for (TGAnimation *animation : RunningAnimations)
+	for (TGAnimation *animation : *RunningAnimations)
 		animation->Save();
 }
 
@@ -400,7 +400,7 @@ void TGAnimation::LoadAnimations() {
 		TGAnimation *animation = new THAnimation(state, data);
 
 		animation->Load();
-		RunningAnimations.push_back(animation);
+		RunningAnimations->push_back(animation);
 
 		int parentType = data.GetParent().GetId()[3];
 
@@ -413,7 +413,7 @@ void TGAnimation::LoadAnimations() {
 
 // The per-frame update.
 void TGAnimation::ContinueAnimations() {
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		if (animation->_stopped || animation->_paused)
 			continue;
 		if (!animation->_state.GetBool(kAnimationActive))
@@ -431,17 +431,17 @@ void TGAnimation::ContinueAnimations() {
 		if (!action.IsEmpty())
 			TGAction::AddRunningAction(action);
 
-		if (!EventHandlerAnimStopped.IsEmpty())
-			callEventHandler("AnimationStoppedHook", EventHandlerAnimStopped, animation->_state);
+		if (!EventHandlerAnimStopped->IsEmpty())
+			callEventHandler("AnimationStoppedHook", *EventHandlerAnimStopped, animation->_state);
 	}
 
-	auto it = RunningAnimations.begin();
+	auto it = RunningAnimations->begin();
 
-	while (it != RunningAnimations.end()) {
+	while (it != RunningAnimations->end()) {
 		TGAnimation *animation = *it;
 
 		if (!animation->_state.GetBool(kAnimationActive) && !animation->_state.GetBool(kAnimationPreloaded)) {
-			it = RunningAnimations.erase(it);
+			it = RunningAnimations->erase(it);
 			delete animation;
 		} else {
 			++it;
@@ -454,7 +454,7 @@ void TGAnimation::StopRunningAnimations() {
 	if (tracing())
 		wxLog::logexpanded("The following animations are stopped because changing from scene to a menu:");
 
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		TVisObjRef scene = animation->_data.GetParent().GetParent();
 
 		if (scene.GetId()[3] == 4 && scene.GetBool(kSceneIsMenu))
@@ -472,7 +472,7 @@ void TGAnimation::ContinueStoppedAnimations() {
 	if (tracing())
 		wxLog::logexpanded("The following animations are continued because changing from menu to a scene:");
 
-	for (TGAnimation *animation : RunningAnimations)
+	for (TGAnimation *animation : *RunningAnimations)
 		animation->ContinueStoppedAnimation();
 
 	if (tracing())
@@ -480,7 +480,7 @@ void TGAnimation::ContinueStoppedAnimations() {
 }
 
 void TGAnimation::ReattachAnimations(TManagedObject &object) {
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		if (!animation->_state.GetBool(kAnimationActive))
 			continue;
 		if (!(animation->_ownerObject == object.GetRef()))
@@ -507,9 +507,9 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 		return nullptr;
 	}
 
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	if (found == RunningAnimations.end()) {
+	if (found == RunningAnimations->end()) {
 		// a new animation
 		TVisObjRef state = gameControl()->GetVisionaire()->CreateActiveObject(kAnimationStateTable, dataObject);
 		TGAnimation *animation = new THAnimation(state, dataObject);
@@ -521,7 +521,7 @@ TGAnimation *TGAnimation::StartAnimation(const TVisObjRef &dataObject, TAnimatio
 		if (graphics->GetPreloadedPicManager()->HasQueuedPictures())
 			animation->PreloadSprites(parentType == 2 || parentType == 0x11);
 		animation->SetCurrentSprite(false);
-		RunningAnimations.push_back(animation);
+		RunningAnimations->push_back(animation);
 		traceAnimation("Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 
 		if (owner)
@@ -576,7 +576,7 @@ TGAnimation *TGAnimation::StartLuaAnimation(const TVisObjRef &dataObject, bool r
 	if (graphics->GetPreloadedPicManager()->HasQueuedPictures())
 		animation->PreloadSprites(true);
 	animation->SetCurrentSprite(false);
-	RunningAnimations.push_back(animation);
+	RunningAnimations->push_back(animation);
 	traceAnimation("Animation added: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 	return animation;
 }
@@ -586,8 +586,8 @@ void TGAnimation::hideAnimation(Std::list<TGAnimation *>::iterator position, con
 
 	animation->_state.SetValue(kAnimationActive, false, TSendEventEnum::kNoEvent);
 
-	if (!EventHandlerAnimStopped.IsEmpty())
-		callEventHandler("AnimationStoppedHook", EventHandlerAnimStopped, animation->_state);
+	if (!EventHandlerAnimStopped->IsEmpty())
+		callEventHandler("AnimationStoppedHook", *EventHandlerAnimStopped, animation->_state);
 
 	if (animation->_state.GetBool(kAnimationPreloaded)) {
 		// a preloaded animation stays, ready to be shown again
@@ -596,14 +596,14 @@ void TGAnimation::hideAnimation(Std::list<TGAnimation *>::iterator position, con
 	} else {
 		traceAnimation("Animation removed: \"%s\" (active id: %d, data id: %d)", animation->_state, dataObject);
 		delete animation;
-		RunningAnimations.erase(position);
+		RunningAnimations->erase(position);
 	}
 }
 
 void TGAnimation::HideAnimation(const TVisObjRef &dataObject) {
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	if (found != RunningAnimations.end())
+	if (found != RunningAnimations->end())
 		hideAnimation(found, dataObject);
 	else
 		traceAnimation("Cannot hide animation \"%s\" (Id: %d) because it is not running.", dataObject);
@@ -611,12 +611,12 @@ void TGAnimation::HideAnimation(const TVisObjRef &dataObject) {
 
 // `owner` stops using the animation; it is hidden when nobody else does.
 void TGAnimation::HideAnimation(TGAnimation *animation, TAnimationOwner *owner) {
-	Std::list<TGAnimation *>::iterator found = RunningAnimations.begin();
+	Std::list<TGAnimation *>::iterator found = RunningAnimations->begin();
 
-	while (found != RunningAnimations.end() && !((*found)->_state == animation->_state))
+	while (found != RunningAnimations->end() && !((*found)->_state == animation->_state))
 		++found;
 
-	if (found == RunningAnimations.end()) {
+	if (found == RunningAnimations->end()) {
 		traceAnimation("Cannot hide animation \"%s\" (id: %d) because it is not running.",
 		               animation->GetDataObject());
 		return;
@@ -649,9 +649,9 @@ void TGAnimation::UnloadAnimation(const TVisObjRef &dataObject) {
 	if (dataObject.IsEmpty())
 		return;
 
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	if (found == RunningAnimations.end()) {
+	if (found == RunningAnimations->end()) {
 		traceAnimation("Animation could not be unloaded because it is not preloaded: \"%s\" (id: %d)", dataObject);
 		return;
 	}
@@ -663,16 +663,16 @@ void TGAnimation::UnloadAnimation(const TVisObjRef &dataObject) {
 
 	traceAnimation("Animation unloaded: \"%s\" (id: %d)", dataObject);
 	delete animation;
-	RunningAnimations.erase(found);
+	RunningAnimations->erase(found);
 }
 
 void TGAnimation::PreloadAnimation(const TVisObjRef &dataObject) {
 	if (dataObject.IsEmpty())
 		return;
 
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	if (found != RunningAnimations.end()) {
+	if (found != RunningAnimations->end()) {
 		traceAnimation("Already existing animation preloaded: \"%s\" (Id: %d)", dataObject);
 		(*found)->_state.SetValue(kAnimationPreloaded, true, TSendEventEnum::kNoEvent);
 		return;
@@ -686,17 +686,17 @@ void TGAnimation::PreloadAnimation(const TVisObjRef &dataObject) {
 	animation->_state.SetValue(kAnimationPreloaded, true, TSendEventEnum::kNoEvent);
 	animation->_state.SetValue(kAnimationActive, false, TSendEventEnum::kNoEvent);
 	graphics->GetPreloadedPicManager()->PreloadPictures(animation->_sprites);
-	RunningAnimations.push_back(animation);
+	RunningAnimations->push_back(animation);
 }
 
 bool TGAnimation::AnimationIsRunning(const TVisObjRef &dataObject) {
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	return found != RunningAnimations.end() && (*found)->_state.GetBool(kAnimationActive);
+	return found != RunningAnimations->end() && (*found)->_state.GetBool(kAnimationActive);
 }
 
 TGAnimation *TGAnimation::GetAnimationByObject(const TVisObjRef &state) {
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		if (sameId(animation->_state, state))
 			return animation;
 	}
@@ -704,9 +704,9 @@ TGAnimation *TGAnimation::GetAnimationByObject(const TVisObjRef &state) {
 }
 
 TGAnimation *TGAnimation::GetAnimation(const TVisObjRef &dataObject) {
-	auto found = findByData(RunningAnimations, dataObject);
+	auto found = findByData(*RunningAnimations, dataObject);
 
-	return (found != RunningAnimations.end()) ? *found : nullptr;
+	return (found != RunningAnimations->end()) ? *found : nullptr;
 }
 
 // The object is a scene; the animation is looked up in the animations of all its objects.
@@ -780,7 +780,7 @@ TVisObjRef TGAnimation::GetCharacterAnimationByName(TVisObjRef &character, wxStr
 TVisObjRef TGAnimation::GetAnimationByName(const wxString &name) {
 	TCharHolder wanted(name);
 
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		if (animation->_state.GetName().Cmp(wanted) == 0)
 			return animation->_state;
 	}
@@ -788,7 +788,7 @@ TVisObjRef TGAnimation::GetAnimationByName(const wxString &name) {
 }
 
 TVisObjRef TGAnimation::GetAnimationById(int id) {
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		if (PackVisId(animation->_data.GetId()) == id)
 			return animation->_state;
 	}
@@ -797,34 +797,34 @@ TVisObjRef TGAnimation::GetAnimationById(int id) {
 
 void TGAnimation::GetAnimations(TVList &list) {
 	list.clear();
-	for (TGAnimation *animation : RunningAnimations)
+	for (TGAnimation *animation : *RunningAnimations)
 		list.push_back(animation->_state);
 }
 
 void TGAnimation::RegisterEventHandlerAnimStarted(const wxString &handler) {
-	EventHandlerAnimStarted = handler;
+	*EventHandlerAnimStarted = handler;
 }
 
 void TGAnimation::RegisterEventHandlerAnimStopped(const wxString &handler) {
-	EventHandlerAnimStopped = handler;
+	*EventHandlerAnimStopped = handler;
 }
 
 wxString TGAnimation::GetEventHandlerAnimStarted() {
-	return EventHandlerAnimStarted;
+	return *EventHandlerAnimStarted;
 }
 
 wxString TGAnimation::GetEventHandlerAnimStopped() {
-	return EventHandlerAnimStopped;
+	return *EventHandlerAnimStopped;
 }
 
 unsigned long TGAnimation::GetAnimationCount() {
-	return RunningAnimations.size();
+	return RunningAnimations->size();
 }
 
 long TGAnimation::GetSizeOfAllAnimations() {
 	long size = 0;
 
-	for (TGAnimation *animation : RunningAnimations) {
+	for (TGAnimation *animation : *RunningAnimations) {
 		for (TPictureIO *sprite : animation->_sprites)
 			size += (int)sprite->GetSpriteMemSize();
 	}
@@ -832,7 +832,7 @@ long TGAnimation::GetSizeOfAllAnimations() {
 }
 
 Std::list<TGAnimation *> &TGAnimation::GetRunningAnimations() {
-	return RunningAnimations;
+	return *RunningAnimations;
 }
 
 namespace {
@@ -951,14 +951,14 @@ void TGAnimation::GetAnimationDetails(Std::list<TGAnimation *>::iterator positio
 // The details of every running animation, a blank line after each (with `onlyPreloaded` only the preloaded ones
 // that are not cursors).
 void TGAnimation::PrintRunningAnimations(Std::list<wxString> &lines, bool onlyPreloaded) {
-	if (RunningAnimations.empty()) {
+	if (RunningAnimations->empty()) {
 		lines.push_back(wxString("No Animations Running"));
 		return;
 	}
 
 	lines.push_back(wxString("Running Animations:"));
 
-	for (Std::list<TGAnimation *>::iterator it = RunningAnimations.begin(); it != RunningAnimations.end(); ++it) {
+	for (Std::list<TGAnimation *>::iterator it = RunningAnimations->begin(); it != RunningAnimations->end(); ++it) {
 		if (onlyPreloaded) {
 			TVisObjRef owner = (*it)->GetDataObject().GetParent();
 			bool preloaded = owner.GetId()[3] == 0xF ? false : (*it)->_state.GetBool(kAnimationPreloaded);
@@ -977,7 +977,7 @@ void TGAnimation::PrintRunningAnimations(Std::list<wxString> &lines, bool onlyPr
 // frame.
 void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color, float alpha, Std::list<wxString> &lines,
                                 bool drawFirstSprite) {
-	if (index < 0 || index >= (int)RunningAnimations.size()) {
+	if (index < 0 || index >= (int)RunningAnimations->size()) {
 		lines.push_back(wxString("Invalid Animation"));
 		return;
 	}
@@ -997,7 +997,7 @@ void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color
 	frame.SetBottom(rect.GetBottom() + 1);
 	graphics->DrawBox(frame, color, alpha);
 
-	Std::list<TGAnimation *>::iterator it = RunningAnimations.begin();
+	Std::list<TGAnimation *>::iterator it = RunningAnimations->begin();
 
 	for (int i = 0; i < index; i++)
 		++it;
@@ -1021,6 +1021,21 @@ void TGAnimation::DrawAnimation(int index, wxPoint &position, unsigned int color
 
 	GetAnimationDetails(it, lines);
 	position.y += 0x100;
+}
+
+void TGAnimation::initStatics() {
+	TGAnimation::EventHandlerAnimStarted = new wxString();
+	TGAnimation::EventHandlerAnimStopped = new wxString();
+	TGAnimation::RunningAnimations = new Std::list<TGAnimation *>();
+}
+
+void TGAnimation::deinitStatics() {
+	delete TGAnimation::RunningAnimations;
+	TGAnimation::RunningAnimations = nullptr;
+	delete TGAnimation::EventHandlerAnimStopped;
+	TGAnimation::EventHandlerAnimStopped = nullptr;
+	delete TGAnimation::EventHandlerAnimStarted;
+	TGAnimation::EventHandlerAnimStarted = nullptr;
 }
 
 } // End of namespace Visionnaire

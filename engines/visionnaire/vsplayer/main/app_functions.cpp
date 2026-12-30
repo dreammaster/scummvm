@@ -58,8 +58,8 @@ static const char *const kVolumeKeys[] = {
 	"game_music_volume", "game_sound_volume", "game_speech_volume", "game_movie_volume", "game_global_volume"
 };
 
-static TTimer leftClickStarted;
-static TTimer lastClicked;
+static TTimer *leftClickStarted = nullptr;
+static TTimer *lastClicked = nullptr;
 
 static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
@@ -140,8 +140,8 @@ bool Init(const char *archive, bool playIntro) {
 
 	control->GetSoundManager()->SetVolume(volumes[0], volumes[1], volumes[2], volumes[3], volumes[4]);
 
-	InitPlayerCommands(control->GetVisionaire(), wxString(standardPaths.GetConfigDir()), standardPaths.GetResourcesDir(true),
-	                   wxString(standardPaths.GetLogFileDir()));
+	InitPlayerCommands(control->GetVisionaire(), wxString(standardPaths->GetConfigDir()), standardPaths->GetResourcesDir(true),
+	                   wxString(standardPaths->GetLogFileDir()));
 
 	GameMinDownTime = game.GetInt(kGameHoldTime);
 	graphics->GetPreloadedPicManager()->Pause();
@@ -177,9 +177,9 @@ void CleanUp() {
 	delete visionaire;
 
 	// (the shaders are OpenGL's: before the screen goes)
-	for (TShader *shader : shader_list)
+	for (TShader *shader : *shader_list)
 		delete shader;
-	shader_list.clear();
+	shader_list->clear();
 	delete g_subSys;
 	g_subSys = nullptr;
 
@@ -202,13 +202,13 @@ void CleanUp() {
 	TGText::RegisterHookFunctionText(wxString());
 	TGCharacter::RegisterHookFunctionGetCharacterAnimationIndex(wxString());
 	TGCharacter::RegisterHookFunctionCalcWay(wxString());
-	TGScene::LuaLightmapCallback.clear();
-	TManagedObject::HookFunctionRender.clear();
+	TGScene::LuaLightmapCallback->clear();
+	TManagedObject::HookFunctionRender->clear();
 	TTText::ResetLanguage();
 	TMSavegame::ClearSaveGamePath();
 	TStandardPaths::InitGameAndCompanyName(wxString(), wxString(), wxString());
 	TPictureIO::s_pPaintControl = nullptr;
-	shader_renderpasses.clear();
+	shader_renderpasses->clear();
 	shader_buffers = 0;
 	shader_transition = -1;
 	defaultShader = 0;
@@ -226,18 +226,18 @@ static void mouseButton(const SDL_MouseButtonEvent &event, bool down) {
 			eMouseMessage = down ? 8 : 9;
 		} else if (down) {
 			bLeftButtonPressed = 1;
-			leftClickStarted.SetTime();
+			leftClickStarted->SetTime();
 			eMouseMessage = 3;
 		} else {
 			bLeftButtonPressed = 0;
 			eMouseMessage = 4;
 
-			if (leftClickStarted.GetTime() < GameMinDownTime) {
+			if (leftClickStarted->GetTime() < GameMinDownTime) {
 				// a short click; two within 449 ms are a double click
-				if (lastClicked.GetTime() <= 449)
+				if (lastClicked->GetTime() <= 449)
 					eMouseMessage = 2;
 
-				lastClicked.SetTime();
+				lastClicked->SetTime();
 			} else {
 				eMouseMessage = 5;
 			}
@@ -491,8 +491,8 @@ void ShowFrame() {
 		return;
 	}
 
-	while (!pushedEvents.empty())
-		handleSDLEvent(pushedEvents.pop());
+	while (!pushedEvents->empty())
+		handleSDLEvent(pushedEvents->pop());
 
 	// The mouse is moved by a controller, but stays in the picture.
 	mousePos.x = CLIP(mousePos.x + movex, 0, renderSize.width);
@@ -504,7 +504,7 @@ void ShowFrame() {
 
 	control->ProcessMessage(TMouseMessageEnum::kMove, mousePos);
 
-	if (bLeftButtonPressed && leftClickStarted.GetTime() >= GameMinDownTime) {
+	if (bLeftButtonPressed && leftClickStarted->GetTime() >= GameMinDownTime) {
 		// the button is held: a long click begins
 		control->ProcessMessage(TMouseMessageEnum::kLeftHold, mousePos);
 		bLeftButtonPressed = 0;
@@ -522,6 +522,18 @@ void ShowFrame() {
 
 	control->Draw(true);
 	control->GetSoundManager()->BusValuesUpdate();
+}
+
+void initAppFunctionsStatics() {
+	lastClicked = new TTimer();
+	leftClickStarted = new TTimer();
+}
+
+void deinitAppFunctionsStatics() {
+	delete leftClickStarted;
+	leftClickStarted = nullptr;
+	delete lastClicked;
+	lastClicked = nullptr;
 }
 
 } // End of namespace Visionnaire

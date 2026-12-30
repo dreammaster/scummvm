@@ -151,8 +151,8 @@ unsigned int TComposedFile::HashName(const Common::U32String &path) {
 	return static_cast<unsigned int>(hash);
 }
 
-Std::vector<unsigned int> TComposedFile::s_sharedHashes;
-Std::vector<SEntryInfo> TComposedFile::s_sharedEntries;
+Std::vector<unsigned int> *TComposedFile::s_sharedHashes = nullptr;
+Std::vector<SEntryInfo> *TComposedFile::s_sharedEntries = nullptr;
 
 static int findHash(const Std::vector<unsigned int> &hashes, unsigned int hash) {
 	size_t low = 0;
@@ -175,20 +175,20 @@ int TComposedFile::FindEntryByHash(unsigned int hash) const {
 }
 
 int TComposedFile::FindSharedEntry(unsigned int hash) {
-	return findHash(s_sharedHashes, hash);
+	return findHash(*s_sharedHashes, hash);
 }
 
 const SEntryInfo *TComposedFile::GetSharedEntry(long index) {
-	return (index >= 0 && static_cast<size_t>(index) < s_sharedEntries.size()) ? &s_sharedEntries[static_cast<size_t>(index)] : nullptr;
+	return (index >= 0 && static_cast<size_t>(index) < s_sharedEntries->size()) ? &(*s_sharedEntries)[static_cast<size_t>(index)] : nullptr;
 }
 
 int TComposedFile::GetNumberOfSharedEntries() {
-	return static_cast<int>(s_sharedEntries.size());
+	return static_cast<int>(s_sharedEntries->size());
 }
 
 void TComposedFile::ClearSharedEntries() {
-	s_sharedHashes.clear();
-	s_sharedEntries.clear();
+	s_sharedHashes->clear();
+	s_sharedEntries->clear();
 }
 
 const SEntryInfo *TComposedFile::entryFor(long index) const {
@@ -287,10 +287,10 @@ bool TComposedFile::InitEntries() {
 			return invalidDirectory();
 
 		const unsigned char *record = data + 3;
-		const bool shared = TComposedFileManager::IsGameCompiled() && s_sharedHashes.empty() &&
+		const bool shared = TComposedFileManager::IsGameCompiled() && s_sharedHashes->empty() &&
 		                    !TComposedFileManager::IsSavegameContainer(this);
-		Std::vector<unsigned int> &hashes = shared ? s_sharedHashes : _hashes;
-		Std::vector<SEntryInfo> &entries = shared ? s_sharedEntries : _entries;
+		Std::vector<unsigned int> &hashes = shared ? *s_sharedHashes : _hashes;
+		Std::vector<SEntryInfo> &entries = shared ? *s_sharedEntries : _entries;
 
 		_entries.clear();
 		_hashes.clear();
@@ -755,6 +755,18 @@ bool TComposedFile::AddComposedFile(const wxFileName &file, Std::vector<wxFileNa
 	composed.SetExt(GetComposedFileExtension());
 	outList.push_back(composed);
 	return true;
+}
+
+void TComposedFile::initStatics() {
+	TComposedFile::s_sharedEntries = new Std::vector<SEntryInfo>();
+	TComposedFile::s_sharedHashes = new Std::vector<unsigned int>();
+}
+
+void TComposedFile::deinitStatics() {
+	delete TComposedFile::s_sharedHashes;
+	TComposedFile::s_sharedHashes = nullptr;
+	delete TComposedFile::s_sharedEntries;
+	TComposedFile::s_sharedEntries = nullptr;
 }
 
 } // End of namespace Visionnaire

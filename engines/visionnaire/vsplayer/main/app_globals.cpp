@@ -29,9 +29,9 @@ int g_projectVersion = 0;
 wxSize renderSize = {0x500, 0x2D0};
 bool g_unlockAspect = false;
 const char *g_loadingState = "Loading";
-wxString passwd("SAVEGAMEPWD30");
+wxString *passwd = nullptr;
 
-TStandardPaths standardPaths;
+TStandardPaths *standardPaths = nullptr;
 
 int eMouseMessage = 0;
 bool windowFocused = true;
@@ -55,22 +55,22 @@ float startspeed = 0.1f;
 
 bool matricesActive = false;
 
-Std::vector<float> matrix1;
-Std::vector<float> matrix2;
-Std::vector<float> textMatrix;
-Std::vector<float> invMatrix1;
-Std::vector<int> fontShaderIndizes;
+Std::vector<float> *matrix1 = nullptr;
+Std::vector<float> *matrix2 = nullptr;
+Std::vector<float> *textMatrix = nullptr;
+Std::vector<float> *invMatrix1 = nullptr;
+Std::vector<int> *fontShaderIndizes = nullptr;
 int fontShader = 0;
-Std::vector<Common::String> luaDrawBeforeScene;
-Std::vector<Common::String> luaDrawAfterScene;
-Std::vector<Common::String> luaDrawAfterInterfaces;
-Common::String drawLua;
+Std::vector<Common::String> *luaDrawBeforeScene = nullptr;
+Std::vector<Common::String> *luaDrawAfterScene = nullptr;
+Std::vector<Common::String> *luaDrawAfterInterfaces = nullptr;
+Common::String *drawLua = nullptr;
 float b2xoffset = 0.0f;
 float b2yoffset = 0.0f;
 float windowBrightness = 1.0f;
-Common::Queue<SDL_Event> pushedEvents;
+Common::Queue<SDL_Event> *pushedEvents = nullptr;
 
-wxString passw("AGAME4VISPL4");
+wxString *passw = nullptr;
 
 bool EngineUpdatePaused = false;
 
@@ -80,8 +80,8 @@ int numFingers = 0;
 int bLeftButtonPressed = 0;
 bool CanLoseFocus = true;
 bool g_bMoviePauseAllowed = true;
-Common::String protectedEngineEventHandler;
-Common::String subtitleHook;
+Common::String *protectedEngineEventHandler = nullptr;
+Common::String *subtitleHook = nullptr;
 wxCriticalSection g_loadingScreenLock;
 unsigned int lastFrameEnd = 0;
 float fps = 0.0f;
@@ -106,19 +106,19 @@ void resetGlobals() {
 	startspeed = 0.1f;
 
 	matricesActive = false;
-	matrix1.clear();
-	matrix2.clear();
-	textMatrix.clear();
-	invMatrix1.clear();
-	fontShaderIndizes.clear();
+	matrix1->clear();
+	matrix2->clear();
+	textMatrix->clear();
+	invMatrix1->clear();
+	fontShaderIndizes->clear();
 	fontShader = 0;
-	luaDrawBeforeScene.clear();
-	luaDrawAfterScene.clear();
-	luaDrawAfterInterfaces.clear();
-	drawLua.clear();
+	luaDrawBeforeScene->clear();
+	luaDrawAfterScene->clear();
+	luaDrawAfterInterfaces->clear();
+	drawLua->clear();
 	b2xoffset = b2yoffset = 0.0f;
 	windowBrightness = 1.0f;
-	pushedEvents.clear();
+	pushedEvents->clear();
 
 	EngineUpdatePaused = false;
 	MainLoopsPaused = false;
@@ -127,8 +127,8 @@ void resetGlobals() {
 	bLeftButtonPressed = 0;
 	CanLoseFocus = true;
 	g_bMoviePauseAllowed = true;
-	protectedEngineEventHandler.clear();
-	subtitleHook.clear();
+	protectedEngineEventHandler->clear();
+	subtitleHook->clear();
 	lastFrameEnd = 0;
 	fps = 0.0f;
 	lastFrameTime = 0;
@@ -136,7 +136,7 @@ void resetGlobals() {
 }
 
 bool hasInverseMatrix() {
-	return invMatrix1.size() == 9;
+	return invMatrix1->size() == 9;
 }
 
 static idVec3 transformThrough(const Std::vector<float> &numbers, const wxPoint &point) {
@@ -154,7 +154,7 @@ static idVec3 transformThrough(const Std::vector<float> &numbers, const wxPoint 
 }
 
 wxPoint transformByInverseMatrix(const wxPoint &point) {
-	idVec3 result = transformThrough(invMatrix1, point);
+	idVec3 result = transformThrough(*invMatrix1, point);
 	wxPoint transformed;
 
 	transformed.x = (int)result.x;
@@ -163,11 +163,62 @@ wxPoint transformByInverseMatrix(const wxPoint &point) {
 }
 
 bool hasMatrix() {
-	return matrix1.size() == 9;
+	return matrix1->size() == 9;
 }
 
 idVec3 transformByMatrix(const wxPoint &point) {
-	return transformThrough(matrix1, point);
+	return transformThrough(*matrix1, point);
+}
+
+void initAppGlobalsStatics() {
+	drawLua = new Common::String();
+	fontShaderIndizes = new Std::vector<int>();
+	invMatrix1 = new Std::vector<float>();
+	luaDrawAfterInterfaces = new Std::vector<Common::String>();
+	luaDrawAfterScene = new Std::vector<Common::String>();
+	luaDrawBeforeScene = new Std::vector<Common::String>();
+	matrix1 = new Std::vector<float>();
+	matrix2 = new Std::vector<float>();
+	passw = new wxString("AGAME4VISPL4");
+	passwd = new wxString("SAVEGAMEPWD30");
+	protectedEngineEventHandler = new Common::String();
+	pushedEvents = new Common::Queue<SDL_Event>();
+	standardPaths = new TStandardPaths();
+	subtitleHook = new Common::String();
+	textMatrix = new Std::vector<float>();
+}
+
+void deinitAppGlobalsStatics() {
+	delete textMatrix;
+	textMatrix = nullptr;
+	delete subtitleHook;
+	subtitleHook = nullptr;
+	delete standardPaths;
+	standardPaths = nullptr;
+	delete pushedEvents;
+	pushedEvents = nullptr;
+	delete protectedEngineEventHandler;
+	protectedEngineEventHandler = nullptr;
+	delete passwd;
+	passwd = nullptr;
+	delete passw;
+	passw = nullptr;
+	delete matrix2;
+	matrix2 = nullptr;
+	delete matrix1;
+	matrix1 = nullptr;
+	delete luaDrawBeforeScene;
+	luaDrawBeforeScene = nullptr;
+	delete luaDrawAfterScene;
+	luaDrawAfterScene = nullptr;
+	delete luaDrawAfterInterfaces;
+	luaDrawAfterInterfaces = nullptr;
+	delete invMatrix1;
+	invMatrix1 = nullptr;
+	delete fontShaderIndizes;
+	fontShaderIndizes = nullptr;
+	delete drawLua;
+	drawLua = nullptr;
 }
 
 } // End of namespace Visionnaire

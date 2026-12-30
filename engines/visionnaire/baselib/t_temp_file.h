@@ -37,7 +37,12 @@ public:
 	static void DeleteTempFiles();
 
 private:
-	static Std::vector<Common::U32String> s_tempFiles;
+	static Std::vector<Common::U32String> *s_tempFiles;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

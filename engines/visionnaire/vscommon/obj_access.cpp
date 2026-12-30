@@ -158,7 +158,7 @@ wxString IdStr(const TId &id) {
 // The "any object" has its own id.
 wxString IdStr(const TVisionaireObject &object) {
 	if (object.IsAnyObject())
-		return IdStr(AnyId);
+		return IdStr(*AnyId);
 
 	const uint8 *id = object.GetId();
 
@@ -167,7 +167,7 @@ wxString IdStr(const TVisionaireObject &object) {
 
 wxString IdStr(const TVisObjRef &object) {
 	if (object.IsAnyObject())
-		return IdStr(AnyId);
+		return IdStr(*AnyId);
 
 	const uint8 *id = object.GetId();
 

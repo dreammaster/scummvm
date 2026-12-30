@@ -30,33 +30,130 @@
 #include "graphics/opengl/context.h"
 #endif
 
+#include "visionnaire/baselib/composed_file.h"
+#include "visionnaire/baselib/t_composed_file_manager.h"
+#include "visionnaire/baselib/t_standard_paths.h"
+#include "visionnaire/baselib/t_temp_file.h"
 #include "visionnaire/console.h"
+#include "visionnaire/datastruct/visionaire.h"
 #include "visionnaire/detection.h"
 #include "visionnaire/graphicslib/graphics.h"
+#include "visionnaire/graphicslib/picture.h"
 #include "visionnaire/graphicslib/t_picture_mem.h"
+#include "visionnaire/mmedialib/t_movie.h"
+#include "visionnaire/statics.h"
 #include "visionnaire/stubs/wx_stub.h"
 #include "visionnaire/visionnaire.h"
+#include "visionnaire/vscommon/scripting/command.h"
+#include "visionnaire/vsplayer/actions/tg_action.h"
+#include "visionnaire/vsplayer/animation_game.h"
 #include "visionnaire/vsplayer/control/game_control.h"
 #include "visionnaire/vsplayer/control/master_control.h"
 #include "visionnaire/vsplayer/main/app_functions.h"
 #include "visionnaire/vsplayer/main/app_globals.h"
+#include "visionnaire/vsplayer/managed/t_managed_object.h"
+#include "visionnaire/vsplayer/managed/tm_savegame.h"
+#include "visionnaire/vsplayer/tg_character.h"
+#include "visionnaire/vsplayer/tg_scene.h"
+#include "visionnaire/vsplayer/tg_text.h"
+#include "visionnaire/vstables/tt_action.h"
+#include "visionnaire/vstables/tt_text.h"
 
 namespace Visionnaire {
 
 VisionnaireEngine *g_engine;
 EngineVersion g_engineVersion = EngineVersion::k501d2019;
 
+// The engine has no global objects with constructors: what the files and classes keep is made here.
+static void initStatics() {
+	initBinaryProjectReaderStatics();
+	TComposedFile::initStatics();
+	TComposedFileManager::initStatics();
+	TStandardPaths::initStatics();
+	TTempFile::initStatics();
+	initTXmlNamesStatics();
+	TVisionaire::initStatics();
+	initXmlProjectReaderStatics();
+	initFreetypeFontStatics();
+	initParticleHadukenStatics();
+	TPictureIO::initStatics();
+	initShaderStatics();
+	TMovie::initStatics();
+	initDiagnosticsStatics();
+	initEventHandlerStatics();
+	initArgumentStatics();
+	TCommand::initStatics();
+	initCommandStatics();
+	initIdStatics();
+	initVisLuaStatics();
+	initVisionaireObjectLuaStatics();
+	TGAction::initStatics();
+	TGAnimation::initStatics();
+	TGameControl::initStatics();
+	initGameControlStatics();
+	TGText::initStatics();
+	initAppFunctionsStatics();
+	initAppGlobalsStatics();
+	TManagedObject::initStatics();
+	TMSavegame::initStatics();
+	TGCharacter::initStatics();
+	TGScene::initStatics();
+	initTgWaySystemStatics();
+	TTAction::initStatics();
+	TTText::initStatics();
+}
+
+static void deinitStatics() {
+	TTText::deinitStatics();
+	TTAction::deinitStatics();
+	deinitTgWaySystemStatics();
+	TGScene::deinitStatics();
+	TGCharacter::deinitStatics();
+	TMSavegame::deinitStatics();
+	TManagedObject::deinitStatics();
+	deinitAppGlobalsStatics();
+	deinitAppFunctionsStatics();
+	TGText::deinitStatics();
+	deinitGameControlStatics();
+	TGameControl::deinitStatics();
+	TGAnimation::deinitStatics();
+	TGAction::deinitStatics();
+	deinitVisionaireObjectLuaStatics();
+	deinitVisLuaStatics();
+	deinitIdStatics();
+	deinitCommandStatics();
+	TCommand::deinitStatics();
+	deinitArgumentStatics();
+	deinitEventHandlerStatics();
+	deinitDiagnosticsStatics();
+	TMovie::deinitStatics();
+	deinitShaderStatics();
+	TPictureIO::deinitStatics();
+	deinitParticleHadukenStatics();
+	deinitFreetypeFontStatics();
+	deinitXmlProjectReaderStatics();
+	TVisionaire::deinitStatics();
+	deinitTXmlNamesStatics();
+	TTempFile::deinitStatics();
+	TStandardPaths::deinitStatics();
+	TComposedFileManager::deinitStatics();
+	TComposedFile::deinitStatics();
+	deinitBinaryProjectReaderStatics();
+}
+
 VisionnaireEngine::VisionnaireEngine(OSystem *syst, const VisionnaireGameDescription *gameDesc) : Engine(syst),
 	_gameDescription(gameDesc), _randomSource("Visionnaire") {
 	g_engine = this;
 	g_engineVersion = gameDesc->engineVersion;
-	passw = wxString(gameDesc->archivePassword);
+	initStatics();
+	*passw = wxString(gameDesc->archivePassword);
 }
 
 VisionnaireEngine::~VisionnaireEngine() {
 	wxDeleteTempFiles();
 	delete _picture;
 	delete _screen;
+	deinitStatics();
 }
 
 uint32 VisionnaireEngine::getFeatures() const {

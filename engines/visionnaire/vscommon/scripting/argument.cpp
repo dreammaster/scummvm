@@ -30,7 +30,7 @@
 namespace Visionnaire {
 
 namespace {
-const wxString kPathPrefix("vispath:");
+static const wxString *kPathPrefix = nullptr;
 }  // namespace
 
 void TArgument::Clear() {
@@ -137,7 +137,7 @@ void TArgument::Set(const wxString &value) {
 }
 
 void TArgument::SetPath(const wxString &value) {
-	_value = value.StartsWith(kPathPrefix) ? value.Mid(8, -1) : value;
+	_value = value.StartsWith(*kPathPrefix) ? value.Mid(8, -1) : value;
 	_type = TArgType::kPath;
 }
 
@@ -251,7 +251,7 @@ void TArgument::Add(const wxString &value) {
 void TArgument::AddPath(const wxString &value) {
 	if (_type != TArgType::kPathList)
 		SetType(TArgType::kPathList);
-	wxString stripped = value.StartsWith(kPathPrefix) ? value.Mid(8, -1) : value;
+	wxString stripped = value.StartsWith(*kPathPrefix) ? value.Mid(8, -1) : value;
 	_value.get<Std::vector<TCharHolder>>().push_back(TCharHolder(stripped));
 }
 
@@ -381,7 +381,7 @@ bool TArgument::ConvertToObject() {
 	const wxString &str = _value.get<wxString>();
 	int a = 0, b = 0;
 	sscanf(str.mb_str().c_str(), "%d,%d", &a, &b);
-	if (TId(a, b) == AnyId) {
+	if (TId(a, b) == *AnyId) {
 		Set(GetLuaGame()->GetAnyObject());
 		return true;
 	}
@@ -468,6 +468,15 @@ void TArgument::ToLua() const {
 	default:
 		break;
 	}
+}
+
+void initArgumentStatics() {
+	kPathPrefix = new const wxString("vispath:");
+}
+
+void deinitArgumentStatics() {
+	delete kPathPrefix;
+	kPathPrefix = nullptr;
 }
 
 } // End of namespace Visionnaire

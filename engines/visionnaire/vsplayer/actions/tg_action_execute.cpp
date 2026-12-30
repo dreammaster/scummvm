@@ -233,10 +233,10 @@ void TGAction::Execute(bool skip, t_SkipCutsceneInfo *skipInfo) {
 			}
 		} else {
 			// (Night of the Rabbit) a script that registered a hook for the command is asked first; true: it has done the part
-			auto hook = actionPartHook.find(command);
+			auto hook = actionPartHook->find(command);
 			bool handled = false;
 
-			if (hook != actionPartHook.end()) {
+			if (hook != actionPartHook->end()) {
 				TArgument parameter;
 				TArgument returnValue;
 
@@ -357,8 +357,8 @@ void TGAction::ContinueRunningActions(bool skip) {
 
 	s_deletedActions = false;
 
-	for (size_t i = 0; i < s_runningActions.size() && !gameControl()->IsVideoPlaying(); i++)
-		s_runningActions[i]->Execute(skip, &skipInfo);
+	for (size_t i = 0; i < s_runningActions->size() && !gameControl()->IsVideoPlaying(); i++)
+		(*s_runningActions)[i]->Execute(skip, &skipInfo);
 }
 
 // The cutscene is skipped.
@@ -371,7 +371,7 @@ void TGAction::SkipCutscene() {
 	TVisObjRef game = gameControl()->GetGameSystem()->GetGame();
 	TVisObjRef cutscene = game.GetLink(kGameCutsceneAction);
 
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		if (!(action->_active == cutscene))
 			continue;
 

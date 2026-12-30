@@ -465,9 +465,9 @@ void TGActionPartExecutor::run(int command) {
 // The function that a plugin registered for the command (ActionPartToLuaRef) is called with the action and the
 // part; what it answers (a boolean) is not used.
 void TGActionPartExecutor::cmdPluginPart(int command) {
-	auto registered = TGAction::ActionPartToLuaRef.find(command);
+	auto registered = TGAction::ActionPartToLuaRef->find(command);
 
-	if (registered == TGAction::ActionPartToLuaRef.end()) {
+	if (registered == TGAction::ActionPartToLuaRef->end()) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("no plugin registered action part %d", command);
 		return;

@@ -54,7 +54,7 @@ public:
 	double _spare;
 };
 
-extern RandomGenerator generator;
+extern RandomGenerator *generator;
 
 /** A random number from 0 up to (not including) `limit`. */
 float RandF(float limit);

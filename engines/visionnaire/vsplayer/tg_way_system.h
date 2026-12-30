@@ -117,7 +117,7 @@ private:
 
 /** Positions of the candidates CalculateWayTriangles() considered (a debug aid:
  *  the overlay draws them). */
-extern Std::vector<wxPoint> drawPoints;
+extern Std::vector<wxPoint> *drawPoints;
 
 /** A float pair (the original's `point`). */
 struct point {

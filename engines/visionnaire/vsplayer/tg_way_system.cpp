@@ -30,7 +30,7 @@
 namespace Visionnaire {
 
 wxPoint TGWaySystem::destinationForCmp = {0, 0};
-Std::vector<wxPoint> drawPoints;
+Std::vector<wxPoint> *drawPoints = nullptr;
 
 static bool sameId(const uint8 *first, const uint8 *second) {
 	return memcmp(first, second, 4) == 0;
@@ -579,9 +579,9 @@ bool TGWaySystem::CalculateWayTriangles(const wxPoint &from, const wxPoint &to) 
 	if (candidates.empty())
 		return false;
 
-	drawPoints.clear();
+	drawPoints->clear();
 	for (const glm::vec2 &candidate : candidates)
-		drawPoints.push_back(wxPoint{(int)candidate.x, (int)candidate.y});
+		drawPoints->push_back(wxPoint{(int)candidate.x, (int)candidate.y});
 
 	// the candidates that lie nearest to the direction of `to` first
 	int reference = (int)((double)(atan2(center.y - toVector.y, center.x - toVector.x) * 180.0f) / 3.14159265359);
@@ -839,6 +839,15 @@ void TGWaySystem::SetPath(const Std::vector<wxPoint> &path) {
 	_pathIndex = path.empty() ? -1 : 0;
 	if (!path.empty())
 		_destination = path.back();
+}
+
+void initTgWaySystemStatics() {
+	drawPoints = new Std::vector<wxPoint>();
+}
+
+void deinitTgWaySystemStatics() {
+	delete drawPoints;
+	drawPoints = nullptr;
 }
 
 } // End of namespace Visionnaire

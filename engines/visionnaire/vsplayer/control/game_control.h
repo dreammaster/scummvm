@@ -176,7 +176,7 @@ public:
 	bool Load();
 	bool LoadGame(TMSavegame *savegame);
 	static TTimer &GetStopTime() {
-		return s_stopTime;
+		return *s_stopTime;
 	}
 	bool LoadGame(int slot);
 	void StartTween(const Tween &tween, const Common::String &name);
@@ -226,8 +226,13 @@ protected:
 	// Purpose beyond that isn't resolved.
 	wxPoint _lastHookMousePos{-1, -1};
 	// A distinct, separately-declared `TGText::s_stopTime` exists too; unrelated to this one.
-	static TTimer s_stopTime;
+	static TTimer *s_stopTime;
 	unsigned int _lastUpdateTicks = 0;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

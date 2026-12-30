@@ -63,7 +63,7 @@ void UnrefLuaFieldsCache(const TId &id, int value);
 
 void LuaObjectUnref(const TId &id, int handle);
 
-extern TId AnyId;
+extern TId *AnyId;
 
 } // End of namespace Visionnaire
 

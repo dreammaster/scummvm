@@ -35,7 +35,7 @@ struct PendingEvent {
 	Event *event;
 	EventHandler *handler;
 };
-Std::vector<PendingEvent> vec;
+Std::vector<PendingEvent> *vec = nullptr;
 }  // namespace
 
 void EventHandler::HandleEvent(Event */*event*/) {
@@ -43,16 +43,25 @@ void EventHandler::HandleEvent(Event */*event*/) {
 
 void EventHandler::ProcessPendingEvents() {
 	wxCriticalSectionLocker locker(eventSection);
-	for (auto &entry : vec) {
+	for (auto &entry : *vec) {
 		entry.handler->HandleEvent(entry.event);
 		delete entry.event;
 	}
-	vec.clear();
+	vec->clear();
 }
 
 void EventHandler::AddPendingEvent(Event *event) {
 	wxCriticalSectionLocker locker(eventSection);
-	vec.push_back(PendingEvent{event->Clone(), this});
+	vec->push_back(PendingEvent{event->Clone(), this});
+}
+
+void initEventHandlerStatics() {
+	vec = new Std::vector<PendingEvent>();
+}
+
+void deinitEventHandlerStatics() {
+	delete vec;
+	vec = nullptr;
 }
 
 } // End of namespace Visionnaire

@@ -61,18 +61,18 @@ static TId idOf(const TVisionaireObject *object) {
 
 /** For each object (by id), the registry entries of the tables that getLinks() made for its link fields
  *  (field, entry), so that the same table is given while the field does not change. */
-static Std::unordered_map<unsigned long, Std::vector<Std::pair<int, int> > > s_linksCache;
+static Std::unordered_map<unsigned long, Std::vector<Std::pair<int, int> > > *s_linksCache = nullptr;
 /** For each of those tables (by its address) the position of the first object of each name, which finds
  *  an object by its name. */
-static Std::unordered_map<const void *, Std::unordered_map<Common::String, int> > s_refStringIndexCache;
+static Std::unordered_map<const void *, Std::unordered_map<Common::String, int> > *s_refStringIndexCache = nullptr;
 /** The functions of the methods, by name. */
-static Std::unordered_map<Common::String, lua_CFunction> s_luaFunctions;
+static Std::unordered_map<Common::String, lua_CFunction> *s_luaFunctions = nullptr;
 
 // The registry entry of the table for that field, or 0.
 static int CheckLuaFieldsCache(const TId &id, int field) {
-	auto found = s_linksCache.find(idKey(id));
+	auto found = s_linksCache->find(idKey(id));
 
-	if (found == s_linksCache.end())
+	if (found == s_linksCache->end())
 		return 0;
 
 	for (const Std::pair<int, int> &entry : found->_value) {
@@ -84,7 +84,7 @@ static int CheckLuaFieldsCache(const TId &id, int field) {
 }
 
 static void AddLuaFieldsCache(const TId &id, int field, int reference) {
-	s_linksCache[idKey(id)].push_back(Std::make_pair(field, reference));
+	(*s_linksCache)[idKey(id)].push_back(Std::make_pair(field, reference));
 }
 
 /** Gives up the table of a cached entry: the entry of the registry and the index of its names. (The
@@ -92,7 +92,7 @@ static void AddLuaFieldsCache(const TId &id, int field, int reference) {
  *  index of the names when it clears all of the cache.) */
 static void dropCachedTable(int reference) {
 	lua_rawgeti(L, LUA_REGISTRYINDEX, reference);
-	s_refStringIndexCache.erase(lua_topointer(L, -1));
+	s_refStringIndexCache->erase(lua_topointer(L, -1));
 	lua_settop(L, -2);
 	luaL_unref(L, LUA_REGISTRYINDEX, reference);
 }
@@ -101,24 +101,24 @@ static void dropCachedTable(int reference) {
 // with the id (-1,-1) of nothing, for all of the objects.
 void UnrefLuaFieldsCache(const TId &id, int field) {
 	if (!L) {
-		s_linksCache.clear();
-		s_refStringIndexCache.clear();
+		s_linksCache->clear();
+		s_refStringIndexCache->clear();
 		return;
 	}
 
 	if (id.getId() == -1 && id.getTable() == 0xFF) {
-		for (const auto &cached : s_linksCache) {
+		for (const auto &cached : *s_linksCache) {
 			for (const Std::pair<int, int> &entry : cached._value)
 				dropCachedTable(entry.second);
 		}
 
-		s_linksCache.clear();
+		s_linksCache->clear();
 		return;
 	}
 
-	auto found = s_linksCache.find(idKey(id));
+	auto found = s_linksCache->find(idKey(id));
 
-	if (found == s_linksCache.end())
+	if (found == s_linksCache->end())
 		return;
 
 	Std::vector<Std::pair<int, int> > &entries = found->_value;
@@ -127,7 +127,7 @@ void UnrefLuaFieldsCache(const TId &id, int field) {
 		for (const Std::pair<int, int> &entry : entries)
 			dropCachedTable(entry.second);
 
-		s_linksCache.erase(found);
+		s_linksCache->erase(found);
 		return;
 	}
 
@@ -151,9 +151,9 @@ void LuaObjectUnref(const TId &id, int handle) {
 
 /** Forgets all that the caches know (the Lua state is gone). */
 void ClearLuaObjectCaches() {
-	s_linksCache.clear();
-	s_refStringIndexCache.clear();
-	s_luaFunctions.clear();
+	s_linksCache->clear();
+	s_refStringIndexCache->clear();
+	s_luaFunctions->clear();
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -832,7 +832,7 @@ static int GetLinks(lua_State *state) {
 	lua_rawgeti(state, LUA_REGISTRYINDEX, reference);
 
 	// the position of the first object of each name (the Lua tables count from 1)
-	Std::unordered_map<Common::String, int> &names = s_refStringIndexCache[lua_topointer(state, -1)];
+	Std::unordered_map<Common::String, int> &names = (*s_refStringIndexCache)[lua_topointer(state, -1)];
 
 	names.clear();
 
@@ -911,9 +911,9 @@ static int GetTableIndex(lua_State *state) {
 	lua_settop(state, -2);
 	lua_remove(state, 2);
 
-	auto index = s_refStringIndexCache.find(lua_topointer(state, 1));
+	auto index = s_refStringIndexCache->find(lua_topointer(state, 1));
 
-	if (index != s_refStringIndexCache.end()) {
+	if (index != s_refStringIndexCache->end()) {
 		auto position = index->_value.find(key);
 
 		if (position != index->_value.end()) {
@@ -1096,9 +1096,9 @@ static int callGetter(lua_State *state, eTypeData type) {
 // `parent` give those; any other is a field.
 static int GetIndex(lua_State *state) {
 	if (lua_type(state, 2) == LUA_TSTRING) {
-		auto method = s_luaFunctions.find(lua_tolstring(state, 2, nullptr));
+		auto method = s_luaFunctions->find(lua_tolstring(state, 2, nullptr));
 
-		if (method != s_luaFunctions.end()) {
+		if (method != s_luaFunctions->end()) {
 			lua_pushcclosure(state, method->_value, 0);
 			return 1;
 		}
@@ -1673,10 +1673,25 @@ int luaopen_VisionaireObject(lua_State *state) {
 	lua_setmetatable(state, methods);
 
 	for (const LuaMethod &method : kObjectMethods)
-		s_luaFunctions[method.name] = method.function;
+		(*s_luaFunctions)[method.name] = method.function;
 
 	lua_settop(state, -3);
 	return luaopen_ExportTables(state);
+}
+
+void initVisionaireObjectLuaStatics() {
+	s_linksCache = new Std::unordered_map<unsigned long, Std::vector<Std::pair<int, int> > >();
+	s_luaFunctions = new Std::unordered_map<Common::String, lua_CFunction>();
+	s_refStringIndexCache = new Std::unordered_map<const void *, Std::unordered_map<Common::String, int> >();
+}
+
+void deinitVisionaireObjectLuaStatics() {
+	delete s_refStringIndexCache;
+	s_refStringIndexCache = nullptr;
+	delete s_luaFunctions;
+	s_luaFunctions = nullptr;
+	delete s_linksCache;
+	s_linksCache = nullptr;
 }
 
 } // End of namespace Visionnaire

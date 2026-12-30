@@ -593,13 +593,13 @@ void TCFont::PrintText(const wxString &text, TextAlignmentEnum alignment, const 
 	float posX = static_cast<float>(pos.x);
 	float posY = static_cast<float>(pos.y);
 
-	if (textMatrix.size() == 9 && matricesActive) {
+	if (textMatrix->size() == 9 && matricesActive) {
 		const wxPoint &scroll = TPictureIO::s_pPaintControl->GetScrollPos();
 		idMat3 matrix;
 		idVec3 vector;
 
 		for (int i = 0; i < 9; i++)
-			matrix._m[i] = textMatrix[i];
+			matrix._m[i] = (*textMatrix)[i];
 
 		vector.x = static_cast<float>(pos.x - scroll.x);
 		vector.y = static_cast<float>(pos.y - scroll.y);
@@ -752,13 +752,13 @@ void TCFont::PrintTextLines(const Std::list<wxString> &lines, const Std::vector<
 	float posY = static_cast<float>(pos.y);
 	float zoom = 1.0f;
 
-	if (textMatrix.size() == 9 && matricesActive) {
+	if (textMatrix->size() == 9 && matricesActive) {
 		const wxPoint scroll = TPictureIO::s_pPaintControl->GetScrollPos();
 		idMat3 matrix;
 		idVec3 vector;
 
 		for (int i = 0; i < 9; i++)
-			matrix._m[i] = textMatrix[i];
+			matrix._m[i] = (*textMatrix)[i];
 
 		vector.x = static_cast<float>(pos.x - scroll.x);
 		vector.y = static_cast<float>(pos.y - scroll.y);
@@ -772,7 +772,7 @@ void TCFont::PrintTextLines(const Std::list<wxString> &lines, const Std::vector<
 		posY = scrollY + moved.y;
 
 		if (ZoomText)
-			zoom = textMatrix[0];
+			zoom = (*textMatrix)[0];
 
 		if (wrap) {
 			for (size_t i = 0; i < lineWidths.size(); i++) {

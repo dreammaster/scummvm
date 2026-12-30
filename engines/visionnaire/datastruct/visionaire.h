@@ -223,7 +223,7 @@ public:
 	static void SetVisPlayerMode(bool playerMode);
 	static bool IsVisPlayerMode;
 	static int ActiveInstances;
-	static wxString s_tableNameInvalid;
+	static wxString *s_tableNameInvalid;
 
 	// Loading and saving.
 	/** Writes the project or a savegame to `writer` (`forceXml`: also a savegame as XML). */
@@ -275,6 +275,11 @@ protected:
 	Std::unordered_map<Common::U32String, int> _pluralIds;
 	Std::vector<TTableNamesEntry *> _tableNames;
 	int _poolSize;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

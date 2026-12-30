@@ -142,7 +142,7 @@ public:
 	/** The action that is saving the game (set by its save command for the save: the saved game
 	 *  is then of the action as it is after the save). */
 	static const TVisObjRef &GetSaveAction() {
-		return s_saveAction;
+		return *s_saveAction;
 	}
 
 protected:
@@ -157,12 +157,12 @@ protected:
 public:
 	/** (Night of the Rabbit, the global ActionPartToLuaRef) The Lua function (a reference in the registry) that a plugin registered for a
 	 *  command that the engine does not know, by the number of the command. */
-	static Std::unordered_map<int, int> ActionPartToLuaRef;
+	static Std::unordered_map<int, int> *ActionPartToLuaRef;
 
 	/** (Night of the Rabbit, TGAction::actionPartHook) The Lua function that is asked before an action part of a command is
 	 *  executed, by the number of the command: a true answer means that the script has done the part. Set with
 	 *  system.registerActionPartHook(command, "functionName"); an empty name takes it away. */
-	static Std::unordered_map<int, Common::String> actionPartHook;
+	static Std::unordered_map<int, Common::String> *actionPartHook;
 
 private:
 	/** (5.3, TGAction::SkipToNextExecutable) The part that follows the one at `position` (an if that is not true, or an else that was
@@ -172,13 +172,18 @@ private:
 	 *  @return the position that Execute() goes on at (the parts' end when the if has no end) */
 	size_t skipToNextExecutable(const TVList &parts, size_t position, bool toEnd, bool &branchFound);
 
-	static Std::vector<TGAction *> s_runningActions;
-	static Std::unordered_map<int, int> s_actionIdToRunningAction;
+	static Std::vector<TGAction *> *s_runningActions;
+	static Std::unordered_map<int, int> *s_actionIdToRunningAction;
 	static bool s_deletedActions;
-	static TVisObjRef s_saveAction;
+	static TVisObjRef *s_saveAction;
 
 	/** Puts the action into the list and the table (the place at the end). */
 	static void registerAction(TGAction *action);
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

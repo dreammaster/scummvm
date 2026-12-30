@@ -25,7 +25,7 @@
 
 namespace Visionnaire {
 
-Std::vector<Common::U32String> TTempFile::s_tempFiles;
+Std::vector<Common::U32String> *TTempFile::s_tempFiles = nullptr;
 
 // The original concatenates the temp directory straight onto the name; wxWidgets' GetTempDir() has no trailing
 // separator, so one is added here when it's missing (the real binary's files evidently land inside the temp
@@ -40,14 +40,23 @@ wxFileName TTempFile::AddTempFile(const wxString &name, const wxString &ext) {
 
 	wxFileName file(path);
 	file.NormalizePath();
-	s_tempFiles.push_back(file.GetFullPath().ToU32String());
+	s_tempFiles->push_back(file.GetFullPath().ToU32String());
 	return file;
 }
 
 void TTempFile::DeleteTempFiles() {
-	for (const Common::U32String &path : s_tempFiles)
+	for (const Common::U32String &path : *s_tempFiles)
 		wxRemoveFile(wxString(path));
-	s_tempFiles.clear();
+	s_tempFiles->clear();
+}
+
+void TTempFile::initStatics() {
+	TTempFile::s_tempFiles = new Std::vector<Common::U32String>();
+}
+
+void TTempFile::deinitStatics() {
+	delete TTempFile::s_tempFiles;
+	TTempFile::s_tempFiles = nullptr;
 }
 
 } // End of namespace Visionnaire

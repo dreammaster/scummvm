@@ -64,6 +64,15 @@ TId UnpackId(long packed) {
 	return TId((int)(packed >> 7), low);
 }
 
-TId AnyId(-1, -1);
+TId *AnyId = nullptr;
+
+void initIdStatics() {
+	AnyId = new TId(-1, -1);
+}
+
+void deinitIdStatics() {
+	delete AnyId;
+	AnyId = nullptr;
+}
 
 } // End of namespace Visionnaire

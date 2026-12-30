@@ -27,9 +27,9 @@ namespace Visionnaire {
 
 bool TStandardPaths::s_isEditorApp = false;
 bool TStandardPaths::s_useLocalDir = false;
-wxString TStandardPaths::s_companyName;
-wxString TStandardPaths::s_gameName;
-wxString TStandardPaths::s_projectName;
+wxString *TStandardPaths::s_companyName = nullptr;
+wxString *TStandardPaths::s_gameName = nullptr;
+wxString *TStandardPaths::s_projectName = nullptr;
 
 TStandardPaths::TStandardPaths() : _wxPaths(&wxGetAppTraitsStandardPaths()) {
 }
@@ -46,9 +46,9 @@ void TStandardPaths::SetUseLocalDir(bool useLocalDir) {
 
 void TStandardPaths::InitGameAndCompanyName(const wxString &companyName, const wxString &gameName,
         const wxString &projectName) {
-	s_companyName = companyName;
-	s_gameName = gameName;
-	s_projectName = projectName;
+	*s_companyName = companyName;
+	*s_gameName = gameName;
+	*s_projectName = projectName;
 }
 
 Common::U32String TStandardPaths::BuildDir(const char *editorSuffix, const char *fallbackPrefix,
@@ -58,17 +58,17 @@ Common::U32String TStandardPaths::BuildDir(const char *editorSuffix, const char 
 
 	if (s_isEditorApp) {
 		dir += Common::U32String(editorSuffix);
-	} else if (s_companyName.IsEmpty() && s_gameName.IsEmpty()) {
+	} else if (s_companyName->IsEmpty() && s_gameName->IsEmpty()) {
 		// Neither company nor game name configured: fall back to a fixed
 		// "VisionaireStudio/<projectName>/" subfolder.
 		dir += Common::U32String(fallbackPrefix);
-		dir += s_projectName.ToU32String();
+		dir += s_projectName->ToU32String();
 		dir += Common::u32char_type_t('/');
 	} else {
-		if (!s_companyName.IsEmpty())
-			dir += (s_companyName + "/").ToU32String();
-		if (!s_gameName.IsEmpty())
-			dir += (s_gameName + "/").ToU32String();
+		if (!s_companyName->IsEmpty())
+			dir += (*s_companyName + "/").ToU32String();
+		if (!s_gameName->IsEmpty())
+			dir += (*s_gameName + "/").ToU32String();
 	}
 
 	if (!wxDir::Exists(wxString(dir))) {
@@ -110,6 +110,21 @@ wxString TStandardPaths::GetResourcesDir(bool checkCompiled) const {
 		TComposedFileManager::IsGameCompiled();
 	}
 	return wxFileName::GetCwd();
+}
+
+void TStandardPaths::initStatics() {
+	TStandardPaths::s_companyName = new wxString();
+	TStandardPaths::s_gameName = new wxString();
+	TStandardPaths::s_projectName = new wxString();
+}
+
+void TStandardPaths::deinitStatics() {
+	delete TStandardPaths::s_projectName;
+	TStandardPaths::s_projectName = nullptr;
+	delete TStandardPaths::s_gameName;
+	TStandardPaths::s_gameName = nullptr;
+	delete TStandardPaths::s_companyName;
+	TStandardPaths::s_companyName = nullptr;
 }
 
 } // End of namespace Visionnaire

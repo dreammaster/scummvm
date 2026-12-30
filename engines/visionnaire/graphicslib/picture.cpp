@@ -35,7 +35,7 @@ namespace Visionnaire {
 static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPillars/src/graphicslib/picture.cpp";
 
 TPaintControl *TPictureIO::s_pPaintControl = nullptr;
-Std::vector<TPictureIO *> TPictureIO::_loadFailedPics;
+Std::vector<TPictureIO *> *TPictureIO::_loadFailedPics = nullptr;
 wxCriticalSection TPictureIO::RetryFailedPicturesSection;
 wxCriticalSection TPictureIO::_mutexStatus;
 bool TPictureIO::s_bTestCacheFileTime = false;
@@ -45,8 +45,8 @@ bool TPictureIO::s_bTestCacheFileTime = false;
 void TPictureIO::RetryFailedPicturesLoad() {
 	wxCriticalSectionLocker lock(RetryFailedPicturesSection);
 
-	for (size_t i = 0; i < _loadFailedPics.size(); i++) {
-		TPictureIO *picture = _loadFailedPics[i];
+	for (size_t i = 0; i < _loadFailedPics->size(); i++) {
+		TPictureIO *picture = (*_loadFailedPics)[i];
 
 		picture->_flag90 = false;
 
@@ -70,7 +70,7 @@ void TPictureIO::RetryFailedPicturesLoad() {
 		}
 	}
 
-	_loadFailedPics.clear();
+	_loadFailedPics->clear();
 }
 
 void TPictureIO::TestCacheFileTime(bool enable) {
@@ -115,9 +115,9 @@ TPictureIO::TPictureIO(const TSprite &sprite, bool ownsSprite) {
 TPictureIO::~TPictureIO() {
 	{
 		wxCriticalSectionLocker lock(RetryFailedPicturesSection);
-		auto it = Common::find(_loadFailedPics.begin(), _loadFailedPics.end(), this);
-		if (it != _loadFailedPics.end())
-			_loadFailedPics.erase(it);
+		auto it = Common::find(_loadFailedPics->begin(), _loadFailedPics->end(), this);
+		if (it != _loadFailedPics->end())
+			_loadFailedPics->erase(it);
 	}
 	ReleaseSpriteHandle();
 	_width = 0;
@@ -551,8 +551,8 @@ unsigned long long TPictureIO::PreparePreloaderLoad(wxFileName file) {
 void TPictureIO::noteFailedLoad() {
 	wxCriticalSectionLocker lock(RetryFailedPicturesSection);
 
-	if (Common::find(_loadFailedPics.begin(), _loadFailedPics.end(), this) == _loadFailedPics.end())
-		_loadFailedPics.push_back(this);
+	if (Common::find(_loadFailedPics->begin(), _loadFailedPics->end(), this) == _loadFailedPics->end())
+		_loadFailedPics->push_back(this);
 }
 
 // Loads the picture of the file: the sprite cache is looked in first (Normal), else the file is read (and made a
@@ -776,6 +776,15 @@ void TPictureIO::Draw(float alpha, unsigned int color) {
 	PreparePaint(source, dest);
 	graphics->Draw(_spriteHandle, source, dest, alpha, IsMirrored(), color, _shader, _rotation, _rotationCenter, _scaleX,
 	               _scaleY, _matrixId);
+}
+
+void TPictureIO::initStatics() {
+	TPictureIO::_loadFailedPics = new Std::vector<TPictureIO *>();
+}
+
+void TPictureIO::deinitStatics() {
+	delete TPictureIO::_loadFailedPics;
+	TPictureIO::_loadFailedPics = nullptr;
 }
 
 } // End of namespace Visionnaire

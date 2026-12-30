@@ -136,7 +136,7 @@ void TFontManager::Signal(const TSignalData &signal, TSignalData &result) {
 		// (when it runs; else the text stays).
 		wxString text = signal.text;
 
-		if (_currentFont != nullptr && !subtitleHook.empty()) {
+		if (_currentFont != nullptr && !subtitleHook->empty()) {
 			TArgument textArgument;
 			TArgument answer;
 
@@ -148,7 +148,7 @@ void TFontManager::Signal(const TSignalData &signal, TSignalData &result) {
 			arguments.push_back(&textArgument);
 			results.push_back(&answer);
 
-			if (LuaExecuteFunction(subtitleHook, arguments, results))
+			if (LuaExecuteFunction(*subtitleHook, arguments, results))
 				text = answer.GetString();
 		}
 

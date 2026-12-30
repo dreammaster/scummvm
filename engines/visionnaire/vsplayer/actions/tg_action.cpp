@@ -46,12 +46,12 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-Std::vector<TGAction *> TGAction::s_runningActions;
-Std::unordered_map<int, Common::String> TGAction::actionPartHook;
-Std::unordered_map<int, int> TGAction::ActionPartToLuaRef;
-Std::unordered_map<int, int> TGAction::s_actionIdToRunningAction;
+Std::vector<TGAction *> *TGAction::s_runningActions = nullptr;
+Std::unordered_map<int, Common::String> *TGAction::actionPartHook = nullptr;
+Std::unordered_map<int, int> *TGAction::ActionPartToLuaRef = nullptr;
+Std::unordered_map<int, int> *TGAction::s_actionIdToRunningAction = nullptr;
 bool TGAction::s_deletedActions = false;
-TVisObjRef TGAction::s_saveAction;
+TVisObjRef *TGAction::s_saveAction = nullptr;
 
 // The actions' trace messages: bit 1 of g_traceFlags and the log level above 1.
 static bool traceActions() {
@@ -207,7 +207,7 @@ bool TGAction::WaitOnAnimation(TVisObjRef &animation) {
 }
 
 Std::vector<TGAction *> &TGAction::GetRunningActions() {
-	return s_runningActions;
+	return *s_runningActions;
 }
 
 // The table from the id of the data object to the place in the running actions (a finished action stays in it
@@ -216,16 +216,16 @@ TGAction *TGAction::GetRunningAction(const TVisObjRef &data) {
 	if (data.IsEmpty())
 		return nullptr;
 
-	auto found = s_actionIdToRunningAction.find(dataId(data));
+	auto found = s_actionIdToRunningAction->find(dataId(data));
 
-	if (found == s_actionIdToRunningAction.end())
+	if (found == s_actionIdToRunningAction->end())
 		return nullptr;
 
-	return s_runningActions[found->_value];
+	return (*s_runningActions)[found->_value];
 }
 
 void TGAction::DeleteRunningAction(const TVisObjRef &id, bool byData) {
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		if (action->_finished)
 			continue;
 
@@ -253,18 +253,18 @@ void TGAction::DeleteRunningAction(const TVisObjRef &id, bool byData) {
 
 // The table of the actions is made again when one was deleted.
 void TGAction::DeleteFinishedActions() {
-	x_assert(s_runningActions.size() == s_actionIdToRunningAction.size(),
+	x_assert(s_runningActions->size() == s_actionIdToRunningAction->size(),
 	         "RunningActions.size() == ActionIdToRunningAction.size()", kSourceFile, 0x960);
 
 	s_deletedActions = true;
 
 	bool deleted = false;
 
-	for (size_t i = 0; i < s_runningActions.size();) {
-		TGAction *action = s_runningActions[i];
+	for (size_t i = 0; i < s_runningActions->size();) {
+		TGAction *action = (*s_runningActions)[i];
 
 		if (action->_finished && !action->_executing) {
-			s_runningActions.erase(s_runningActions.begin() + i);
+			s_runningActions->erase(s_runningActions->begin() + i);
 			delete action;
 			deleted = true;
 		} else {
@@ -272,36 +272,36 @@ void TGAction::DeleteFinishedActions() {
 		}
 	}
 
-	if (!deleted && s_actionIdToRunningAction.size() == s_runningActions.size())
+	if (!deleted && s_actionIdToRunningAction->size() == s_runningActions->size())
 		return;
 
-	s_actionIdToRunningAction.clear();
+	s_actionIdToRunningAction->clear();
 
-	for (size_t i = 0; i < s_runningActions.size(); i++)
-		s_actionIdToRunningAction[dataId(s_runningActions[i]->_data)] = (int)i;
+	for (size_t i = 0; i < s_runningActions->size(); i++)
+		(*s_actionIdToRunningAction)[dataId((*s_runningActions)[i]->_data)] = (int)i;
 
-	x_assert(s_runningActions.size() == s_actionIdToRunningAction.size(),
+	x_assert(s_runningActions->size() == s_actionIdToRunningAction->size(),
 	         "RunningActions.size() == ActionIdToRunningAction.size()", kSourceFile, 0x976);
 }
 
 void TGAction::ClearActions() {
-	for (TGAction *action : s_runningActions)
+	for (TGAction *action : *s_runningActions)
 		delete action;
 
-	s_actionIdToRunningAction.clear();
-	s_runningActions.clear();
+	s_actionIdToRunningAction->clear();
+	s_runningActions->clear();
 }
 
 void TGAction::CleanUp() {
 	ClearActions();
 	s_deletedActions = false;
-	s_saveAction.Clear();
-	actionPartHook.clear();
-	ActionPartToLuaRef.clear();
+	s_saveAction->Clear();
+	actionPartHook->clear();
+	ActionPartToLuaRef->clear();
 }
 
 void TGAction::FinishAllActions() {
-	for (TGAction *action : s_runningActions)
+	for (TGAction *action : *s_runningActions)
 		action->_finished = true;
 }
 
@@ -309,7 +309,7 @@ void TGAction::StopRunningActions() {
 	if (traceActions())
 		wxLog::logexpanded("The following actions are stopped because changing from scene to a menu:");
 
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		if (action->_finished)
 			continue;
 
@@ -329,15 +329,15 @@ void TGAction::ContinueStoppedActions() {
 	if (traceActions())
 		wxLog::logexpanded("The following actions are continued because changing from menu to a scene:");
 
-	for (size_t i = 0; i < s_runningActions.size(); i++)
-		s_runningActions[i]->ContinueStoppedAction();
+	for (size_t i = 0; i < s_runningActions->size(); i++)
+		(*s_runningActions)[i]->ContinueStoppedAction();
 
 	if (traceActions())
 		wxLog::logexpanded("---end of continued actions---");
 }
 
 TVisObjRef TGAction::GetActionByName(const wxString &name) {
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		if (action->_active.GetName() == name)
 			return action->_active;
 	}
@@ -346,7 +346,7 @@ TVisObjRef TGAction::GetActionByName(const wxString &name) {
 }
 
 TVisObjRef TGAction::GetActionById(int id) {
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		if (dataId(action->_active) == id)
 			return action->_active;
 	}
@@ -357,7 +357,7 @@ TVisObjRef TGAction::GetActionById(int id) {
 void TGAction::GetActions(TVList &outActions) {
 	outActions.clear();
 
-	for (TGAction *action : s_runningActions)
+	for (TGAction *action : *s_runningActions)
 		outActions.push_back(action->_active);
 }
 
@@ -365,12 +365,12 @@ void TGAction::GetActions(TVList &outActions) {
 void TGAction::PrintRunningActions(Std::list<wxString> &outLines) {
 	outLines.push_back(wxString("Running Actions:"));
 
-	if (s_runningActions.empty()) {
+	if (s_runningActions->empty()) {
 		outLines.push_back(wxString("No actions running"));
 		return;
 	}
 
-	for (TGAction *action : s_runningActions) {
+	for (TGAction *action : *s_runningActions) {
 		TVList parts;
 
 		action->_data.GetList(kActionActionParts, parts);
@@ -430,7 +430,7 @@ void TGAction::Save() {
 }
 
 void TGAction::SaveActions() {
-	for (TGAction *action : s_runningActions)
+	for (TGAction *action : *s_runningActions)
 		action->Save();
 }
 
@@ -445,15 +445,15 @@ TGAction *TGAction::AddRunningAction(const TVisObjRef &action) {
 		return nullptr;
 	}
 
-	auto found = s_actionIdToRunningAction.find(dataId(action));
+	auto found = s_actionIdToRunningAction->find(dataId(action));
 
-	if (found != s_actionIdToRunningAction.end()) {
+	if (found != s_actionIdToRunningAction->end()) {
 		if (traceActions()) {
 			wxLog::logexpanded("Action not added because it is already running: \"%s\" (data id: %d)",
 			                   action.GetName().mb_str(), dataId(action));
 		}
 
-		return s_runningActions[found->_value];
+		return (*s_runningActions)[found->_value];
 	}
 
 	TVisObjRef active = gameControl()->GetVisionaire()->CreateActiveObject(0x19, action);
@@ -470,13 +470,13 @@ TGAction *TGAction::AddRunningAction(const TVisObjRef &action) {
 }
 
 void TGAction::registerAction(TGAction *action) {
-	s_runningActions.push_back(action);
-	s_actionIdToRunningAction[dataId(action->_data)] = (int)s_runningActions.size() - 1;
+	s_runningActions->push_back(action);
+	(*s_actionIdToRunningAction)[dataId(action->_data)] = (int)s_runningActions->size() - 1;
 }
 
 // The records of the saved game are made into actions again; the ones that were running before are ended.
 void TGAction::LoadActions() {
-	for (TGAction *action : s_runningActions)
+	for (TGAction *action : *s_runningActions)
 		action->_finished = true;
 
 	TVList records;
@@ -505,6 +505,27 @@ void TGAction::LoadActions() {
 			                   dataId(action->_active), dataId(action->_data));
 		}
 	}
+}
+
+void TGAction::initStatics() {
+	TGAction::ActionPartToLuaRef = new Std::unordered_map<int, int>();
+	TGAction::actionPartHook = new Std::unordered_map<int, Common::String>();
+	TGAction::s_actionIdToRunningAction = new Std::unordered_map<int, int>();
+	TGAction::s_runningActions = new Std::vector<TGAction *>();
+	TGAction::s_saveAction = new TVisObjRef();
+}
+
+void TGAction::deinitStatics() {
+	delete TGAction::s_saveAction;
+	TGAction::s_saveAction = nullptr;
+	delete TGAction::s_runningActions;
+	TGAction::s_runningActions = nullptr;
+	delete TGAction::s_actionIdToRunningAction;
+	TGAction::s_actionIdToRunningAction = nullptr;
+	delete TGAction::actionPartHook;
+	TGAction::actionPartHook = nullptr;
+	delete TGAction::ActionPartToLuaRef;
+	TGAction::ActionPartToLuaRef = nullptr;
 }
 
 } // End of namespace Visionnaire

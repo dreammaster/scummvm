@@ -43,7 +43,7 @@ struct TFreetypeFont::FontFile {
 	int references = 0;
 };
 
-static Common::HashMap<Common::String, TFreetypeFont::FontFile *> s_fontCache;
+static Common::HashMap<Common::String, TFreetypeFont::FontFile *> *s_fontCache = nullptr;
 static FT_Library s_library = nullptr;  // the original's `freetype`
 
 /** The code point at `pos` of a UTF-8 string, and `pos` moved after it (a byte that does not start a sequence is itself). */
@@ -76,9 +76,9 @@ TFreetypeFont::~TFreetypeFont() {
 		FreeType::Done_Face(_face);
 
 	if (_file && --_file->references == 0) {
-		for (auto it = s_fontCache.begin(); it != s_fontCache.end(); ++it) {
+		for (auto it = s_fontCache->begin(); it != s_fontCache->end(); ++it) {
 			if (it->_value == _file) {
-				s_fontCache.erase(it);
+				s_fontCache->erase(it);
 				break;
 			}
 		}
@@ -86,7 +86,7 @@ TFreetypeFont::~TFreetypeFont() {
 		delete _file;
 	}
 
-	if (s_fontCache.empty() && s_library) {
+	if (s_fontCache->empty() && s_library) {
 		FreeType::Done_FreeType(s_library);
 		s_library = nullptr;
 	}
@@ -123,9 +123,9 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 	const Common::String key(path.mb_str().c_str());
 
 	if (_file && --_file->references == 0) {
-		for (auto it = s_fontCache.begin(); it != s_fontCache.end(); ++it) {
+		for (auto it = s_fontCache->begin(); it != s_fontCache->end(); ++it) {
 			if (it->_value == _file) {
-				s_fontCache.erase(it);
+				s_fontCache->erase(it);
 				break;
 			}
 		}
@@ -135,9 +135,9 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 
 	_file = nullptr;
 
-	auto cached = s_fontCache.find(key);
+	auto cached = s_fontCache->find(key);
 
-	if (cached != s_fontCache.end()) {
+	if (cached != s_fontCache->end()) {
 		_file = cached->_value;
 		_file->references++;
 	} else {
@@ -156,7 +156,7 @@ bool TFreetypeFont::CreateFont(const wxString &path, float size, int color, bool
 		_file->references = 1;
 		_file->data.resize(buffer.GetLen());
 		memcpy(_file->data.data(), buffer.GetData(), buffer.GetLen());
-		s_fontCache[key] = _file;
+		(*s_fontCache)[key] = _file;
 	}
 
 	_maxBearingY = 0;
@@ -526,6 +526,15 @@ void TFreetypeFont::RenderString(float x, float y, const Common::String &utf8, f
 		draw(c->_sprite, c->_width, c->_height, glyphPlaced.x + static_cast<float>(c->_bearingX) * scale,
 		     top - static_cast<float>(c->_bearingY) * scale, fillColor);
 	}
+}
+
+void initFreetypeFontStatics() {
+	s_fontCache = new Common::HashMap<Common::String, TFreetypeFont::FontFile *>();
+}
+
+void deinitFreetypeFontStatics() {
+	delete s_fontCache;
+	s_fontCache = nullptr;
 }
 
 } // End of namespace Visionnaire

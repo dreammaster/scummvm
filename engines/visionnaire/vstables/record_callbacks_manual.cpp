@@ -34,9 +34,9 @@
 namespace Visionnaire {
 
 // The names a new action gets by where it hangs.
-wxString TTAction::strAction("Action");
-wxString TTAction::strRightClickAction("Action");
-wxString TTAction::strStartAction("Action");
+wxString *TTAction::strAction = nullptr;
+wxString *TTAction::strRightClickAction = nullptr;
+wxString *TTAction::strStartAction = nullptr;
 
 void TTAction::OnCreate(TVisionaireObject *object) {
 	TVisionaireObject *parent = object->GetParent();
@@ -44,11 +44,11 @@ void TTAction::OnCreate(TVisionaireObject *object) {
 		return;
 
 	if (parent->GetTId().getTable() == 0)
-		object->SetName(TCharHolder(strAction));
+		object->SetName(TCharHolder(*strAction));
 	if (object->GetParentField() == kGameRightClickAction)
-		object->SetName(TCharHolder(strRightClickAction));
+		object->SetName(TCharHolder(*strRightClickAction));
 	if (object->GetParentField() == kGameStartAction)
-		object->SetName(TCharHolder(strStartAction));
+		object->SetName(TCharHolder(*strStartAction));
 	if (parent->GetTId().getTable() == 6)
 		object->SetValue(kActionExecutionType, 6, TSendEventEnum::kNoEvent);
 }
@@ -283,6 +283,21 @@ wxString TTActionPart::GetNameInList(const TVisionaireObject *object) {
 
 wxString TTText::GetNameInList(const TVisionaireObject *object) {
 	return wxString(object->GetName());
+}
+
+void TTAction::initStatics() {
+	TTAction::strAction = new wxString("Action");
+	TTAction::strRightClickAction = new wxString("Action");
+	TTAction::strStartAction = new wxString("Action");
+}
+
+void TTAction::deinitStatics() {
+	delete TTAction::strStartAction;
+	TTAction::strStartAction = nullptr;
+	delete TTAction::strRightClickAction;
+	TTAction::strRightClickAction = nullptr;
+	delete TTAction::strAction;
+	TTAction::strAction = nullptr;
 }
 
 } // End of namespace Visionnaire

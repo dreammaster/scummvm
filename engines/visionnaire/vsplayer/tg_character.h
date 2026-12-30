@@ -243,8 +243,13 @@ protected:
 	bool _harmonizeWalk;
 
 	/** The registered name of the Lua function that chooses the animation index for a direction. */
-	static wxString HookFunctionGetCharacterAnimationIndex;
-	static wxString HookCalculateWay;
+	static wxString *HookFunctionGetCharacterAnimationIndex;
+	static wxString *HookCalculateWay;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

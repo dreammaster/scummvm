@@ -52,9 +52,18 @@ void collectProfileData() {
 }
 
 TCPDebuggerClient debugger;
-Common::String debugger_addr;
+Common::String *debugger_addr = nullptr;
 int debugger_port = -1;
 bool profile = false;
 bool profileAreas = false;
+
+void initDiagnosticsStatics() {
+	debugger_addr = new Common::String();
+}
+
+void deinitDiagnosticsStatics() {
+	delete debugger_addr;
+	debugger_addr = nullptr;
+}
 
 } // End of namespace Visionnaire

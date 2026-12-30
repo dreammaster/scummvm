@@ -29,9 +29,9 @@ namespace Visionnaire {
 
 namespace {
 bool g_xmlNamesScrambled = false;
-Std::vector<wxString> g_xmlNames;
-Std::vector<const char *> g_xmlNamesUtf8;
-Common::HashMap<Common::String, int> g_xmlNamesMap;
+Std::vector<wxString> *g_xmlNames = nullptr;
+Std::vector<const char *> *g_xmlNamesUtf8 = nullptr;
+Common::HashMap<Common::String, int> *g_xmlNamesMap = nullptr;
 }
 
 bool TXMLNames::IsScrambled() {
@@ -43,36 +43,36 @@ void TXMLNames::SetScrambled(bool scrambled) {
 }
 
 void TXMLNames::CleanUp() {
-	for (const char *name : g_xmlNamesUtf8)
+	for (const char *name : *g_xmlNamesUtf8)
 		free(const_cast<char *>(name));
-	g_xmlNamesUtf8.clear();
-	g_xmlNames.clear();
-	g_xmlNamesMap.clear();
+	g_xmlNamesUtf8->clear();
+	g_xmlNames->clear();
+	g_xmlNamesMap->clear();
 	g_xmlNamesScrambled = false;
 }
 
 bool TXMLNames::IsEmpty() {
-	return g_xmlNames.empty();
+	return g_xmlNames->empty();
 }
 
 const wxString &TXMLNames::GetString(int id) {
 	static const wxString emptyString;
 
-	if (id > 0 && id <= (int)g_xmlNames.size())
-		return g_xmlNames[id - 1];
+	if (id > 0 && id <= (int)g_xmlNames->size())
+		return (*g_xmlNames)[id - 1];
 	return emptyString;
 }
 
 const char *TXMLNames::GetStringUtf8(int id) {
-	if (id > 0 && id <= (int)g_xmlNamesUtf8.size())
-		return g_xmlNamesUtf8[id - 1];
+	if (id > 0 && id <= (int)g_xmlNamesUtf8->size())
+		return (*g_xmlNamesUtf8)[id - 1];
 	return "";
 }
 
 int TXMLNames::GetNr(const wxString &name) {
 	Common::String narrow((const char *)name.mb_str());
-	auto it = g_xmlNamesMap.find(narrow);
-	return (it == g_xmlNamesMap.end()) ? -1 : it->_value;
+	auto it = g_xmlNamesMap->find(narrow);
+	return (it == g_xmlNamesMap->end()) ? -1 : it->_value;
 }
 
 int TXMLNames::GetNrByUtf8Name(const char *name) {
@@ -87,28 +87,28 @@ int TXMLNames::GetNrByUtf8Name(const char *name) {
 		return id;
 	}
 
-	auto it = g_xmlNamesMap.find(name);
-	return (it == g_xmlNamesMap.end()) ? -1 : it->_value;
+	auto it = g_xmlNamesMap->find(name);
+	return (it == g_xmlNamesMap->end()) ? -1 : it->_value;
 }
 
 // The third argument is never read.
 bool TXMLNames::AddXMLName(const wxString &name, int id, bool /*readable*/) {
-	if (id - 1 != (int)g_xmlNames.size()) {
+	if (id - 1 != (int)g_xmlNames->size()) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("AddXMLName failed: %s", name.mb_str().c_str());
 		return false;
 	}
 
-	g_xmlNames.push_back(name);
+	g_xmlNames->push_back(name);
 	const char *narrow = scumm_strdup(name.mb_str());
-	g_xmlNamesUtf8.push_back(narrow);
-	g_xmlNamesMap[narrow] = id;
+	g_xmlNamesUtf8->push_back(narrow);
+	(*g_xmlNamesMap)[narrow] = id;
 	return true;
 }
 
 // Ids 1-58 by name, then ids 59-99 all as "DSunused" (a loop).
 void TXMLNames::InitXMLNamesIntern() {
-	if (!g_xmlNames.empty())
+	if (!g_xmlNames->empty())
 		return;
 
 	int id = 1;
@@ -121,6 +121,21 @@ void TXMLNames::InitXMLNamesIntern() {
 	}
 	for (; id < 100; id++)
 		AddXMLName(wxString("DSunused"), id, false);
+}
+
+void initTXmlNamesStatics() {
+	g_xmlNames = new Std::vector<wxString>();
+	g_xmlNamesMap = new Common::HashMap<Common::String, int>();
+	g_xmlNamesUtf8 = new Std::vector<const char *>();
+}
+
+void deinitTXmlNamesStatics() {
+	delete g_xmlNamesUtf8;
+	g_xmlNamesUtf8 = nullptr;
+	delete g_xmlNamesMap;
+	g_xmlNamesMap = nullptr;
+	delete g_xmlNames;
+	g_xmlNames = nullptr;
 }
 
 } // End of namespace Visionnaire

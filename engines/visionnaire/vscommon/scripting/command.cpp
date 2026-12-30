@@ -33,10 +33,10 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 TVisionaireGame *Game = nullptr;
 TCommandQueue *CommandQueue = nullptr;
 void (*CommandCallback)() = nullptr;
-TArgument TCommand::Result;
+TArgument *TCommand::Result = nullptr;
 
 /** The syntaxes of the commands, by name. */
-static Std::unordered_map<Common::String, TArgSyntax *> RegisteredCommands;
+static Std::unordered_map<Common::String, TArgSyntax *> *RegisteredCommands = nullptr;
 
 TCommand::~TCommand() {
 }
@@ -195,7 +195,7 @@ bool ExecuteCommand(const wxString &commandText, const TArgument **result, TComm
 
 	if (luaL_loadstring(L, commandText.mb_str()) == 0 && lua_pcall(L, 0, LUA_MULTRET, 0) == 0) {
 		if (result)
-			*result = &TCommand::Result;
+			*result = TCommand::Result;
 
 		// a command that went into the queue gets the text and the group marker
 		if (CommandQueue->_lastDone + 1 > before + 1) {
@@ -266,28 +266,28 @@ bool RegisterCommand(const wxString &name, TArgSyntax *syntax) {
 
 	Common::String key(name.mb_str());
 
-	if (RegisteredCommands.contains(key)) {
+	if (RegisteredCommands->contains(key)) {
 		if (wxLog::loglevel >= 0)
 			wxLog::logexpanded("Command \"%s\" already defined.", name.mb_str().c_str());
 
 		return false;
 	}
 
-	RegisteredCommands[key] = syntax;
+	(*RegisteredCommands)[key] = syntax;
 	return true;
 }
 
 const TArgSyntax *FindCommandSyntax(const char *name) {
-	auto found = RegisteredCommands.find(name);
+	auto found = RegisteredCommands->find(name);
 
-	return found == RegisteredCommands.end() ? nullptr : found->_value;
+	return found == RegisteredCommands->end() ? nullptr : found->_value;
 }
 
 void UnregisterCommands() {
-	for (auto &command : RegisteredCommands)
+	for (auto &command : *RegisteredCommands)
 		delete command._value;
 
-	RegisteredCommands.clear();
+	RegisteredCommands->clear();
 }
 
 void RegisterCommandFunction(const char *name, lua_CFunction function, void (*getSyntax)(TArgSyntax &)) {
@@ -303,7 +303,7 @@ void RegisterCommandFunction(const char *name, lua_CFunction function, void (*ge
 }
 
 void CloseCommands() {
-	TCommand::Result.Clear();
+	TCommand::Result->Clear();
 	delete CommandQueue;
 	CommandQueue = nullptr;
 	UnregisterCommands();
@@ -321,6 +321,25 @@ void InitCommands(TVisionaireGame *game, const wxString &appDir, const wxString 
 	InitLua(game, appDir, resourcesDir, unused);
 	InitObjectAccess(game);
 	CommandQueue = new TCommandQueue();
+}
+
+void initCommandStatics() {
+	RegisteredCommands = new Std::unordered_map<Common::String, TArgSyntax *>();
+}
+
+void deinitCommandStatics() {
+	UnregisterCommands();
+	delete RegisteredCommands;
+	RegisteredCommands = nullptr;
+}
+
+void TCommand::initStatics() {
+	TCommand::Result = new TArgument();
+}
+
+void TCommand::deinitStatics() {
+	delete TCommand::Result;
+	TCommand::Result = nullptr;
 }
 
 } // End of namespace Visionnaire

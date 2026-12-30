@@ -136,12 +136,17 @@ public:
 	wxFileName _file;
 
 	/** All the movies that exist (`openMovies`). */
-	static Std::vector<TMovie *> s_openMovies;
+	static Std::vector<TMovie *> *s_openMovies;
 
 private:
 	bool _preview = false;
 	bool _blackScreenAfter = false;
 	TMoviePlayer *_player = nullptr;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

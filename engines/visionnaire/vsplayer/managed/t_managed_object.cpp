@@ -37,7 +37,7 @@
 
 namespace Visionnaire {
 
-Common::String TManagedObject::HookFunctionRender;
+Common::String *TManagedObject::HookFunctionRender = nullptr;
 
 // The object lets go of what refers to it: it stops using its animation (hiding it when nobody else does), tells
 // the object manager it is gone, leaves the other animations' lists of owners and the text's owner.
@@ -119,7 +119,7 @@ void TManagedObject::Prepare() {
 // given the object): a true answer means the script has drawn it and nothing more is done.
 void TManagedObject::Draw() {
 	if (_active) {
-		if (!HookFunctionRender.empty()) {
+		if (!HookFunctionRender->empty()) {
 			TArgument parameter;
 			TArgument returnValue;
 
@@ -131,7 +131,7 @@ void TManagedObject::Draw() {
 
 			LuaDebugName("ObjectRenderHook");
 
-			if (LuaExecuteFunction(HookFunctionRender, arguments, results) && returnValue.GetBool())
+			if (LuaExecuteFunction(*HookFunctionRender, arguments, results) && returnValue.GetBool())
 				return;
 		}
 
@@ -518,6 +518,15 @@ void TManagedObject::ExecuteEvent(TGEventInfo &info) {
 		if (!sceneFlag124)
 			HandlePostExecution(info, outAction);
 	}
+}
+
+void TManagedObject::initStatics() {
+	TManagedObject::HookFunctionRender = new Common::String();
+}
+
+void TManagedObject::deinitStatics() {
+	delete TManagedObject::HookFunctionRender;
+	TManagedObject::HookFunctionRender = nullptr;
 }
 
 } // End of namespace Visionnaire

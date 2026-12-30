@@ -33,7 +33,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 // The two language ids: -1 until a language is set.
 int TTText::s_languageId = -1;
 int TTText::s_speechLanguageId = -1;
-wxString TTText::s_comment;
+wxString *TTText::s_comment = nullptr;
 bool TTText::s_showIdInTextNames = false;
 
 // The id of a Languages-table (table number 0x12) object, -1 for anything else.
@@ -177,7 +177,16 @@ bool TTText::ReplaceValues(wxString &text, TVisionaire *visionaire) {
 }
 
 void TTText::SetStaticTexts(const wxString &comment) {
-	s_comment = comment;
+	*s_comment = comment;
+}
+
+void TTText::initStatics() {
+	TTText::s_comment = new wxString();
+}
+
+void TTText::deinitStatics() {
+	delete TTText::s_comment;
+	TTText::s_comment = nullptr;
 }
 
 } // End of namespace Visionnaire

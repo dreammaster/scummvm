@@ -42,7 +42,7 @@ lua_State *L = nullptr;
 TVisionaireGame *luaGame = nullptr;
 
 // The names of the global variables that InitLua() made (the hash table VisionaireGlobalVars).
-static Common::HashMap<Common::U32String, bool> s_internalGlobalVars;
+static Common::HashMap<Common::U32String, bool> *s_internalGlobalVars = nullptr;
 
 static wxString utf(const char *text) {
 	wxString result;
@@ -93,7 +93,7 @@ void StoreNamesOfInternalGlobalVars() {
 	while (lua_next(L, -2)) {
 		wxString name = utf(lua_tolstring(L, -2, nullptr));
 
-		s_internalGlobalVars[name.ToU32String()] = true;
+		(*s_internalGlobalVars)[name.ToU32String()] = true;
 		lua_settop(L, -2);
 	}
 
@@ -101,11 +101,11 @@ void StoreNamesOfInternalGlobalVars() {
 }
 
 void ClearNamesOfInternalGlobalVars() {
-	s_internalGlobalVars.clear();
+	s_internalGlobalVars->clear();
 }
 
 bool IsInternalGlobalVar(const wxString &name) {
-	return s_internalGlobalVars.contains(name.ToU32String());
+	return s_internalGlobalVars->contains(name.ToU32String());
 }
 
 void InitLua(TVisionaireGame *game, const wxString &appDir, const wxString &resourcesDir, const wxString &unused) {
@@ -500,6 +500,15 @@ bool LuaExecuteEventHandler(const Common::String &handler, const TVisObjRef &obj
 	argument.Set(object);
 	arguments.push_back(&argument);
 	return LuaExecuteFunction(handler, arguments, results);
+}
+
+void initVisLuaStatics() {
+	s_internalGlobalVars = new Common::HashMap<Common::U32String, bool>();
+}
+
+void deinitVisLuaStatics() {
+	delete s_internalGlobalVars;
+	s_internalGlobalVars = nullptr;
 }
 
 } // End of namespace Visionnaire

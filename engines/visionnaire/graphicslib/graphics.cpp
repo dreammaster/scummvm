@@ -84,7 +84,7 @@ bool TGraphicsInterface::GetTransform(FloatRect &dest, float offsetX, float offs
 
 	memcpy(m, turned, sizeof(turned));
 
-	if (!matricesActive || matrixId == 0 || matrix1.size() != 9)
+	if (!matricesActive || matrixId == 0 || matrix1->size() != 9)
 		return rotation == 0.0f;
 
 	// (the scripts have the columns of the matrix one after the other)
@@ -92,7 +92,7 @@ bool TGraphicsInterface::GetTransform(FloatRect &dest, float offsetX, float offs
 
 	for (int row = 0; row < 3; row++) {
 		for (int column = 0; column < 3; column++)
-			product[row * 3 + column] = matrix1[row] * m[column] + matrix1[row + 3] * m[column + 3] + matrix1[row + 6] * m[column + 6];
+			product[row * 3 + column] = (*matrix1)[row] * m[column] + (*matrix1)[row + 3] * m[column + 3] + (*matrix1)[row + 6] * m[column + 6];
 	}
 
 	memcpy(m, product, sizeof(product));
@@ -101,10 +101,10 @@ bool TGraphicsInterface::GetTransform(FloatRect &dest, float offsetX, float offs
 }
 
 void TGraphicsInterface::MultiplyByMatrix1() {
-	if (!matricesActive || matrix1.size() != 9)
+	if (!matricesActive || matrix1->size() != 9)
 		return;
 
-	const Std::vector<float> &m = matrix1;
+	const Std::vector<float> &m = *matrix1;
 	TMatrix4 other;
 
 	other._m[0] = m[0];

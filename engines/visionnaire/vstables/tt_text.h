@@ -83,8 +83,13 @@ public:
 private:
 	static int s_languageId;
 	static int s_speechLanguageId;
-	static wxString s_comment;
+	static wxString *s_comment;
 	static bool s_showIdInTextNames;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

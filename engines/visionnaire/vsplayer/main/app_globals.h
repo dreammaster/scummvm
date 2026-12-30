@@ -55,16 +55,16 @@ extern bool g_unlockAspect;
 extern float windowBrightness;
 
 /** The events that the scripts make, for the main loop. */
-extern Common::Queue<SDL_Event> pushedEvents;
+extern Common::Queue<SDL_Event> *pushedEvents;
 
-extern TStandardPaths standardPaths;
+extern TStandardPaths *standardPaths;
 
 // The scripts that draw (luaDrawBeforeScene and the others) are lists of the names of Lua functions that
 // TMasterControl::Draw() runs before the scene, after it and after the interfaces.
-extern Std::vector<float> matrix1;
-extern Std::vector<float> matrix2;
-extern Std::vector<float> textMatrix;
-extern Std::vector<float> invMatrix1;
+extern Std::vector<float> *matrix1;
+extern Std::vector<float> *matrix2;
+extern Std::vector<float> *textMatrix;
+extern Std::vector<float> *invMatrix1;
 
 /** The point, moved through invMatrix1 (as the row vector x, y, 1 times the matrix; the numbers cut to whole ones). Not
  *  called unless invMatrix1 is set - the callers test hasInverseMatrix(). */
@@ -75,16 +75,16 @@ bool hasInverseMatrix();
 bool hasMatrix();
 /** The point, moved through matrix1 (as transformByInverseMatrix(), for the drawing; the numbers are not cut). */
 idVec3 transformByMatrix(const wxPoint &point);
-extern Std::vector<int> fontShaderIndizes;
+extern Std::vector<int> *fontShaderIndizes;
 extern int fontShader;
-extern Std::vector<Common::String> luaDrawBeforeScene;
-extern Std::vector<Common::String> luaDrawAfterScene;
-extern Std::vector<Common::String> luaDrawAfterInterfaces;
+extern Std::vector<Common::String> *luaDrawBeforeScene;
+extern Std::vector<Common::String> *luaDrawAfterScene;
+extern Std::vector<Common::String> *luaDrawAfterInterfaces;
 /**
  * The Lua code that `graphics.setDrawFunc(code)` of engine 4.2.5 (Deponia 2/3, The Whispered World Special
  * Edition) sets; run after every drawn scene (TMasterControl::Draw), "" for none.
  */
-extern Common::String drawLua;
+extern Common::String *drawLua;
 extern float b2xoffset;
 extern float b2yoffset;
 
@@ -104,7 +104,7 @@ extern int g_traceFlags;
 
 extern const char *g_loadingState;
 
-extern wxString passwd;
+extern wxString *passwd;
 
 // Set by TGameController::ControllerAxisMouseMove/ControllerAxisCharacterMove
 // (game_controller.cpp) for the game loop to consume as per-frame cursor /
@@ -123,7 +123,7 @@ extern float startspeed;
 
 extern bool matricesActive;
 
-extern wxString passw;
+extern wxString *passw;
 
 // The scripts set it with `system.pauseEngineUpdate = true` (see lua_system.cpp).
 extern bool EngineUpdatePaused;
@@ -133,8 +133,8 @@ extern bool MainLoopsPaused;
 
 extern bool CanLoseFocus;
 extern bool g_bMoviePauseAllowed;
-extern Common::String protectedEngineEventHandler;
-extern Common::String subtitleHook;
+extern Common::String *protectedEngineEventHandler;
+extern Common::String *subtitleHook;
 
 extern wxCriticalSection g_loadingScreenLock;
 extern unsigned int lastFrameEnd;

@@ -43,13 +43,13 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-Std::vector<TGText *> TGText::s_runningTexts;
-TTimer TGText::s_stopTime;
-wxString TGText::HookFunctionText;
-wxString TGText::HookFunctionRender;
-wxString TGText::HookFunctionSetTextPosition;
-wxString TGText::EventHandlerTextStopped;
-wxString TGText::EventHandlerTextStarted;
+Std::vector<TGText *> *TGText::s_runningTexts = nullptr;
+TTimer *TGText::s_stopTime = nullptr;
+wxString *TGText::HookFunctionText = nullptr;
+wxString *TGText::HookFunctionRender = nullptr;
+wxString *TGText::HookFunctionSetTextPosition = nullptr;
+wxString *TGText::EventHandlerTextStopped = nullptr;
+wxString *TGText::EventHandlerTextStarted = nullptr;
 
 TGText::TGText(const TVisObjRef &active, const TVisObjRef &object)
 	: TSText(active, object, g_pGameControl->GetSoundManager(), true) {
@@ -76,14 +76,14 @@ TGText::TGText(const TVisObjRef &active, const TVisObjRef &object, TGCharacter *
 
 	SetTextIntern(character, text, alignment, font, pos, background);
 
-	s_runningTexts.push_back(this);
+	s_runningTexts->push_back(this);
 }
 
 TGText::~TGText() {
-	Std::vector<TGText *>::iterator running = Common::find(s_runningTexts.begin(), s_runningTexts.end(), this);
+	Std::vector<TGText *>::iterator running = Common::find(s_runningTexts->begin(), s_runningTexts->end(), this);
 
-	if (running != s_runningTexts.end())
-		s_runningTexts.erase(running);
+	if (running != s_runningTexts->end())
+		s_runningTexts->erase(running);
 
 	NotifyOwnerTextFinished();
 
@@ -155,7 +155,7 @@ int TGText::CalculateSpeakerSoundBalance(TGCharacter *character) {
 }
 
 void TGText::RestartTalkAnimations(const TVisObjRef &scene) {
-	for (TGText *text : s_runningTexts) {
+	for (TGText *text : *s_runningTexts) {
 		TGCharacter *speaker = text->_speaker;
 
 		if (speaker && !speaker->IsWalking() && speaker->GetRef().GetLink(kCharacterScene) == scene)
@@ -164,14 +164,14 @@ void TGText::RestartTalkAnimations(const TVisObjRef &scene) {
 }
 
 void TGText::StopRunningTexts() {
-	for (TGText *text : s_runningTexts)
+	for (TGText *text : *s_runningTexts)
 		text->_stopped = true;
 
-	s_stopTime.SetTime();
+	s_stopTime->SetTime();
 }
 
 void TGText::ContinueStoppedTexts() {
-	for (TGText *text : s_runningTexts) {
+	for (TGText *text : *s_runningTexts) {
 		if (!text->_stopped)
 			continue;
 
@@ -179,7 +179,7 @@ void TGText::ContinueStoppedTexts() {
 			text->_speaker->StartTalkAnim();
 
 		text->_stopped = false;
-		text->_timer.AdjustTimer(s_stopTime.GetTime());
+		text->_timer.AdjustTimer(s_stopTime->GetTime());
 	}
 }
 
@@ -188,14 +188,14 @@ void TGText::ContinueStoppedText() {
 		_speaker->StartTalkAnim();
 
 	_stopped = false;
-	_timer.AdjustTimer(s_stopTime.GetTime());
+	_timer.AdjustTimer(s_stopTime->GetTime());
 }
 
 void TGText::Save() {
 	TTimer elapsed = _timer;
 
 	if (_stopped)
-		elapsed.AdjustTimer(s_stopTime.GetTime());
+		elapsed.AdjustTimer(s_stopTime->GetTime());
 
 	_active.SetValue(kTextTimeElapsed, (int)elapsed.GetTime(), TSendEventEnum::kSendEvent);
 }
@@ -219,19 +219,19 @@ void TGText::Load() {
 
 // The scripts are told that the text starts.
 void TGText::TextStarted() {
-	if (EventHandlerTextStarted.IsEmpty())
+	if (EventHandlerTextStarted->IsEmpty())
 		return;
 
 	LuaDebugName("TextStartedHook");
-	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStarted.mb_str()), _active);
+	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStarted->mb_str()), _active);
 }
 
 void TGText::TextStopped() {
-	if (EventHandlerTextStopped.IsEmpty())
+	if (EventHandlerTextStopped->IsEmpty())
 		return;
 
 	LuaDebugName("TextStoppedHook");
-	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStopped.mb_str()), _active);
+	LuaExecuteEventHandler(Common::String((const char *)EventHandlerTextStopped->mb_str()), _active);
 }
 
 // The speaker's font (or the given one), where it is, the pan of its speech, and the speaker starts talking
@@ -317,7 +317,7 @@ void TGText::CalculateRestText() {
 	TSText::CalculateRestText();
 	_placed = false;
 
-	if (!HookFunctionText.IsEmpty()) {
+	if (!HookFunctionText->IsEmpty()) {
 		TArgument record;
 		TArgument result;
 
@@ -329,7 +329,7 @@ void TGText::CalculateRestText() {
 
 		LuaDebugName("TextTextHook");
 
-		if (LuaExecuteFunction(Common::String(HookFunctionText.mb_str()), arguments, results))
+		if (LuaExecuteFunction(Common::String(HookFunctionText->mb_str()), arguments, results))
 			_active.SetValue(kTextCurrentText, result.GetString(), TSendEventEnum::kSendEvent);
 	}
 
@@ -361,7 +361,7 @@ void TGText::SplitText() {
 // The script's position hook ("TextPositionHook", with the text's record: a true answer means the script has set
 // the position and nothing more is done).
 void TGText::CalculateTextPos() {
-	if (!HookFunctionSetTextPosition.IsEmpty()) {
+	if (!HookFunctionSetTextPosition->IsEmpty()) {
 		TArgument record;
 		TArgument result;
 
@@ -373,7 +373,7 @@ void TGText::CalculateTextPos() {
 
 		LuaDebugName("TextPositionHook");
 
-		if (LuaExecuteFunction(Common::String(HookFunctionSetTextPosition.mb_str()), arguments, results) &&
+		if (LuaExecuteFunction(Common::String(HookFunctionSetTextPosition->mb_str()), arguments, results) &&
 		        result.GetBool())
 			return;
 	}
@@ -475,7 +475,7 @@ void TGText::Draw(float scale) {
 
 	bool drawnByScript = false;
 
-	if (!HookFunctionRender.IsEmpty()) {
+	if (!HookFunctionRender->IsEmpty()) {
 		TArgument record;
 		TArgument textLines;
 		TArgument widths;
@@ -500,7 +500,7 @@ void TGText::Draw(float scale) {
 		Std::vector<TArgument *> results = {&result};
 
 		LuaDebugName("TextRenderHook");
-		drawnByScript = LuaExecuteFunction(Common::String(HookFunctionRender.mb_str()), arguments, results) &&
+		drawnByScript = LuaExecuteFunction(Common::String(HookFunctionRender->mb_str()), arguments, results) &&
 		                result.GetBool();
 	}
 
@@ -518,31 +518,58 @@ void TGText::Draw(float scale) {
 }
 
 void TGText::RegisterEventHandlerTextStarted(const wxString &name) {
-	EventHandlerTextStarted = name;
+	*EventHandlerTextStarted = name;
 }
 
 void TGText::RegisterEventHandlerTextStopped(const wxString &name) {
-	EventHandlerTextStopped = name;
+	*EventHandlerTextStopped = name;
 }
 
 wxString TGText::GetEventHandlerTextStarted() {
-	return EventHandlerTextStarted;
+	return *EventHandlerTextStarted;
 }
 
 wxString TGText::GetEventHandlerTextStopped() {
-	return EventHandlerTextStopped;
+	return *EventHandlerTextStopped;
 }
 
 void TGText::RegisterHookFunctionSetTextPosition(const wxString &name) {
-	HookFunctionSetTextPosition = name;
+	*HookFunctionSetTextPosition = name;
 }
 
 void TGText::RegisterHookFunctionRender(const wxString &name) {
-	HookFunctionRender = name;
+	*HookFunctionRender = name;
 }
 
 void TGText::RegisterHookFunctionText(const wxString &name) {
-	HookFunctionText = name;
+	*HookFunctionText = name;
+}
+
+void TGText::initStatics() {
+	TGText::s_stopTime = new TTimer();
+	TGText::HookFunctionRender = new wxString();
+	TGText::EventHandlerTextStarted = new wxString();
+	TGText::EventHandlerTextStopped = new wxString();
+	TGText::HookFunctionSetTextPosition = new wxString();
+	TGText::HookFunctionText = new wxString();
+	TGText::s_runningTexts = new Std::vector<TGText *>();
+}
+
+void TGText::deinitStatics() {
+	delete TGText::s_runningTexts;
+	TGText::s_runningTexts = nullptr;
+	delete TGText::HookFunctionText;
+	TGText::HookFunctionText = nullptr;
+	delete TGText::HookFunctionSetTextPosition;
+	TGText::HookFunctionSetTextPosition = nullptr;
+	delete TGText::EventHandlerTextStopped;
+	TGText::EventHandlerTextStopped = nullptr;
+	delete TGText::EventHandlerTextStarted;
+	TGText::EventHandlerTextStarted = nullptr;
+	delete TGText::HookFunctionRender;
+	TGText::HookFunctionRender = nullptr;
+	delete TGText::s_stopTime;
+	TGText::s_stopTime = nullptr;
 }
 
 } // End of namespace Visionnaire

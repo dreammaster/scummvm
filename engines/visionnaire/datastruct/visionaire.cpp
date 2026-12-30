@@ -42,7 +42,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 
 bool TVisionaire::IsVisPlayerMode = false;
 int TVisionaire::ActiveInstances = 0;
-wxString TVisionaire::s_tableNameInvalid("<invalid table>");
+wxString *TVisionaire::s_tableNameInvalid = nullptr;
 
 static int s_newGameId = 0;
 
@@ -265,7 +265,7 @@ const wxString &TVisionaire::GetVisTableName(int identifier, bool warn) const {
 	if (warn && wxLog::loglevel > 0)
 		wxLog::logexpanded("TVisionaire::GetVisTableName: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
-	return s_tableNameInvalid;
+	return *s_tableNameInvalid;
 }
 
 const wxString &TVisionaire::GetTableNameSingular(int identifier, bool warn) const {
@@ -279,7 +279,7 @@ const wxString &TVisionaire::GetTableNameSingular(int identifier, bool warn) con
 	if (warn && wxLog::loglevel > 0)
 		wxLog::logexpanded("TVisionaire::GetTableNameSingular: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
-	return s_tableNameInvalid;
+	return *s_tableNameInvalid;
 }
 
 const wxString &TVisionaire::GetTableNamePlural(int identifier, bool warn) const {
@@ -293,7 +293,7 @@ const wxString &TVisionaire::GetTableNamePlural(int identifier, bool warn) const
 	if (warn && wxLog::loglevel > 0)
 		wxLog::logexpanded("TVisionaire::GetTableNamePlural: invalid table %d", identifier);
 	x_assert(false, "false", kSourceFile, 0x48B);
-	return s_tableNameInvalid;
+	return *s_tableNameInvalid;
 }
 
 static int lookupTableName(const Std::unordered_map<Common::U32String, int> &ids, const wxString &name, bool warn) {
@@ -1021,6 +1021,15 @@ bool TVisionaire::Load(const wxFileName &file, const wxString &extra, eSaveGame 
 	}
 
 	return true;
+}
+
+void TVisionaire::initStatics() {
+	TVisionaire::s_tableNameInvalid = new wxString("<invalid table>");
+}
+
+void TVisionaire::deinitStatics() {
+	delete TVisionaire::s_tableNameInvalid;
+	TVisionaire::s_tableNameInvalid = nullptr;
 }
 
 } // End of namespace Visionnaire

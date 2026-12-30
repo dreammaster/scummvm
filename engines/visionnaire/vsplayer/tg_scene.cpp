@@ -42,7 +42,7 @@ static TGameControl *gameControl() {
 	return static_cast<TGameControl *>(g_pGameControl);
 }
 
-Std::unordered_map<int, Std::list<TSceneActionArea *> *> TGScene::s_sceneActionAreas;
+Std::unordered_map<int, Std::list<TSceneActionArea *> *> *TGScene::s_sceneActionAreas = nullptr;
 
 TGScene::TGScene() {
 	_selectedSavegame = -1;
@@ -538,7 +538,7 @@ void TGScene::InitActionAreas() {
 
 		int key = PackVisId(scene.GetId());
 		for (TVisionaireObject *link : links.items) {
-			Std::list<TSceneActionArea *> *&areas = s_sceneActionAreas[key];
+			Std::list<TSceneActionArea *> *&areas = (*s_sceneActionAreas)[key];
 			if (!areas)
 				areas = new Std::list<TSceneActionArea *>();
 			areas->push_back(new TSceneActionArea(TVisObjRef(*link)));
@@ -547,17 +547,17 @@ void TGScene::InitActionAreas() {
 }
 
 void TGScene::ClearActionAreas() {
-	for (auto &entry : s_sceneActionAreas) {
+	for (auto &entry : *s_sceneActionAreas) {
 		for (TSceneActionArea *area : *entry._value)
 			delete area;
 		delete entry._value;
 	}
-	s_sceneActionAreas.clear();
+	s_sceneActionAreas->clear();
 }
 
 Std::list<TSceneActionArea *> *TGScene::GetActionAreas(const TVisObjRef &scene) {
-	auto it = s_sceneActionAreas.find(PackVisId(scene.GetId()));
-	if (it == s_sceneActionAreas.end())
+	auto it = s_sceneActionAreas->find(PackVisId(scene.GetId()));
+	if (it == s_sceneActionAreas->end())
 		return nullptr;
 	return it->_value;
 }
@@ -700,7 +700,7 @@ void TGScene::SetSavegames() {
 	setSavegamesActive();
 }
 
-Common::String TGScene::LuaLightmapCallback;
+Common::String *TGScene::LuaLightmapCallback = nullptr;
 
 // Colours a position by the scene's lightmap: with no lightmap, the plain brightness as a grey; otherwise the
 // lightmap's pixel (clamped inside it) at the position scaled to the lightmap's size.
@@ -723,7 +723,7 @@ unsigned int TGScene::GetTint(const TVisObjRef &object, const wxPoint &pos) cons
 
 	unsigned int color = _lightmap.GetPixel(wxPoint{x, y}, _brightness);
 
-	if (LuaLightmapCallback.empty())
+	if (LuaLightmapCallback->empty())
 		return color;
 
 	TArgument objectArgument;
@@ -745,7 +745,7 @@ unsigned int TGScene::GetTint(const TVisObjRef &object, const wxPoint &pos) cons
 	Std::vector<TArgument *> arguments = {&objectArgument, &red, &green, &blue};
 	Std::vector<TArgument *> results = {&resultRed, &resultGreen, &resultBlue};
 
-	if (LuaExecuteFunction(LuaLightmapCallback, arguments, results)) {
+	if (LuaExecuteFunction(*LuaLightmapCallback, arguments, results)) {
 		int r = static_cast<int>(resultRed.GetFloat() * 255.0f);
 		int g = static_cast<int>(resultGreen.GetFloat() * 255.0f);
 		int b = static_cast<int>(resultBlue.GetFloat() * 255.0f);
@@ -863,6 +863,19 @@ void TGScene::BeginScene() {
 		if (action)
 			action->Execute(false, nullptr);
 	}
+}
+
+void TGScene::initStatics() {
+	TGScene::LuaLightmapCallback = new Common::String();
+	TGScene::s_sceneActionAreas = new Std::unordered_map<int, Std::list<TSceneActionArea *> *>();
+}
+
+void TGScene::deinitStatics() {
+	ClearActionAreas();
+	delete TGScene::s_sceneActionAreas;
+	TGScene::s_sceneActionAreas = nullptr;
+	delete TGScene::LuaLightmapCallback;
+	TGScene::LuaLightmapCallback = nullptr;
 }
 
 } // End of namespace Visionnaire

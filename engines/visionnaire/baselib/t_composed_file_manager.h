@@ -94,14 +94,19 @@ public:
 
 private:
 	static bool s_bCompiledGame;
-	static Std::vector<TComposedFile> s_manualContainers;
-	static TComposedFile s_mainContainer;
-	static TComposedFile s_savegameContainer;
-	static TComposedFile s_gameContainer;
-	static Std::vector<TComposedFile> s_sceneContainers;
-	static Std::vector<TComposedFile> s_characterContainers;
-	static Std::vector<TComposedFile> s_interfaceContainers;
-	static Common::U32String s_movieComposedFile;
+	static Std::vector<TComposedFile> *s_manualContainers;
+	static TComposedFile *s_mainContainer;
+	static TComposedFile *s_savegameContainer;
+	static TComposedFile *s_gameContainer;
+	static Std::vector<TComposedFile> *s_sceneContainers;
+	static Std::vector<TComposedFile> *s_characterContainers;
+	static Std::vector<TComposedFile> *s_interfaceContainers;
+	static Common::U32String *s_movieComposedFile;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

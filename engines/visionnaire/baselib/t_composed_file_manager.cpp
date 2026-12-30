@@ -27,21 +27,21 @@
 namespace Visionnaire {
 
 bool TComposedFileManager::s_bCompiledGame = false;
-Std::vector<TComposedFile> TComposedFileManager::s_manualContainers;
-TComposedFile TComposedFileManager::s_mainContainer;
-TComposedFile TComposedFileManager::s_savegameContainer;
-TComposedFile TComposedFileManager::s_gameContainer;
-Std::vector<TComposedFile> TComposedFileManager::s_sceneContainers;
-Std::vector<TComposedFile> TComposedFileManager::s_characterContainers;
-Std::vector<TComposedFile> TComposedFileManager::s_interfaceContainers;
-Common::U32String TComposedFileManager::s_movieComposedFile;
+Std::vector<TComposedFile> *TComposedFileManager::s_manualContainers = nullptr;
+TComposedFile *TComposedFileManager::s_mainContainer = nullptr;
+TComposedFile *TComposedFileManager::s_savegameContainer = nullptr;
+TComposedFile *TComposedFileManager::s_gameContainer = nullptr;
+Std::vector<TComposedFile> *TComposedFileManager::s_sceneContainers = nullptr;
+Std::vector<TComposedFile> *TComposedFileManager::s_characterContainers = nullptr;
+Std::vector<TComposedFile> *TComposedFileManager::s_interfaceContainers = nullptr;
+Common::U32String *TComposedFileManager::s_movieComposedFile = nullptr;
 
 bool TComposedFileManager::IsGameCompiled() {
 	return s_bCompiledGame;
 }
 
 bool TComposedFileManager::IsSavegameContainer(const TComposedFile *container) {
-	return container == &s_savegameContainer;
+	return container == s_savegameContainer;
 }
 
 void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &password,
@@ -49,11 +49,11 @@ void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &pass
 	if (!s_bCompiledGame)
 		return;
 
-	s_manualContainers.clear();
-	s_manualContainers.resize(strings.size());
+	s_manualContainers->clear();
+	s_manualContainers->resize(strings.size());
 	for (size_t i = 0; i < strings.size(); i++) {
 		wxFileName path = strings[i];
-		s_manualContainers[i].Init(path, password, -2);
+		(*s_manualContainers)[i].Init(path, password, -2);
 	}
 }
 
@@ -65,64 +65,64 @@ void TComposedFileManager::Init(const wxFileName &/*file*/, const wxString &pass
 		return;
 
 	if (size1 > 0)
-		s_gameContainer.Init(path1, password, -1);
+		s_gameContainer->Init(path1, password, -1);
 
-	s_sceneContainers.clear();
-	s_sceneContainers.resize(size2 > 0 ? static_cast<size_t>(size2) : 0);
-	if (s_sceneContainers.size() == 1) {
-		s_sceneContainers[0].Init(path2, password, -1);
+	s_sceneContainers->clear();
+	s_sceneContainers->resize(size2 > 0 ? static_cast<size_t>(size2) : 0);
+	if (s_sceneContainers->size() == 1) {
+		(*s_sceneContainers)[0].Init(path2, password, -1);
 	} else {
-		for (size_t i = 0; i < s_sceneContainers.size(); i++)
-			s_sceneContainers[i].Init(path2, password, static_cast<long>(i));
+		for (size_t i = 0; i < s_sceneContainers->size(); i++)
+			(*s_sceneContainers)[i].Init(path2, password, static_cast<long>(i));
 	}
 
-	s_characterContainers.clear();
-	s_characterContainers.resize(size3 > 0 ? static_cast<size_t>(size3) : 0);
-	if (s_characterContainers.size() == 1) {
-		s_characterContainers[0].Init(path3, password, -1);
+	s_characterContainers->clear();
+	s_characterContainers->resize(size3 > 0 ? static_cast<size_t>(size3) : 0);
+	if (s_characterContainers->size() == 1) {
+		(*s_characterContainers)[0].Init(path3, password, -1);
 	} else {
-		for (size_t i = 0; i < s_characterContainers.size(); i++)
-			s_characterContainers[i].Init(path3, password, static_cast<long>(i));
+		for (size_t i = 0; i < s_characterContainers->size(); i++)
+			(*s_characterContainers)[i].Init(path3, password, static_cast<long>(i));
 	}
 
-	s_interfaceContainers.clear();
-	s_interfaceContainers.resize(size4 > 0 ? static_cast<size_t>(size4) : 0);
-	if (s_interfaceContainers.size() == 1) {
-		s_interfaceContainers[0].Init(path4, password, -1);
+	s_interfaceContainers->clear();
+	s_interfaceContainers->resize(size4 > 0 ? static_cast<size_t>(size4) : 0);
+	if (s_interfaceContainers->size() == 1) {
+		(*s_interfaceContainers)[0].Init(path4, password, -1);
 	} else {
-		for (size_t i = 0; i < s_interfaceContainers.size(); i++)
-			s_interfaceContainers[i].Init(path4, password, static_cast<long>(i));
+		for (size_t i = 0; i < s_interfaceContainers->size(); i++)
+			(*s_interfaceContainers)[i].Init(path4, password, static_cast<long>(i));
 	}
 
 	if (size5 > 0)
-		s_movieComposedFile = path5.GetFullPath().ToU32String();
+		*s_movieComposedFile = path5.GetFullPath().ToU32String();
 }
 
 void TComposedFileManager::CleanUp() {
 	s_bCompiledGame = false;
-	s_manualContainers.clear();
-	s_mainContainer = TComposedFile();
-	s_savegameContainer = TComposedFile();
-	s_gameContainer = TComposedFile();
-	s_movieComposedFile.clear();
+	s_manualContainers->clear();
+	*s_mainContainer = TComposedFile();
+	*s_savegameContainer = TComposedFile();
+	*s_gameContainer = TComposedFile();
+	s_movieComposedFile->clear();
 	TComposedFile::ClearSharedEntries();
-	s_sceneContainers.clear();
-	s_characterContainers.clear();
-	s_interfaceContainers.clear();
+	s_sceneContainers->clear();
+	s_characterContainers->clear();
+	s_interfaceContainers->clear();
 }
 
 TComposedFile *TComposedFileManager::GetMainContainer() {
-	return &s_mainContainer;
+	return s_mainContainer;
 }
 
 bool TComposedFileManager::InitMainContainer(const wxFileName &file, const wxString &password) {
 	s_bCompiledGame = IsComposedFile(file);
 	TComposedFile::ClearSharedEntries();
-	return s_mainContainer.Init(file, password, -1);
+	return s_mainContainer->Init(file, password, -1);
 }
 
 bool TComposedFileManager::SetSavegameFile(const wxFileName &file, const wxString &name) {
-	return s_savegameContainer.Init(file, name, -1);
+	return s_savegameContainer->Init(file, name, -1);
 }
 
 bool TComposedFileManager::IsComposedFile(const wxFileName &file) {
@@ -270,35 +270,35 @@ static bool parseReference(const wxFileName &file, TComposedFileInfo &outInfo) {
 TComposedFile *TComposedFileManager::GetComposedFile(const TComposedFileInfo &info) {
 	switch (info.containerType) {
 	case TContainerTypeEnum::kType0:
-		return &s_mainContainer;
+		return s_mainContainer;
 	case TContainerTypeEnum::kType1:
 		if (info.volume == -1)
-			return s_sceneContainers.size() == 1 ? &s_sceneContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_sceneContainers.size())
+			return s_sceneContainers->size() == 1 ? &(*s_sceneContainers)[0] : nullptr;
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_sceneContainers->size())
 			return nullptr;
-		return &s_sceneContainers[static_cast<size_t>(info.volume)];
+		return &(*s_sceneContainers)[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType2:
 		if (info.volume == -1)
-			return s_characterContainers.size() == 1 ? &s_characterContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_characterContainers.size())
+			return s_characterContainers->size() == 1 ? &(*s_characterContainers)[0] : nullptr;
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_characterContainers->size())
 			return nullptr;
-		return &s_characterContainers[static_cast<size_t>(info.volume)];
+		return &(*s_characterContainers)[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType4:
-		return &s_savegameContainer;
+		return s_savegameContainer;
 	case TContainerTypeEnum::kType5:
 		if (info.volume == -1)
-			return s_interfaceContainers.size() == 1 ? &s_interfaceContainers[0] : nullptr;
-		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_interfaceContainers.size())
+			return s_interfaceContainers->size() == 1 ? &(*s_interfaceContainers)[0] : nullptr;
+		if (info.volume < 0 || static_cast<size_t>(info.volume) >= s_interfaceContainers->size())
 			return nullptr;
-		return &s_interfaceContainers[static_cast<size_t>(info.volume)];
+		return &(*s_interfaceContainers)[static_cast<size_t>(info.volume)];
 	case TContainerTypeEnum::kType6:
-		return &s_gameContainer;
+		return s_gameContainer;
 	case TContainerTypeEnum::kEmbeddedInExecutable:
 	case TContainerTypeEnum::kEmbeddedInExecutableAlt:
-		if (s_manualContainers.empty() || info.volume <= 0 ||
-		        static_cast<size_t>(info.volume) > s_manualContainers.size())
-			return &s_mainContainer;
-		return &s_manualContainers[static_cast<size_t>(info.volume) - 1];
+		if (s_manualContainers->empty() || info.volume <= 0 ||
+		        static_cast<size_t>(info.volume) > s_manualContainers->size())
+			return s_mainContainer;
+		return &(*s_manualContainers)[static_cast<size_t>(info.volume) - 1];
 	default:
 		return nullptr;
 	}
@@ -372,7 +372,7 @@ bool TComposedFileManager::DecryptComposedFile(const wxFileName &file, wxFileNam
 	if (!GetComposedFileInfo(file, info) || info.containerType != TContainerTypeEnum::kType3 || info.volume < 0)
 		return false;
 
-	outFile.Assign(wxString(s_movieComposedFile));
+	outFile.Assign(wxString(*s_movieComposedFile));
 	outFile.SetExt(movieVolumeExtension(info.volume));
 	return TFile().DecryptHeader(outFile, password);
 }
@@ -388,15 +388,15 @@ bool TComposedFileManager::GetComposedMovieFileName(const wxFileName &file, wxFi
 		return false;
 
 	if (info.containerType == TContainerTypeEnum::kEmbeddedInExecutableAlt) {
-		if (info.volume <= 0 || static_cast<size_t>(info.volume) > s_manualContainers.size())
+		if (info.volume <= 0 || static_cast<size_t>(info.volume) > s_manualContainers->size())
 			return false;
-		outName.Assign(wxString(s_manualContainers[static_cast<size_t>(info.volume) - 1].GetComposedFilePath()));
+		outName.Assign(wxString((*s_manualContainers)[static_cast<size_t>(info.volume) - 1].GetComposedFilePath()));
 		return true;
 	}
 	if (info.containerType == TContainerTypeEnum::kType3) {
 		if (info.volume < 0)
 			return false;
-		outName.Assign(wxString(s_movieComposedFile));
+		outName.Assign(wxString(*s_movieComposedFile));
 		outName.SetExt(movieVolumeExtension(info.volume));
 		return true;
 	}
@@ -414,6 +414,36 @@ bool TComposedFileManager::FileExists(const wxFileName &file) {
 		return true;
 
 	return file.GetFullPath().Contains("#");
+}
+
+void TComposedFileManager::initStatics() {
+	TComposedFileManager::s_characterContainers = new Std::vector<TComposedFile>();
+	TComposedFileManager::s_gameContainer = new TComposedFile();
+	TComposedFileManager::s_interfaceContainers = new Std::vector<TComposedFile>();
+	TComposedFileManager::s_mainContainer = new TComposedFile();
+	TComposedFileManager::s_manualContainers = new Std::vector<TComposedFile>();
+	TComposedFileManager::s_movieComposedFile = new Common::U32String();
+	TComposedFileManager::s_savegameContainer = new TComposedFile();
+	TComposedFileManager::s_sceneContainers = new Std::vector<TComposedFile>();
+}
+
+void TComposedFileManager::deinitStatics() {
+	delete TComposedFileManager::s_sceneContainers;
+	TComposedFileManager::s_sceneContainers = nullptr;
+	delete TComposedFileManager::s_savegameContainer;
+	TComposedFileManager::s_savegameContainer = nullptr;
+	delete TComposedFileManager::s_movieComposedFile;
+	TComposedFileManager::s_movieComposedFile = nullptr;
+	delete TComposedFileManager::s_manualContainers;
+	TComposedFileManager::s_manualContainers = nullptr;
+	delete TComposedFileManager::s_mainContainer;
+	TComposedFileManager::s_mainContainer = nullptr;
+	delete TComposedFileManager::s_interfaceContainers;
+	TComposedFileManager::s_interfaceContainers = nullptr;
+	delete TComposedFileManager::s_gameContainer;
+	TComposedFileManager::s_gameContainer = nullptr;
+	delete TComposedFileManager::s_characterContainers;
+	TComposedFileManager::s_characterContainers = nullptr;
 }
 
 } // End of namespace Visionnaire

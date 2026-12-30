@@ -639,7 +639,7 @@ void TGActionPartExecutor::cmdCutscene() {
 // The state of the action is saved with the game by the one that saves it: only the index of the
 // part that is next is changed for the time of the save.
 void TGActionPartExecutor::saveGame(int slot, bool saveAfter) {
-	TGAction::s_saveAction = active();
+	*TGAction::s_saveAction = active();
 
 	if (!saveAfter) {
 		_action._finished = true;
@@ -680,7 +680,7 @@ void TGActionPartExecutor::cmdAutosave() {
 		return;
 	}
 
-	TGAction::s_saveAction = active();
+	*TGAction::s_saveAction = active();
 
 	if ((unsigned int)slot > 99)
 		return;

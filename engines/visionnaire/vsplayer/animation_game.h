@@ -168,9 +168,14 @@ private:
 	TVList _frames;
 	TVisObjRef _ownerObject;
 
-	static Std::list<TGAnimation *> RunningAnimations;
-	static wxString EventHandlerAnimStarted;
-	static wxString EventHandlerAnimStopped;
+	static Std::list<TGAnimation *> *RunningAnimations;
+	static wxString *EventHandlerAnimStarted;
+	static wxString *EventHandlerAnimStopped;
+
+public:
+	/** The objects the class keeps: made and freed by the engine. */
+	static void initStatics();
+	static void deinitStatics();
 };
 
 } // End of namespace Visionnaire

@@ -46,7 +46,7 @@ static const char *const kSourceFile = "/home/simon/Documents/jenkins/branchPill
 // Engine 5.3: the value that precedes the project type (and a table's versioned id) in a stream that has them.
 static const int kProjectMarker = 0x06054AB6;
 
-TMemoryBuffer membuf;
+TMemoryBuffer *membuf = nullptr;
 static unsigned long offset = 0;
 bool g_binaryReadOverrun = false;
 float X_LoadProgress = 0.0f;
@@ -54,14 +54,14 @@ float X_LoadProgress = 0.0f;
 // Reads `size` bytes at the cursor (zeros, and the overrun flag, if the buffer
 // is too short - the original reads whatever is there).
 static bool readBytes(void *dest, unsigned long size) {
-	if (offset + size > membuf.GetLen() || !membuf.GetData()) {
+	if (offset + size > membuf->GetLen() || !membuf->GetData()) {
 		memset(dest, 0, size);
 		g_binaryReadOverrun = true;
 		offset += size;
 		return false;
 	}
 
-	memcpy(dest, membuf.GetData() + offset, size);
+	memcpy(dest, membuf->GetData() + offset, size);
 	offset += size;
 	return true;
 }
@@ -134,7 +134,7 @@ void load(float &value) {
 // Int length, then that many bytes (the length includes the terminator).
 void load(TCharHolder &value) {
 	long length = readInt();
-	if (length < 0 || offset + length > membuf.GetLen()) {
+	if (length < 0 || offset + length > membuf->GetLen()) {
 		g_binaryReadOverrun = true;
 		value.resize(0);
 		return;
@@ -188,7 +188,7 @@ void load(TLink &value, int field) {
 // The vector loaders: an int count, then that many elements.
 static unsigned long readCount() {
 	int count = readInt();
-	if (count < 0 || (unsigned long)count > membuf.GetLen() - (offset < membuf.GetLen() ? offset : membuf.GetLen())) {
+	if (count < 0 || (unsigned long)count > membuf->GetLen() - (offset < membuf->GetLen() ? offset : membuf->GetLen())) {
 		// every element is at least a byte: more than that is certainly corrupt
 		g_binaryReadOverrun = true;
 		return 0;
@@ -405,7 +405,7 @@ static bool isHeaderField(int description) {
 // Reads the fields the file stores for one record, in the file's order.
 static void loadFields(TVisionaire *visionaire, TVisionaireObject *object, TTypeGroup *typeGroup,
                        const bin_structure &fileTable, bool unloadLinks, bool alwaysAddLinks) {
-	float length = (float)membuf.GetLen();
+	float length = (float)membuf->GetLen();
 
 	for (const bin_structure &fileField : fileTable.children) {
 		X_LoadProgress = (float)offset / length;
@@ -451,13 +451,13 @@ bool TVisionaire::BinaryLoad(TVedFile &file, TLoadingTypeEnum type, TSignalSlot 
 		if (storedSize < 0 || uncompressedSize < 0)
 			return false;
 
-		membuf.Init(storedSize);
-		if (file.ReadMem(membuf.GetData(), storedSize) != (unsigned long)storedSize)
+		membuf->Init(storedSize);
+		if (file.ReadMem(membuf->GetData(), storedSize) != (unsigned long)storedSize)
 			return false;
 		// the original only records the length if the data is compressed
-		membuf.SetLen(storedSize);
+		membuf->SetLen(storedSize);
 		if (storedSize != uncompressedSize)
-			membuf.Uncompress(uncompressedSize);
+			membuf->Uncompress(uncompressedSize);
 	}
 
 	offset = 0;
@@ -588,7 +588,7 @@ bool TVisionaire::BinaryLoad(TVedFile &file, TLoadingTypeEnum type, TSignalSlot 
 		if (_mainObject && _mainObject->GetData())
 			_mainObject->GetData()->RemoveTempData();
 	} else {
-		membuf.ReleaseMemory();
+		membuf->ReleaseMemory();
 	}
 
 	return !g_binaryReadOverrun;
@@ -598,7 +598,7 @@ bool TVisionaire::BinaryLoad(TVedFile &file, TLoadingTypeEnum type, TSignalSlot 
 // The writing side.
 
 static void append(const void *data, unsigned long size) {
-	membuf.AppendData(data, size);
+	membuf->AppendData(data, size);
 	offset += size;
 }
 
@@ -893,7 +893,7 @@ static int signExtend24(int value) {
 // The buffer is then the stored file.
 bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool saveGame, TProjectFileWriter *writer) {
 	InitWithVersion(_version);
-	membuf.Init(0x1E00000);
+	membuf->Init(0x1E00000);
 	offset = 0;
 
 	int recordCount = 0;
@@ -1034,7 +1034,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 		TBufferedProjectFileWriter *buffered = dynamic_cast<TBufferedProjectFileWriter *>(writer);
 
 		if (buffered) {
-			unsigned long length = membuf.GetLen();
+			unsigned long length = membuf->GetLen();
 			TMemoryBuffer &out = buffered->GetBufferNonConst();
 
 			out.ClearMemory();
@@ -1045,7 +1045,7 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 			WRITE_LE_UINT32(header + 8, length);
 			WRITE_LE_UINT32(header + 12, length);
 			out.AppendData(header, 16);
-			out.AppendData(membuf.GetData(), length);
+			out.AppendData(membuf->GetData(), length);
 		}
 	} else {
 		wxFile output;
@@ -1055,20 +1055,29 @@ bool TVisionaire::BinarySave(const wxFileName &file, EventHandler *handler, bool
 
 			memcpy(header, "VBIN", 4);
 			WRITE_LE_UINT32(header + 4, recordCount);
-			WRITE_LE_UINT32(header + 8, membuf.GetLen());
-			membuf.Compress();
-			WRITE_LE_UINT32(header + 12, membuf.GetLen());
+			WRITE_LE_UINT32(header + 8, membuf->GetLen());
+			membuf->Compress();
+			WRITE_LE_UINT32(header + 12, membuf->GetLen());
 			output.Write(header, 16);
-			output.Write(membuf.GetData(), membuf.GetLen());
+			output.Write(membuf->GetData(), membuf->GetLen());
 			output.Close();
 		} else if (wxLog::loglevel >= 0) {
 			wxLog::logexpanded("can't open %s", file.GetFullPath().mb_str().c_str());
 		}
 	}
 
-	membuf.ClearMemory();
-	membuf.ReleaseMemory();
+	membuf->ClearMemory();
+	membuf->ReleaseMemory();
 	return true;
+}
+
+void initBinaryProjectReaderStatics() {
+	membuf = new TMemoryBuffer();
+}
+
+void deinitBinaryProjectReaderStatics() {
+	delete membuf;
+	membuf = nullptr;
 }
 
 } // End of namespace Visionnaire

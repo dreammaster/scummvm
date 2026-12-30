@@ -59,7 +59,7 @@ namespace Visionnaire {
 
 namespace {
 wxCriticalSection EngineEventLock;
-Std::vector<Std::pair<Common::String, Common::String>> EngineEvents;
+Std::vector<Std::pair<Common::String, Common::String>> *EngineEvents = nullptr;
 
 /**
  * EngineVersion::k2009: the key codes of The Whispered World's data are those of SDL 1.2, which gives the arrows
@@ -87,7 +87,7 @@ bool isClick(TMouseMessageEnum msg) {
 }
 }  // namespace
 
-TTimer TGameControl::s_stopTime;
+TTimer *TGameControl::s_stopTime = nullptr;
 
 TGameControl::TGameControl() {
 	_sceneControl = &_ownedSceneControl;
@@ -111,15 +111,15 @@ TGameControl::~TGameControl() {
 	for (TGCharacter *character : _characters)
 		delete character;
 	_characters.clear();
-	EngineEvents.clear();
+	EngineEvents->clear();
 }
 
 bool TGameControl::Update() {
 	{
 		wxCriticalSectionLocker locker(EngineEventLock);
-		for (auto &event : EngineEvents)
+		for (auto &event : *EngineEvents)
 			HandleEngineEvent(event.first, event.second);
-		EngineEvents.clear();
+		EngineEvents->clear();
 	}
 
 	if (!EngineUpdatePaused) {
@@ -808,16 +808,16 @@ void TGameControl::InitFonts() {
 
 // The names of the action parts of the plugin that is being loaded, with the numbers of their commands (the original keeps them in a global of
 // this name): the Lua file of the plugin registers a function for each by name.
-static Std::map<Common::String, int> fieldsForCurrentPlugin;
+static Std::map<Common::String, int> *fieldsForCurrentPlugin = nullptr;
 
 static int registeractionpart(lua_State *state) {
 	const char *name = luaL_checklstring(state, 1, nullptr);
-	auto known = fieldsForCurrentPlugin.find(Common::String(name));
+	auto known = fieldsForCurrentPlugin->find(Common::String(name));
 
-	if (known != fieldsForCurrentPlugin.end() && lua_type(state, 2) == LUA_TFUNCTION) {
+	if (known != fieldsForCurrentPlugin->end() && lua_type(state, 2) == LUA_TFUNCTION) {
 		int reference = luaL_ref(state, LUA_REGISTRYINDEX);
 
-		TGAction::ActionPartToLuaRef[known->_value] = reference;
+		(*TGAction::ActionPartToLuaRef)[known->_value] = reference;
 		return 0;
 	}
 
@@ -889,7 +889,7 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 		config.Read(wxString("ActionParts"), &actionParts);
 
 		// the names of the plugin's action parts, each of them one of the game's custom ones and none twice
-		fieldsForCurrentPlugin.clear();
+		fieldsForCurrentPlugin->clear();
 
 		Common::U32String list(actionParts.wc_str());
 		size_t start = 0;
@@ -909,11 +909,11 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 
 				Common::String narrow(static_cast<const char *>(part.mb_str()));
 
-				if (fieldsForCurrentPlugin.count(narrow)) {
+				if (fieldsForCurrentPlugin->count(narrow)) {
 					if (wxLog::loglevel >= 0)
 						wxLog::logexpanded("tried to register a claimed action part");
 				} else {
-					fieldsForCurrentPlugin[narrow] = 10000 + static_cast<int>(i);
+					(*fieldsForCurrentPlugin)[narrow] = 10000 + static_cast<int>(i);
 				}
 				break;
 			}
@@ -929,7 +929,7 @@ static void loadPlugins(TVisionaireGame &visionaire) {
 		}
 	}
 
-	fieldsForCurrentPlugin.clear();
+	fieldsForCurrentPlugin->clear();
 }
 
 void TGameControl::InitScripts() {
@@ -1852,7 +1852,7 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 	}
 
 	if (isContainer) {
-		warning = passw;
+		warning = *passw;
 		if (!TComposedFileManager::InitMainContainer(_gamePath, warning))
 			return false;
 
@@ -1902,9 +1902,9 @@ bool TGameControl::PreLoad(wxString &filePath, wxString &warning, bool isEditor)
 	Std::vector<TCharHolder> strings;
 	currentRef.GetStrings(kGameContainers, strings);
 	if (!strings.empty()) {
-		TComposedFileManager::Init(_gamePath, passw, strings);
+		TComposedFileManager::Init(_gamePath, *passw, strings);
 	} else {
-		TComposedFileManager::Init(_gamePath, passw, currentRef.GetInt(kGameGameComposedFiles), wxFileName(currentRef.GetPath(kGameGameComposedFile)),
+		TComposedFileManager::Init(_gamePath, *passw, currentRef.GetInt(kGameGameComposedFiles), wxFileName(currentRef.GetPath(kGameGameComposedFile)),
 		                           currentRef.GetInt(kGameSceneComposedFiles), wxFileName(currentRef.GetPath(kGameSceneComposedFile)),
 		                           currentRef.GetInt(kGameCharacterComposedFiles), wxFileName(currentRef.GetPath(kGameCharacterComposedFile)),
 		                           currentRef.GetInt(kGameInterfaceComposedFiles), wxFileName(currentRef.GetPath(kGameInterfaceComposedFile)),
@@ -2495,7 +2495,7 @@ void TGameControl::HandleEngineEvent(const Common::String &name, const Common::S
 
 	// The protected handler (set with system.protectedEngineEventHandler, kept over a loaded game) is called
 	// last, with the same two arguments.
-	if (!protectedEngineEventHandler.empty()) {
+	if (!protectedEngineEventHandler->empty()) {
 		wxString convertedName;
 		toUTF(&convertedName, name.c_str());
 		TArgument nameArg;
@@ -2510,7 +2510,7 @@ void TGameControl::HandleEngineEvent(const Common::String &name, const Common::S
 		Std::vector<TArgument *> results;
 
 		LuaDebugName("ProtectedEngineEventHandler");
-		LuaExecuteFunction(protectedEngineEventHandler, arguments, results);
+		LuaExecuteFunction(*protectedEngineEventHandler, arguments, results);
 	}
 }
 
@@ -2612,7 +2612,7 @@ void TGameControl::HandleControllerButtonHit(SDL_ControllerButtonEvent button, i
 
 void TGameControl::PushEngineEvent(const Common::String &name, const Common::String &arg) {
 	wxCriticalSectionLocker locker(EngineEventLock);
-	EngineEvents.push_back({name, arg});
+	EngineEvents->push_back({name, arg});
 }
 
 void TGameControl::SetDelay(double seconds, const Common::String &name) {
@@ -2771,7 +2771,7 @@ void TGameControl::LoadEventHandlers() {
 
 bool TGameControl::Load() {
 	TVisObjRef game = _visionaire->GetGame();
-	s_stopTime.SetTime();
+	s_stopTime->SetTime();
 	_timingValueSeconds = game.GetInt(kGameScrollSpeed) / 1000.0f;
 	ClearTexts();
 
@@ -2963,6 +2963,27 @@ void TGameControl::StartTween(const Tween &tween, const Common::String &name) {
 
 	_pendingTweens.push_back(tween);
 	_pendingTweens.back().name = name;
+}
+
+void initGameControlStatics() {
+	EngineEvents = new Std::vector<Std::pair<Common::String, Common::String>>();
+	fieldsForCurrentPlugin = new Std::map<Common::String, int>();
+}
+
+void deinitGameControlStatics() {
+	delete fieldsForCurrentPlugin;
+	fieldsForCurrentPlugin = nullptr;
+	delete EngineEvents;
+	EngineEvents = nullptr;
+}
+
+void TGameControl::initStatics() {
+	TGameControl::s_stopTime = new TTimer();
+}
+
+void TGameControl::deinitStatics() {
+	delete TGameControl::s_stopTime;
+	TGameControl::s_stopTime = nullptr;
 }
 
 } // End of namespace Visionnaire
