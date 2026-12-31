@@ -953,6 +953,33 @@ inline int currentProjectVersion() {
 	return g_engineVersion >= EngineVersion::k53 ? 0xCF : (g_engineVersion >= EngineVersion::k503 ? 0xC0 : 0xBA);
 }
 
+/** How the running game's own engine writes a savegame and what its reader accepts. */
+struct SavegameFormat {
+	int version;     ///< the project version the engine stamps on its savegames
+	int numFieldIds; ///< the engine refuses a savegame that names a field or table with an id from this one on
+};
+
+/** What a savegame has to look like for the original player of the running game to load it. The two releases of 5.3
+ *  are told apart by the version of the game's data: 0xCD for Weekend, 0xCF for Nine Noir Lives and Dude. */
+inline SavegameFormat savegameFormat() {
+	switch (g_engineVersion) {
+	case EngineVersion::k425:
+		return {0xB2, 0x31A};
+	case EngineVersion::k501d2017:
+	case EngineVersion::k501d2019:
+		return {0xBA, 0x348};
+	case EngineVersion::k503:
+		return {0xC0, 0x372};
+	case EngineVersion::k53:
+		if (g_projectVersion <= 0xCD)
+			return {0xCD, 0x3AC};
+		return {0xCF, 0x3B8};
+	default:
+		// The build of 2009 has savegames of its own kind, which are not written
+		return {currentProjectVersion(), kVisionaireAdventureMax};
+	}
+}
+
 /** The highest field id a project may hold (5.3.2: 0x3B7, kVisionaireAdventureMax - 1; 5.3: 0x3AB) and the number of ids. */
 constexpr int kMaxFieldId = kVisionaireAdventureMax - 1;
 
