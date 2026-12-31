@@ -55,6 +55,9 @@ MODULE_OBJS = \
 	mmedialib/t_movie.o \
 	mmedialib/t_movie_player.o \
 	p2t/p2t.o \
+	soundengine/audio_bus.o \
+	soundengine/audio_bus_manager.o \
+	soundengine/bus_settings.o \
 	soundengine/t_sound_streams.o \
 	stubs/sdl_stub.o \
 	stubs/wx_file_config.o \

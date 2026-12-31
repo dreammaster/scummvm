@@ -27,6 +27,14 @@
 #include "visionnaire/soundengine/t_sound_manager.h"
 #include "visionnaire/stubs/wx_stub.h"
 
+namespace Audio {
+class SeekableAudioStream;
+}
+
+namespace Common {
+class SeekableReadStream;
+}
+
 namespace Visionnaire {
 
 /** What the engine needs of the stream of a sound (the OpenAL source and its buffers in the original). */
@@ -54,6 +62,9 @@ public:
 	/** The average volume of the samples that play now. */
 	virtual float GetSampleAverage() const = 0;
 };
+
+/** The decoder of an Ogg (Opus or Vorbis) or wave file, which takes over `stream`; null for anything else. */
+Audio::SeekableAudioStream *makeSoundSource(Common::SeekableReadStream *stream);
 
 /** The stream that decodes a file of the game's data and mixes it (t_sound_streams.cpp); null: the file cannot be played. */
 TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTypeEnum type);

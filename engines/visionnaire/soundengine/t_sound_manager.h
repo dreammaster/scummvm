@@ -85,6 +85,10 @@ public:
 	virtual void CleanUp() {}
 	virtual void BusValuesUpdate() {}
 	virtual void BusActivate(TVList */*busses*/) {}
+	/** (5.0.3 and later) The mixer busses of the game data, and the fades of the audio busses. */
+	virtual void LoadMixers(const TVisObjRef &/*game*/) {}
+	virtual void FadeInBus(const TVisObjRef &/*bus*/, int /*curve*/, int /*milliseconds*/) {}
+	virtual void FadeOutBus(const TVisObjRef &/*bus*/, int /*curve*/, int /*milliseconds*/) {}
 	virtual void Stop(const wxFileName &/*file*/) {}
 	virtual bool Stop(int /*id*/) { return false; }
 	virtual bool TogglePause(int /*id*/) { return false; }

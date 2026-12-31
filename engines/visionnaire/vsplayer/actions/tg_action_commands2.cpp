@@ -1151,10 +1151,17 @@ void TGActionPartExecutor::cmdWaitAction() {
 	waitWhile(TGAction::GetRunningAction(link()) != nullptr);
 }
 
-// TODO: audio busses are not implemented.
+// Fades the audio bus of the link in (the first integer 0) or out, over the second integer's milliseconds, on the
+// curve of the third.
 void TGActionPartExecutor::cmdFadeBus() {
-	if (wxLog::loglevel > 2)
-		wxLog::logexpanded("Fading the audio bus '%s' is not reconstructed.", link().GetName().mb_str());
+	TSoundManager *sounds = gameControl()->GetSoundManager();
+	const int curve = _part.GetInt(kActionPartAltInt2);
+	const int milliseconds = _part.GetInt(kActionPartAltInt);
+
+	if (_part.GetInt(kActionPartInt) == 0)
+		sounds->FadeInBus(link(), curve, milliseconds);
+	else
+		sounds->FadeOutBus(link(), curve, milliseconds);
 }
 
 // The sound of the part's path fades (the volume it has then is its volume): FadeSound(id, the second integer =

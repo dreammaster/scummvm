@@ -57,7 +57,8 @@ public:
 	float _percent = 100.0f;
 	float _pan = 0.0f;
 	float _scale = 1.0f;
-	float _busFactor = 1.0f;
+	float _busFactor = 1.0f;    // the general volume of its kind / 100, times _mixerGain
+	float _mixerGain = 1.0f;    // what the settings of its mixer busses add
 	int _offset = 0;
 };
 

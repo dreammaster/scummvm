@@ -26,6 +26,7 @@
 // (TSoundItem), pausing, muting, stopping and asking them by id or by file, and the fades.
 
 #include "common/std/list.h"
+#include "visionnaire/soundengine/audio_bus_manager.h"
 #include "visionnaire/v503/t_sound_interface.h"
 #include "visionnaire/v503/t_sound_item.h"
 #include "visionnaire/stubs/wx_stub.h"
@@ -61,9 +62,11 @@ public:
 	int GetDuration(int id) const override;
 	float GetSampleAvg(int id) const override;
 	bool IsLoop(int id) const override;
-	/** TODO: audio busses are not implemented. */
 	void BusActivate(TVList *busses) override;
 	void BusValuesUpdate() override;
+	void LoadMixers(const TVisObjRef &game) override;
+	void FadeInBus(const TVisObjRef &bus, int curve, int milliseconds) override;
+	void FadeOutBus(const TVisObjRef &bus, int curve, int milliseconds) override;
 	void FadeAll(int milliseconds, int percent) override;
 	void PrintSounds(Std::list<wxString> &lines) const override;
 
@@ -84,6 +87,10 @@ protected:
 	/** Stops the sound and lets it go. */
 	void DeleteSoundItem(TSoundItem *item);
 
+	/** Gives the busses the general volumes of now. */
+	void updateBusVolumes();
+
+	AudioBusManager _busses;
 	Std::list<TSoundItem *> _items;
 	mutable wxCriticalSection _lock;
 };

@@ -28,6 +28,7 @@
 #include "audio/mixer.h"
 #include "audio/decoders/opus.h"
 #include "audio/decoders/vorbis.h"
+#include "audio/decoders/wave.h"
 
 #include "visionnaire/baselib/file.h"
 #include "visionnaire/baselib/t_composed_file_manager.h"
@@ -223,6 +224,35 @@ Audio::Mixer::SoundType getMixerType(TSoundTypeEnum type) {
 
 } // End of anonymous namespace
 
+Audio::SeekableAudioStream *makeSoundSource(Common::SeekableReadStream *stream) {
+	// The first packet of an Ogg file begins with "OpusHead" or with 1 and "vorbis"
+	const uint32 kPacket = 0x1C;
+	const uint32 tag = stream->readUint32BE();
+
+	stream->seek(kPacket);
+
+	const bool opus = stream->readByte() == 'O';
+
+	stream->seek(0);
+
+	if (tag == MKTAG('R', 'I', 'F', 'F'))
+		return Audio::makeWAVStream(stream, DisposeAfterUse::YES);
+
+	if (tag == MKTAG('O', 'g', 'g', 'S')) {
+		if (!opus)
+			return Audio::makeVorbisStream(stream, DisposeAfterUse::YES);
+
+#ifdef USE_OPUS
+		return Audio::makeOpusStream(stream, DisposeAfterUse::YES);
+#else
+		warning("This build of ScummVM cannot play Opus sounds");
+#endif
+	}
+
+	delete stream;
+	return nullptr;
+}
+
 TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTypeEnum type) {
 	TFile input;
 	TMemoryBuffer data;
@@ -232,34 +262,14 @@ TSoundStream *createFileSoundStream(const wxFileName &file, bool loop, TSoundTyp
 
 	input.ReadToBuf(data, 0);
 
-	// The first packet of an Ogg file begins with "OpusHead" or with 1 and "vorbis"
-	const uint32 kPacket = 0x1C;
-
-	if (data.GetLen() <= kPacket || READ_BE_UINT32(data.GetData()) != MKTAG('O', 'g', 'g', 'S'))
+	if (!data.GetLen())
 		return nullptr;
-
-	const bool opus = data.GetData()[kPacket] == 'O';
-
-#ifndef USE_OPUS
-	if (opus) {
-		warning("This build of ScummVM cannot play Opus sounds");
-		return nullptr;
-	}
-#endif
 
 	byte *copy = static_cast<byte *>(malloc(data.GetLen()));
 
 	memcpy(copy, data.GetData(), data.GetLen());
 
-	Common::MemoryReadStream *stream = new Common::MemoryReadStream(copy, data.GetLen(), DisposeAfterUse::YES);
-	Audio::SeekableAudioStream *source = nullptr;
-
-#ifdef USE_OPUS
-	if (opus)
-		source = Audio::makeOpusStream(stream, DisposeAfterUse::YES);
-	else
-#endif
-		source = Audio::makeVorbisStream(stream, DisposeAfterUse::YES);
+	Audio::SeekableAudioStream *source = makeSoundSource(new Common::MemoryReadStream(copy, data.GetLen(), DisposeAfterUse::YES));
 
 	return source ? new TMixedSoundStream(source, loop, getMixerType(type)) : nullptr;
 }

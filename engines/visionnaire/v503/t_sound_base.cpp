@@ -81,6 +81,8 @@ void TSoundBase::Pause(TSoundTypeEnum type) {
 }
 
 void TSoundBase::ContinueAll() {
+	_busses.setPaused(false);
+
 	wxCriticalSectionLocker locker(_lock);
 
 	for (TSoundItem *item : _items) {
@@ -100,6 +102,8 @@ void TSoundBase::ContinueAll() {
 }
 
 void TSoundBase::PauseAll() {
+	_busses.setPaused(true);
+
 	wxCriticalSectionLocker locker(_lock);
 
 	for (TSoundItem *item : _items) {
@@ -111,7 +115,7 @@ void TSoundBase::PauseAll() {
 	}
 }
 
-// All the sounds are stopped and let go.
+// All the sounds are stopped and let go; the busses stay until the mixers are read again.
 void TSoundBase::CleanUp() {
 	wxCriticalSectionLocker locker(_lock);
 
@@ -297,12 +301,39 @@ bool TSoundBase::IsLoop(int id) const {
 	return item && item->IsLoop();
 }
 
-void TSoundBase::BusActivate(TVList */*busses*/) {
-	// TODO: audio busses are not implemented.
+void TSoundBase::updateBusVolumes() {
+	_busses.setVolumes(_musicVolume, _soundVolume, _speechVolume, _movieVolume, _globalVolume, _muted);
+}
+
+// The busses of a new scene.
+void TSoundBase::BusActivate(TVList *busses) {
+	if (_disabled)
+		return;
+
+	updateBusVolumes();
+	_busses.activate(busses);
 }
 
 void TSoundBase::BusValuesUpdate() {
-	// TODO: see BusActivate().
+	updateBusVolumes();
+	_busses.update();
+}
+
+void TSoundBase::LoadMixers(const TVisObjRef &game) {
+	updateBusVolumes();
+	_busses.loadMixers(game);
+}
+
+void TSoundBase::FadeInBus(const TVisObjRef &bus, int curve, int milliseconds) {
+	if (_disabled)
+		return;
+
+	updateBusVolumes();
+	_busses.fadeIn(bus, curve, milliseconds);
+}
+
+void TSoundBase::FadeOutBus(const TVisObjRef &bus, int curve, int milliseconds) {
+	_busses.fadeOut(bus, curve, milliseconds);
 }
 
 // Every sound that is not fading and is not the music (the kind 0) starts a fade from its present volume

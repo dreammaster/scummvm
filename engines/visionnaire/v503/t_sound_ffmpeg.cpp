@@ -163,7 +163,7 @@ float TSoundFFMPEG::busFactorOf(TSoundTypeEnum type) const {
 
 // The file is a sound of the engine under its name (without what follows a '#'); a `streamed` sound that was
 // stopped for the same file is used again.
-int TSoundFFMPEG::PlaySound(const wxFileName &file, const TVisObjRef &/*bus*/, int volume, int balance, bool loop, bool streamed,
+int TSoundFFMPEG::PlaySound(const wxFileName &file, const TVisObjRef &bus, int volume, int balance, bool loop, bool streamed,
                             int fadeInMs, TSoundTypeEnum type, int offset) {
 	wxString name = file.GetFullPath();
 	int mark = name.Find(wxString("#"));
@@ -193,7 +193,8 @@ int TSoundFFMPEG::PlaySound(const wxFileName &file, const TVisObjRef &/*bus*/, i
 	item->_name = name;
 	item->_decibels = static_cast<float>(volume);
 	item->_percent = percentOf(static_cast<float>(volume));
-	item->_busFactor = busFactorOf(type);
+	item->_mixerGain = _busses.mixerGain(bus, type);
+	item->_busFactor = busFactorOf(type) * item->_mixerGain;
 	item->_offset = offset;
 	item->_type = type;
 	item->_pan = static_cast<float>(balance) / 100.0f;
@@ -372,7 +373,7 @@ void TSoundFFMPEG::Update() {
 	for (auto it = _items.begin(); it != _items.end();) {
 		TFFMPEGSoundItem *item = static_cast<TFFMPEGSoundItem *>(*it);
 
-		item->_busFactor = busFactorOf(item->_type);
+		item->_busFactor = busFactorOf(item->_type) * item->_mixerGain;
 
 		if (!item->_fading) {
 			if (!_muted)

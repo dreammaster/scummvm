@@ -2370,6 +2370,10 @@ bool TGameControl::LoadAndInitGame(wxString &filePath, const wxString &extra, wx
 	TDiagnostic::EndFixedRegion();
 	graphics->SetCacheSize(game.GetInt(kGamePictureCacheSize));
 
+	// the mixer busses of the game
+	if (_soundManager != nullptr)
+		_soundManager->LoadMixers(_visionaire->GetGame());
+
 	if (language.ToU32String().empty()) {
 		TVisObjRef link = game.GetLink(kGameStandardLanguage);
 		language = link.GetName().GetFullPath();
