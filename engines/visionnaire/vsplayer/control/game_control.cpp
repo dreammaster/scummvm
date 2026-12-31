@@ -2850,6 +2850,8 @@ bool TGameControl::Load() {
 
 	LoadEventHandlers();
 	LoadGlobalScriptVariables(*_visionaireGame);
+	// WORKAROUND: the next save writes a fresh set of the variables, so the loaded records must not stay behind
+	_visionaire->ResetActiveData(eVisionaireTable::kValue34);
 
 	_isClearingAnimations = false;
 
